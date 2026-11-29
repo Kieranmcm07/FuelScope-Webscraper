@@ -1,12 +1,13 @@
 """Fuel Finder read-only adapter. Contract sources are recorded in docs/API.md."""
 import asyncio
+import math
 import time
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 
 import httpx
 
-from .models import Price, Station
+from .models import Price, Station, utcnow
 
 
 class ProviderError(Exception):
@@ -21,7 +22,8 @@ class RateLimited(ProviderError):
 
 def retry_after(value):
     try:
-        return max(60, float(value))
+        seconds = float(value)
+        return max(60, seconds) if math.isfinite(seconds) else 300
     except (TypeError, ValueError):
         try:
             return max(60, (parsedate_to_datetime(value) - datetime.now(timezone.utc)).total_seconds())
@@ -38,22 +40,22 @@ def records(payload):
 
 
 def normalize(stations, prices):
-    price_map = {p['node_id']: p.get('fuel_prices', []) for p in prices}
+    price_map = {p['node_id']: p for p in prices}
     result = []
     for s in stations:
         loc = s['location']
         valid_prices = []
-        for p in price_map.get(s['node_id'], []):
+        price_record = price_map.get(s['node_id'], {'fuel_prices': []})
+        for p in price_record['fuel_prices']:
             fuel = p['fuel_type'].upper()
             if fuel not in {'E10', 'E5', 'B7_STANDARD'} or p.get('price') is None:
                 continue
             # Zero means no usable price; never show it as the cheapest fuel.
             if float(p['price']) == 0:
                 continue
-            date = datetime.fromisoformat(p['price_last_updated'].replace('Z', '+00:00'))
-            if date.tzinfo is None:
-                date = date.replace(tzinfo=timezone.utc)
-            valid_prices.append(Price(fuel=fuel, price=p['price'], updated_at=date))
+            valid_prices.append(Price(fuel=fuel, price=p['price'], updated_at=p['price_last_updated'],
+                                      effective_at=p.get('price_change_effective_timestamp'),
+                                      retrieved_at=price_record.get('_retrieved_at')))
         if loc.get('latitude') is None or loc.get('longitude') is None:
             continue
         result.append(Station(
@@ -62,6 +64,10 @@ def normalize(stations, prices):
             city=loc.get('city') or '', postcode=loc.get('postcode') or '',
             latitude=loc['latitude'], longitude=loc['longitude'],
             closed=bool(s.get('temporary_closure') or s.get('permanent_closure')),
+            temporary_closure=s.get('temporary_closure') or False,
+            permanent_closure=s.get('permanent_closure') or False,
+            permanent_closure_date=s.get('permanent_closure_date'),
+            metadata_retrieved_at=s.get('_retrieved_at'),
             amenities=s.get('amenities') or [], opening_times=s.get('opening_times') or {}, prices=valid_prices))
     if not result or not any(s.prices for s in result):
         raise ProviderError('No usable Fuel Finder data was returned. Cached data has been retained.')
@@ -76,12 +82,22 @@ class FuelFinder:
         self.last_request = 0
         self.station_cache = None
         self.station_cache_time = 0
+        self.request_count = 0
+        self.request_lock = asyncio.Lock()
+        self.blocked_until = 0
+        self.warning = None
 
     async def request(self, method, path, **kwargs):
-        # The sync worker is the only caller. No overlapping requests, including auth.
+        async with self.request_lock:
+            if time.monotonic() < self.blocked_until:
+                raise RateLimited(self.blocked_until - time.monotonic())
+            return await self._request(method, path, **kwargs)
+
+    async def _request(self, method, path, **kwargs):
         for attempt in range(3):
             await asyncio.sleep(max(0, 1.05 - (time.monotonic()-self.last_request)))
             self.last_request = time.monotonic()
+            self.request_count += 1
             try:
                 response = await self.client.request(method, self.settings.base_url + path, **kwargs)
             except httpx.RequestError:
@@ -90,7 +106,9 @@ class FuelFinder:
                 await asyncio.sleep(2 ** (attempt+1))
                 continue
             if response.status_code == 429:
-                raise RateLimited(retry_after(response.headers.get('Retry-After')))
+                seconds = retry_after(response.headers.get('Retry-After'))
+                self.blocked_until = time.monotonic() + seconds
+                raise RateLimited(seconds)
             if response.status_code >= 500:
                 if attempt == 2:
                     raise ProviderError('Fuel Finder is temporarily unavailable. Cached prices remain available.')
@@ -131,7 +149,8 @@ class FuelFinder:
             ids = {r['node_id'] for r in page}
             if not ids - seen:
                 raise ProviderError('Fuel Finder repeated a batch. The previous snapshot has been retained.')
-            collected.extend(r for r in page if r['node_id'] not in seen)
+            fetched_at = utcnow()
+            collected.extend({**r, '_retrieved_at': fetched_at} for r in page if r['node_id'] not in seen)
             seen.update(ids)
         raise ProviderError('Fuel Finder pagination exceeded the safety limit.')
 
@@ -140,4 +159,10 @@ class FuelFinder:
             self.station_cache = await self.pages('/api/v1/pfs')
             self.station_cache_time = time.monotonic()
         prices = await self.pages('/api/v1/pfs/fuel-prices')
+        if {p['node_id'] for p in prices} - {s['node_id'] for s in self.station_cache}:
+            # A new registration must not be hidden until the hourly cache expires.
+            self.station_cache = await self.pages('/api/v1/pfs')
+            self.station_cache_time = time.monotonic()
+        missing_coordinates = sum(s['location'].get('latitude') is None or s['location'].get('longitude') is None for s in self.station_cache)
+        self.warning = f'{missing_coordinates} upstream stations lack coordinates and cannot be placed in radius comparisons.' if missing_coordinates else None
         return normalize(self.station_cache, prices)

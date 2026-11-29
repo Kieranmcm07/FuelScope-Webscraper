@@ -1,16 +1,19 @@
-import { ShieldCheck } from 'lucide-react';
-import { dateTime, type Status } from '../types';
+import { Flag, ShieldCheck } from 'lucide-react';
+import { dateTime, discrepancyUrl, licenceUrl, type Status } from '../types';
 
 export default function Sources({ demo, status }: { demo: boolean; status: Status | undefined }) {
   return <section className="panel sources">
     <h2><ShieldCheck size={22}/> Where your data comes from</h2>
-    <p>FuelScope keeps price history local and data sources visible. It is an independent application, not a government service.</p>
+    <p>FuelScope is an independent application, not affiliated with or endorsed by the UK Government. Current retailer prices, FuelScope calculations and historical observations are labelled separately.</p>
+    <a className="discrepancy-link" href={discrepancyUrl} target="_blank" rel="noreferrer"><Flag size={17}/> Report a Discrepancy <span>Official Fuel Finder service</span></a>
     <div className="source-grid">
       <article><span className="section-kicker">FUEL PRICES</span><h3>UK Government Fuel Finder</h3>
         <p>Live mode reads the official Information Recipient API. Prices are shown in pence per litre. Diesel means standard B7 diesel.</p>
         <p>Current mode: <strong>{demo?'Demo: fictional data':status?'Live: government data':'Checking connection'}</strong><br/>
           Last successful sync: {dateTime(status?.last_success || null)}<br/>Next live sync: {dateTime(status?.next_refresh || null)}</p>
         <a href="https://www.gov.uk/guidance/access-the-latest-fuel-prices-and-forecourt-data-via-api-or-email" target="_blank" rel="noreferrer">Official access guidance</a>
+        <p>Source: UK Government Fuel Finder, Department for Energy Security and Net Zero. Contains public sector information licensed under the <a href={licenceUrl} target="_blank" rel="noreferrer">Open Government Licence v3.0</a>.</p>
+        <p>Prices are ranked by price or straight-line distance, with no sponsored placements or retailer preferences. Your fuel, area and saved-station filters define the comparison. Closed sites and missing prices are counted and explained. Older retailer timestamps remain in comparisons.</p>
       </article>
       <article><span className="section-kicker">CONNECT LIVE DATA</span><h3>Your credentials stay on the server</h3>
         <p>Register as an information recipient through the official portal. Add your client ID and secret to the project’s <code>.env</code> file, set <code>FUEL_MODE=live</code>, then restart FuelScope.</p>
@@ -23,8 +26,10 @@ export default function Sources({ demo, status }: { demo: boolean; status: Statu
         <p className="small">Contains Ordnance Survey data © Crown copyright and database right 2025. Contains Royal Mail data © Royal Mail copyright and database right 2025. Contains National Statistics data © Crown copyright and database right 2025. Contains NRS data © Crown copyright and database right 2025.</p>
       </article>
       <article><span className="section-kicker">FRESHNESS & PRIVACY</span><h3>Cached responsibly</h3>
-        <p>Prices refresh every {Math.round((status?.refresh_seconds || 1800)/60)} minutes while the server is running. Forecourt information is cached for an hour. Failed refreshes retain the last valid snapshot.</p>
-        <p>Favourites stay in this browser. Searches are sent to Postcodes.io and cached locally for 30 days. Prices can change; check the forecourt before filling up. Northern Ireland postcode data is for non-commercial use unless separately licensed. All displayed times use UK time.</p>
+        <p>Price collection is scheduled every {status?.refresh_seconds || 300} seconds, measured from the start of each collection. It runs centrally while the backend is online. Forecourt information is cached for an hour. Throttling and outages delay attempts; failed refreshes retain the last valid snapshot.</p>
+        <p>“Retailer last updated” comes from the government feed. “Retrieved by FuelScope” records when we fetched that price. A retailer may leave a price unchanged for days. Charts show collected historical observations; averages and savings are FuelScope calculations, not official quotes.</p>
+        <p>Favourites, theme and manually searched areas stay in this browser. Device location requires your browser’s permission and is session-only; its coordinates are sent to this backend for distance calculations. External searches are sent to Postcodes.io and cached locally for 30 days. Northern Ireland postcode data is for non-commercial use unless separately licensed. All displayed times use UK time.</p>
+        <p>For a public website or mobile app, the backend must run continuously. The five-minute target never overrides an API throttle. Always check the forecourt price before filling up.</p>
         <a href="https://www.developer.fuel-finder.service.gov.uk/fuel-finder/dev-guideline" target="_blank" rel="noreferrer">Fuel Finder usage guidelines</a>
       </article>
     </div>

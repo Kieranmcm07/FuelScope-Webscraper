@@ -27,12 +27,14 @@ def create_app(settings=None):
             service = SyncService(db, settings, client)
             app.state.db, app.state.service = db, service
             app.state.geocoder = Geocoder(db, settings, client)
-            task = asyncio.create_task(service.run()) if settings.mode == 'live' else None
-            yield
-            if task:
-                task.cancel()
-                with suppress(asyncio.CancelledError):
-                    await task
+            task = asyncio.create_task(service.run()) if settings.mode == 'live' and settings.sync_enabled else None
+            try:
+                yield
+            finally:
+                if task:
+                    task.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await task
 
     app = FastAPI(title='FuelScope', version='1.0.0', lifespan=lifespan)
 
@@ -41,16 +43,17 @@ def create_app(settings=None):
         return app.state.service.status()
 
     @app.get('/api/stations')
-    def stations(lat: float = Query(53.4808, ge=49, le=61), lon: float = Query(-2.2426, ge=-9, le=3),
+    def stations(lat: float = Query(..., ge=49, le=61), lon: float = Query(..., ge=-9, le=3),
                  radius: float = Query(5, ge=1, le=50), fuel: Fuel = 'E10',
                  sort: Literal['price', 'distance'] = 'price', ids: str | None = Query(None, max_length=20000)):
-        found = app.state.db.search(lat, lon, 1000 if ids is not None else radius, fuel, sort)
-        if ids is not None:
-            wanted = set(ids.split(','))
-            found = [s for s in found if s['id'] in wanted]
+        found, scope = app.state.db.search(lat, lon, radius, fuel, sort,
+                                          ids=set(ids.split(',')) if ids is not None else None, with_scope=True)
         cheapest = min(found, key=lambda s: s['price']) if found else None
         return {'stations': found, 'count': len(found), 'average': round(sum(s['price'] for s in found)/len(found), 2) if found else None,
-                'cheapest': cheapest, 'status': app.state.service.status()}
+                'cheapest': cheapest, 'status': app.state.service.status(), 'scope': scope,
+                'attribution': 'Source: UK Government Fuel Finder. Contains public sector information licensed under the Open Government Licence v3.0.',
+                'licence_url': 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/',
+                'discrepancy_url': 'https://www.fuel-finder.service.gov.uk/motorist/price-report'}
 
     @app.get('/api/stations/{station_id}/history')
     def history(station_id: str, fuel: Fuel = 'E10', days: int = Query(30, ge=1, le=365)):

@@ -1,8 +1,23 @@
-import asyncio
+﻿import asyncio
+import json
+import logging
+import time
 from datetime import datetime, timedelta, timezone
 
 from .models import utcnow
 from .provider import FuelFinder, ProviderError, RateLimited
+from .worker_lock import WorkerLock
+
+log = logging.getLogger('fuelscope.sync')
+
+
+def cycle_delay(interval, elapsed, failures=0, retry_seconds=None):
+    """Normal cadence is start-to-start; outage delays apply after failure."""
+    if retry_seconds is not None:
+        return max(60, retry_seconds)
+    if failures:
+        return min(900, 60 * 2 ** min(failures - 1, 4))
+    return max(0, interval - elapsed)
 
 
 class SyncService:
@@ -10,47 +25,103 @@ class SyncService:
         self.db, self.settings = db, settings
         self.provider = FuelFinder(settings, client)
         self.error = None
+        self.warning = None
         self.refreshing = False
         self.next_refresh = None
+        self.failures = 0
+        self.sync_lock = asyncio.Lock()
+        self.worker_active = False
+        self.last_attempt = None
+
+    def _publish(self):
+        self.db.set_meta('sync_state', json.dumps({
+            'error': self.error, 'warning': self.warning, 'next_refresh': self.next_refresh,
+            'last_attempt': self.last_attempt, 'failures': self.failures, 'refreshing': self.refreshing}))
 
     async def sync(self):
-        self.refreshing = True
-        delay = self.settings.refresh_seconds
-        try:
-            stations = await self.provider.fetch()
-            previous = sum(bool(s['prices']) for s in self.db.stations())
-            current = sum(bool(s.prices) for s in stations)
-            if previous and current < previous * 0.7:
-                raise ProviderError('Fuel Finder coverage dropped unexpectedly. The previous snapshot has been retained.')
-            await asyncio.to_thread(self.db.snapshot, stations)
-            self.error = None
-        except RateLimited as exc:
-            delay = max(delay, exc.seconds)
-            self.error = str(exc)
-        except ProviderError as exc:
-            self.error = str(exc)
-        except Exception:
-            # Do not expose upstream response bodies, tokens or request headers.
-            self.error = 'The refresh could not be validated. Previous prices are retained; check the API documentation and server configuration.'
-        finally:
-            self.refreshing = False
-            self.next_refresh = (datetime.now(timezone.utc) + timedelta(seconds=delay)).isoformat()
-        return delay
+        # Skip duplicate triggers instead of queueing another identical pull.
+        if self.sync_lock.locked():
+            return None
+        async with self.sync_lock:
+            start = time.monotonic()
+            self.last_attempt = utcnow()
+            self.refreshing = True
+            self.next_refresh = None
+            self._publish()
+            run_id = self.db.start_run(self.last_attempt)
+            requests_before = self.provider.request_count
+            outcome, station_count, cooldown = 'validation_error', None, None
+            try:
+                stations = await self.provider.fetch()
+                previous = sum(bool(s['prices']) for s in self.db.stations())
+                current = sum(bool(s.prices) for s in stations)
+                self.warning = self.provider.warning
+                # Never freeze an older market picture indefinitely after genuine
+                # closures or changes in availability in a complete validated fetch.
+                if previous and current < previous * 0.7:
+                    self.warning = f'Available-price coverage changed from {previous} to {current} stations. Comparisons use the latest complete response.'
+                await asyncio.to_thread(self.db.snapshot, stations)
+                station_count = len(stations)
+                self.error, self.failures, outcome = None, 0, 'success'
+            except RateLimited as exc:
+                cooldown = exc.seconds
+                self.failures += 1
+                self.error, outcome = str(exc), 'throttled'
+            except ProviderError as exc:
+                self.failures += 1
+                self.error, outcome = str(exc), 'upstream_error'
+            except asyncio.CancelledError:
+                outcome = 'interrupted'
+                self.error = 'Collection was interrupted; the last valid snapshot is retained.'
+                self.failures += 1
+                raise
+            except Exception:
+                self.failures += 1
+                self.error = 'The refresh could not be validated. Previous prices are retained; check the API documentation and server configuration.'
+            finally:
+                elapsed = time.monotonic() - start
+                delay = cycle_delay(self.settings.refresh_seconds, elapsed, self.failures, cooldown)
+                self.next_refresh = (datetime.now(timezone.utc) + timedelta(seconds=delay)).isoformat()
+                self.refreshing = False
+                self._publish()
+                requests = self.provider.request_count - requests_before
+                self.db.finish_run(run_id, outcome, elapsed, requests, station_count, self.next_refresh)
+                # Fixed fields only: no exception text, bodies, IDs or headers.
+                log.info('sync outcome=%s duration=%.2fs requests=%d stations=%s overrun=%s next=%s',
+                         outcome, elapsed, requests, station_count, elapsed > self.settings.refresh_seconds, self.next_refresh)
+            return delay
 
     async def run(self):
-        last = self.db.meta('last_success')
-        if last:
-            wait = max(0, self.settings.refresh_seconds - (datetime.now(timezone.utc)-datetime.fromisoformat(last)).total_seconds())
-            self.next_refresh = (datetime.now(timezone.utc)+timedelta(seconds=wait)).isoformat()
-            await asyncio.sleep(wait)
-        while True:
-            delay = await self.sync()
-            await asyncio.sleep(delay)
+        lock = WorkerLock(self.settings.data_dir / 'fuel-finder.collector.lock')
+        try:
+            while not lock.acquire():
+                await asyncio.sleep(5)
+            self.worker_active = True
+            saved = json.loads(self.db.meta('sync_state') or '{}')
+            self.failures = saved.get('failures', 0)
+            self.error = saved.get('error')
+            # A restart must not clear an outstanding Retry-After or outage delay.
+            deadline = saved.get('next_refresh')
+            if deadline:
+                if not self.failures and saved.get('last_attempt'):
+                    deadline = (datetime.fromisoformat(saved['last_attempt']) + timedelta(seconds=self.settings.refresh_seconds)).isoformat()
+                self.next_refresh = deadline
+                await asyncio.sleep(max(0, (datetime.fromisoformat(deadline)-datetime.now(timezone.utc)).total_seconds()))
+            while True:
+                delay = await self.sync()
+                await asyncio.sleep(delay or 0)
+        finally:
+            self.worker_active = False
+            lock.release()
 
     def status(self):
         last = self.db.meta('last_success')
+        shared = json.loads(self.db.meta('sync_state') or '{}')
         stale = not last or (datetime.now(timezone.utc)-datetime.fromisoformat(last)).total_seconds() > self.settings.refresh_seconds*2
-        return {'mode': self.settings.mode, 'last_success': last, 'next_refresh': self.next_refresh,
-                'refreshing': self.refreshing, 'error': self.error, 'stale': stale,
+        return {'mode': self.settings.mode, 'last_success': last,
+                'next_refresh': shared.get('next_refresh'), 'last_attempt': shared.get('last_attempt'),
+                'refreshing': self.refreshing or bool(shared.get('refreshing')), 'collector_active': self.worker_active,
+                'error': shared.get('error'), 'warning': shared.get('warning'), 'stale': stale,
+                'configuration_notice': self.settings.configuration_notice,
                 'refresh_seconds': self.settings.refresh_seconds, 'server_time': utcnow(),
                 'tile_url': self.settings.tile_url}

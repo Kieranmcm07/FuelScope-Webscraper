@@ -29,6 +29,10 @@ class Database:
                 CREATE UNIQUE INDEX IF NOT EXISTS history_daily ON history(station_id, fuel, substr(observed_at,1,10));
                 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS geocache (query TEXT PRIMARY KEY, payload TEXT, created REAL);
+                CREATE TABLE IF NOT EXISTS sync_runs (
+                    id INTEGER PRIMARY KEY, started_at TEXT NOT NULL, finished_at TEXT,
+                    outcome TEXT NOT NULL, duration_seconds REAL, request_count INTEGER,
+                    station_count INTEGER, next_attempt TEXT);
             """)
 
     @contextmanager
@@ -51,32 +55,56 @@ class Database:
         with self.connect() as db:
             db.execute("DELETE FROM stations")
             for s in stations:
+                s = s.model_copy(update={'prices': [p.model_copy(update={'retrieved_at': p.retrieved_at or observed_at}) for p in s.prices]})
                 db.execute("INSERT INTO stations VALUES (?,?)", (s.id, s.model_dump_json()))
                 for p in s.prices:
                     db.execute("""INSERT INTO history VALUES (?,?,?,?,?) ON CONFLICT DO UPDATE SET
                                price=excluded.price, observed_at=excluded.observed_at, updated_at=excluded.updated_at""",
-                               (s.id, p.fuel, p.price, observed_at, p.updated_at.isoformat()))
+                               (s.id, p.fuel, p.price, observed_at, p.updated_at))
             since = (datetime.now(timezone.utc) - timedelta(days=365)).isoformat()
             db.execute('DELETE FROM history WHERE observed_at < ?', (since,))
             db.execute("INSERT OR REPLACE INTO meta VALUES ('last_success',?)", (observed_at,))
+
+    def set_meta(self, key, value):
+        with self.connect() as db:
+            db.execute('INSERT OR REPLACE INTO meta VALUES (?,?)', (key, value))
+
+    def start_run(self, started_at):
+        with self.connect() as db:
+            return db.execute("INSERT INTO sync_runs (started_at, outcome) VALUES (?, 'running')", (started_at,)).lastrowid
+
+    def finish_run(self, run_id, outcome, duration, requests, station_count, next_attempt):
+        with self.connect() as db:
+            db.execute('''UPDATE sync_runs SET finished_at=?, outcome=?, duration_seconds=?, request_count=?,
+                       station_count=?, next_attempt=? WHERE id=?''',
+                       (utcnow(), outcome, round(duration, 3), requests, station_count, next_attempt, run_id))
 
     def stations(self):
         with self.connect() as db:
             return [json.loads(r[0]) for r in db.execute("SELECT payload FROM stations")]
 
-    def search(self, lat, lon, radius, fuel, sort):
+    def search(self, lat, lon, radius, fuel, sort, ids=None, with_scope=False):
         found = []
+        scope = {'in_area': 0, 'excluded_closed': 0, 'excluded_without_price': 0, 'older_price_count': 0}
         for station in self.stations():
+            if ids is not None and station['id'] not in ids:
+                continue
+            distance = distance_miles(lat, lon, station['latitude'], station['longitude'])
+            if ids is None and distance > radius:
+                continue
+            scope['in_area'] += 1
             if station['closed']:
+                scope['excluded_closed'] += 1
                 continue
             price = next((p for p in station['prices'] if p['fuel'] == fuel), None)
             if not price:
+                scope['excluded_without_price'] += 1
                 continue
-            distance = distance_miles(lat, lon, station['latitude'], station['longitude'])
-            if distance <= radius:
-                found.append({**station, 'distance': round(distance, 2), **price})
+            age = datetime.now(timezone.utc) - datetime.fromisoformat(price['updated_at'].replace('Z', '+00:00'))
+            scope['older_price_count'] += int(age.total_seconds() > 86400)
+            found.append({**station, 'distance': distance, **price})
         found.sort(key=lambda s: (s[sort], s['distance'] if sort == 'price' else s['price'], s['id']))
-        return found
+        return (found, scope) if with_scope else found
 
     def history(self, station_id, fuel, days):
         since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()

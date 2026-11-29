@@ -1,5 +1,5 @@
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -10,13 +10,26 @@ ROOT = Path(__file__).resolve().parent.parent
 @dataclass(frozen=True)
 class Settings:
     mode: str = "demo"
-    client_id: str = ""
-    client_secret: str = ""
+    client_id: str = field(default="", repr=False)
+    client_secret: str = field(default="", repr=False)
     base_url: str = "https://www.fuel-finder.service.gov.uk"
-    refresh_seconds: int = 1800
+    refresh_seconds: int = 300
     data_dir: Path = ROOT / "data"
     geocoder_url: str = "https://api.postcodes.io"
     tile_url: str = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+    sync_enabled: bool = True
+    configuration_notice: str | None = field(default=None, init=False)
+
+    def __post_init__(self):
+        if isinstance(self.refresh_seconds, bool) or not isinstance(self.refresh_seconds, int) or self.refresh_seconds <= 0:
+            raise ValueError('REFRESH_SECONDS must be a positive whole number of seconds')
+        if self.refresh_seconds > 300:
+            object.__setattr__(self, 'configuration_notice',
+                'The configured refresh interval exceeds five minutes. FuelScope uses 300 seconds; your .env file is unchanged.')
+            object.__setattr__(self, 'refresh_seconds', 300)
+        # Credentials must only be sent to the documented official production host.
+        if self.base_url != 'https://www.fuel-finder.service.gov.uk':
+            raise ValueError('FUEL_FINDER_BASE_URL must use the verified official production URL')
 
     @classmethod
     def from_env(cls):
@@ -31,9 +44,12 @@ class Settings:
         if mode == "live" and not (cid and secret):
             raise ValueError("Live mode requires both Fuel Finder credentials")
         base = os.getenv("FUEL_FINDER_BASE_URL", cls.base_url).rstrip("/")
-        if not base.startswith("https://"):
-            raise ValueError("Fuel Finder requires HTTPS")
-        return cls(mode, cid, secret, base, max(900, int(os.getenv("REFRESH_SECONDS", "1800"))),
+        try:
+            interval = int(os.getenv('REFRESH_SECONDS', '300'))
+        except ValueError:
+            raise ValueError('REFRESH_SECONDS must be a positive whole number of seconds') from None
+        return cls(mode, cid, secret, base, interval,
                    ROOT / os.getenv("DATA_DIR", "data"),
                    os.getenv("GEOCODER_URL", cls.geocoder_url).rstrip("/"),
-                   os.getenv("MAP_TILE_URL", cls.tile_url))
+                   os.getenv("MAP_TILE_URL", cls.tile_url),
+                   os.getenv('SYNC_ENABLED', 'true').lower() not in {'false', '0', 'no'})

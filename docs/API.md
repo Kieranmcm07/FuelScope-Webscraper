@@ -1,6 +1,6 @@
 # Verified Fuel Finder integration
 
-Official documents retrieved on 24 November 2026 (before implementation):
+Official documents retrieved on 24 November 2026 and reverified on 29 November 2026. Both OpenAPI snapshots remain byte-identical to the current published versions:
 
 - [GOV.UK access guidance](https://www.gov.uk/guidance/access-the-latest-fuel-prices-and-forecourt-data-via-api-or-email)
 - [Public API overview](https://www.developer.fuel-finder.service.gov.uk/fuel-finder/public-api)
@@ -24,19 +24,22 @@ Production base: `https://www.fuel-finder.service.gov.uk`
 
 The generic authentication guide includes illustrative form-encoded OAuth instructions. The **endpoint-specific OpenAPI** instead specifies JSON containing client ID and secret; this adapter follows that specific contract. It does not guess a scope or append an invented OAuth path.
 
-The data schema specifies an object with a `data` array, while its examples show a bare array. Both documented forms are accepted. Unsupported envelopes fail closed. `B7_Standard` in the field guide and `B7_STANDARD` in the OpenAPI examples are normalised to `B7_STANDARD`. Prices are pence per litre; no multiplication by 100 is applied. Zero/null prices are omitted. Invalid values or required fields fail validation and retain the previous snapshot.
+The data schema specifies an object with a `data` array, while its examples show a bare array. Both documented forms are accepted. Unsupported envelopes fail closed. `B7_Standard` in the field guide and `B7_STANDARD` in the OpenAPI examples are normalised to `B7_STANDARD`. Prices are pence per litre; no multiplication by 100 is applied. Zero/null prices are omitted. Invalid values or required fields fail validation and retain the previous snapshot. Original retailer update/effective timestamp strings are preserved verbatim; a separate `retrieved_at` records when the price's response batch reached FuelScope. Closure flags, closure date and metadata retrieval time are retained separately.
 
-Full-fetch pagination continues through short pages until the documented HTTP **404** end marker. It never assumes a short page is the last batch. Unexpected empty successful batches, repeated batches, exhausted safeguards or network errors do not replace the existing snapshot. Incremental endpoints exist in the documentation, but this MVP uses full refreshes only. A greater-than-30% drop in stations with prices also preserves the previous snapshot and displays an error; investigate upstream coverage before changing this guard.
+Full-fetch pagination continues through short pages until the documented HTTP **404** end marker. It never assumes a short page is the last batch. Unexpected empty successful batches, repeated batches, exhausted safeguards or network errors do not replace the existing snapshot. A greater-than-30% drop in stations with prices in a complete validated fetch now produces a visible coverage warning while accepting the new snapshot; this avoids indefinitely hiding legitimate changes to fuel availability or station closures. API pagination itself does not provide a snapshot-consistency guarantee.
+
+The documented incremental routes are `/api/v1/pfs/fuel-prices` and `/api/v1/pfs` with `effective-start-timestamp` and `batch-number`. Their path descriptions show a UTC date-time, but the parameter schema/example says date-only. The price endpoint terminates with HTTP 200 when exhausted, whereas full fetches use 404. Inclusion boundaries, late corrections, cursor expiry and deletion/unavailability recovery are not defined. **Incremental collection is therefore not enabled.** Full prices are reconciled every cycle, with hourly station metadata and early metadata reconciliation for newly referenced station IDs. A verified full pull took about 41 seconds, well inside the five-minute period.
 
 ## Refresh and rate limits
 
 - Official limit: 100 requests/minute/client; **one concurrent request**.
 - This implementation: a single background sync worker, at least 1.05 seconds between requests including token calls, with no manual upstream refresh endpoint.
-- Prices default to a 30-minute refresh; configurable, with a 15-minute minimum. Station metadata is cached for one hour. The browser reloads the local results every minute when visible.
+- Prices default to a 300-second start-to-start schedule. Synchronisation duration is subtracted from the wait; no overlapping catch-up pulls occur on overrun. Positive integer settings up to 300 are accepted. Longer legacy values are capped with a notice without rewriting `.env`. Station metadata is cached for one hour. The browser reloads local results/status every minute when visible.
 - Access tokens remain in memory and renew before expiry; a 401 allows one fresh-token retry. 403/authentication errors fail visibly.
-- Network errors and 5xx responses get two exponential retries. 429 responses pause collection for at least `Retry-After` (seconds or HTTP date), or five minutes if absent; the ordinary refresh interval may make this longer. No response bodies or credentials are logged or sent to the UI.
+- Network errors and 5xx responses get two bounded exponential retries. Failed cycles back off for 60, 120, 240, 480, then at most 900 seconds. 429 responses pause collection for at least `Retry-After` (seconds or HTTP date), with a 60-second lower bound or five minutes if absent/invalid. The scheduled retry persists in SQLite across restarts. Successful recovery resets backoff. Throttles always take precedence over the five-minute target. No response bodies or credentials are logged or sent to the UI.
 - Successful snapshots and observed history are written in a single SQLite transaction. History retains the last observation per UTC day for up to 365 days. Failed collection leaves both intact. Real price changes are not reconstructed for dates before collection began.
-- A restart respects the interval after the last successful snapshot. Keep a single instance running for each credential pair; cross-process/distributed rate limiting is outside this local MVP.
+- A restart respects the previous schedule and any outstanding retry delay. An OS-held collector lock prevents duplicate workers sharing the same local data directory and is automatically released on process death. It is not a multi-host lock; public deployments must designate one central collector. `SYNC_ENABLED=false` disables collection on reader processes.
+- SQLite `sync_runs` stores start/end timestamps, outcomes, duration, request count, station count and next attempt. These are operational audit records, not price data. They can support measurement of actual daily intervals and outages; a configured interval alone is not proof of uptime/compliance. No secret/client/token values, upstream bodies or exception dumps are stored.
 
 ## Geocoding and map documentation
 
@@ -46,4 +49,4 @@ OpenStreetMap uses the [documented HTTPS tile URL](https://operations.osmfoundat
 
 ## Verification boundary
 
-Official documentation and unauthenticated geocoding were checked live. Fuel Finder authentication/data collection were tested with HTTP mocks, including documented response shapes and failure cases. Production credential validation and a real complete UK pull remain to be verified after the operator configures credentials.
+On 29 November 2026, the configured production credentials successfully authenticated and completed a full pull: **8,165 stations, 37 requests, 41.449 seconds**, with one request at a time. The existing SQLite database was backed up first. Offline tests cover failed/throttled requests and recovery without deliberately provoking production throttling. This verifies one successful pull, not sustained 24-hour polling or guaranteed compliance. Full policy/licensing provenance and outstanding public-release concerns are in [COMPLIANCE.md](COMPLIANCE.md).

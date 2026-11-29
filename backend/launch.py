@@ -27,4 +27,4 @@ if __name__ == '__main__':
             raise SystemExit('Port 8000 is in use. Stop the existing server before starting FuelScope.')
     threading.Thread(target=open_when_ready, daemon=True).start()
     print('FuelScope: http://127.0.0.1:8000 | Press Ctrl+C to stop.')
-    uvicorn.run('backend.main:app', host='127.0.0.1', port=8000, workers=1)
+    uvicorn.run('backend.main:app', host='127.0.0.1', port=8000, workers=1, access_log=False)

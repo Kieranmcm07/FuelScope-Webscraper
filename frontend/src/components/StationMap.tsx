@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import type { Location, Station } from '../types';
+import { formatPrice, type Location, type Station } from '../types';
 
 type Props = { stations: Station[]; location: Location; radius: number; selected: string | null; onSelect: (id: string) => void; tileUrl: string; saved: boolean };
 export default function StationMap({ stations, location, radius, selected, onSelect, tileUrl, saved }: Props) {
@@ -24,7 +24,7 @@ export default function StationMap({ stations, location, radius, selected, onSel
   }, [tileUrl]);
   useEffect(() => {
     if (!map.current) return;
-    const circle = L.circle([location.latitude, location.longitude], { radius: radius * 1609.344, color: '#28b984', weight: 1, fillOpacity: 0.035, dashArray: '5 7' });
+    const circle = L.circle([location.latitude, location.longitude], { radius: radius * 1609.344, color: 'var(--green)', weight: 1, fillOpacity: 0.035, dashArray: '5 7' });
     if (!saved) circle.addTo(map.current);
     const point = L.circleMarker([location.latitude, location.longitude], { radius: 5, color: '#fff', weight: 2, fillColor: '#338cff', fillOpacity: 1 }).addTo(map.current);
     map.current.fitBounds(circle.getBounds(), { padding: [28, 28], animate: false });
@@ -35,9 +35,9 @@ export default function StationMap({ stations, location, radius, selected, onSel
     const cheapest = Math.min(...stations.map(s => s.price));
     for (const s of stations) {
       const marker = L.marker([s.latitude, s.longitude], { zIndexOffset: s.id === selected ? 1000 : s.price === cheapest ? 500 : 0,
-        title: `${s.name}: ${s.price.toFixed(1)} pence per litre`,
+        title: `${s.name}: ${formatPrice(s.price)} pence per litre`,
         icon: L.divIcon({ className: `price-pin ${s.price === cheapest ? 'best' : ''} ${s.id === selected ? 'selected' : ''}`,
-          html: `<span>${Number(s.price).toFixed(1)}</span>`, iconSize: [59, 33], iconAnchor: [29, 38] }) });
+          html: `<span>${formatPrice(s.price)}</span>`, iconSize: [59, 33], iconAnchor: [29, 38] }) });
       marker.on('click', () => onSelect(s.id));
       markers.current?.addLayer(marker);
     }

@@ -28,14 +28,14 @@ def client(tmp_path_factory):
 def test_demo_api_filters_summary_history_and_saved(client):
     status = client.get('/api/status').json()
     assert status['mode'] == 'demo' and status['last_success']
-    data = client.get('/api/stations').json()
+    data = client.get('/api/stations?lat=53.4808&lon=-2.2426').json()
     stations = data['stations']
     assert len(stations) == 12
     assert [s['price'] for s in stations] == sorted(s['price'] for s in stations)
     assert data['average'] == round(sum(s['price'] for s in stations)/len(stations), 2)
     assert data['cheapest']['price'] == min(s['price'] for s in stations)
     assert all(s['id'].startswith('demo-') and 'fictional' in s['address'] for s in stations)
-    distance = client.get('/api/stations?sort=distance&fuel=B7_STANDARD&radius=1').json()['stations']
+    distance = client.get('/api/stations?lat=53.4808&lon=-2.2426&sort=distance&fuel=B7_STANDARD&radius=1').json()['stations']
     assert distance and all(s['fuel'] == 'B7_STANDARD' and s['distance'] <= 1 for s in distance)
     assert [s['distance'] for s in distance] == sorted(s['distance'] for s in distance)
     sid = stations[0]['id']
@@ -43,12 +43,12 @@ def test_demo_api_filters_summary_history_and_saved(client):
     assert history['mode'] == 'demo' and len(history['points']) == 30
     favs = client.get(f'/api/stations?lat=51.5&lon=-0.1&ids={sid}').json()
     assert [s['id'] for s in favs['stations']] == [sid]
-    assert client.get('/api/stations?ids=').json()['stations'] == []
+    assert client.get('/api/stations?lat=53.4808&lon=-2.2426&ids=').json()['stations'] == []
 
 
 def test_validation_empty_and_offline_city_search(client):
     for query in ['radius=0', 'radius=100', 'lat=91', 'fuel=notfuel', 'sort=anything']:
-        assert client.get('/api/stations?'+query).status_code == 422
+        assert client.get('/api/stations?lat=53.4808&lon=-2.2426&'+query).status_code == 422
     assert client.get('/api/stations?lat=59&lon=-5&radius=1').json()['cheapest'] is None
     assert client.get('/api/search?q=Manchester').json()['results'][0]['latitude'] == 53.4808
     assert client.get('/api/search?q=x').status_code == 422
@@ -67,7 +67,7 @@ def test_live_never_seeds_demo(settings, monkeypatch):
         await asyncio.Event().wait()
     monkeypatch.setattr(SyncService, 'run', no_network)
     with TestClient(create_app(replace(settings, mode='live', client_id='test', client_secret='test'))) as c:
-        result = c.get('/api/stations').json()
+        result = c.get('/api/stations?lat=53.4808&lon=-2.2426').json()
         assert result['status']['mode'] == 'live' and result['count'] == 0
     assert (settings.data_dir/'live.sqlite3').exists()
     assert not (settings.data_dir/'demo.sqlite3').exists()
@@ -87,7 +87,7 @@ def test_official_schema_variants_and_price_validation(upstream):
     assert records([station]) == records({'data':[station]})
     parsed = normalize([station], [price])[0]
     assert parsed.prices[0].fuel == 'B7_STANDARD' and parsed.prices[0].price == 141.9
-    assert parsed.prices[0].updated_at.tzinfo is not None
+    assert parsed.prices[0].updated_at == price['fuel_prices'][0]['price_last_updated']
     with pytest.raises(ProviderError): records({'data': {'wrong':[]}})
     for invalid in ['0', '-1', 'NaN']:
         price['fuel_prices'][0]['price'] = invalid
