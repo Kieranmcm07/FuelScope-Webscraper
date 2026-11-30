@@ -11,6 +11,10 @@ export default function Sources({ demo, status }: { demo: boolean; status: Statu
         <p>Live mode reads the official Information Recipient API. Prices are shown in pence per litre. Diesel means standard B7 diesel.</p>
         <p>Current mode: <strong>{demo?'Demo: fictional data':status?'Live: government data':'Checking connection'}</strong><br/>
           Last successful sync: {dateTime(status?.last_success || null)}<br/>Next live sync: {dateTime(status?.next_refresh || null)}</p>
+        <p>Collector: {status?.refreshing ? 'collecting prices' : status?.collector_active ? 'running' : 'idle or offline'}<br/>Last attempt: {dateTime(status?.last_attempt || null)}</p>
+        {status?.error && <p>Latest collection error: {status.error}</p>}
+        {status?.warning && <p>{status.warning}</p>}
+        {status?.configuration_notice && <p>{status.configuration_notice}</p>}
         <a href="https://www.gov.uk/guidance/access-the-latest-fuel-prices-and-forecourt-data-via-api-or-email" target="_blank" rel="noreferrer">Official access guidance</a>
         <p>Source: UK Government Fuel Finder, Department for Energy Security and Net Zero. Contains public sector information licensed under the <a href={licenceUrl} target="_blank" rel="noreferrer">Open Government Licence v3.0</a>.</p>
         <p>Prices are ranked by price or straight-line distance, with no sponsored placements or retailer preferences. Your fuel, area and saved-station filters define the comparison. Closed sites and missing prices are counted and explained. Older retailer timestamps remain in comparisons.</p>
@@ -23,7 +27,18 @@ export default function Sources({ demo, status }: { demo: boolean; status: Statu
         <p>Map data © OpenStreetMap contributors, under ODbL. Map tiles load only for the area you view. Town and postcode searches use Postcodes.io; major city centres are included locally.</p>
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">Map attribution</a>
         <a href="https://postcodes.io/docs/licences/" target="_blank" rel="noreferrer">Location data licences</a>
+        <p>Both themes use the same OpenStreetMap standard raster tiles. Dark mode applies a local colour filter to the tiles only; labels, prices and attribution remain visible. Browser caching is respected, with no offline downloads or tile prefetching.</p>
+        <a href="https://operations.osmfoundation.org/policies/tiles/" target="_blank" rel="noreferrer">OpenStreetMap tile usage policy</a>
         <p className="small">Contains Ordnance Survey data © Crown copyright and database right 2025. Contains Royal Mail data © Royal Mail copyright and database right 2025. Contains National Statistics data © Crown copyright and database right 2025. Contains NRS data © Crown copyright and database right 2025.</p>
+      </article>
+      <article><span className="section-kicker">RETAILER IDENTIFICATION</span><h3>Brand assets & credits</h3>
+        <p>Retailer names and logos identify the supplied fuel brand only. FuelScope is not affiliated with or endorsed by any retailer. All retailers receive the same marker and listing space, with no paid placements.</p>
+        <p>The locally stored Asda, Esso, Gulf, Jet, Sainsbury’s, Shell wordmark, Tesco and Texaco SVGs are marked public domain on their Wikimedia Commons source pages. Trademark rights remain with their owners. Unverified or unavailable logos, including BP, Morrisons, Murco and Applegreen, use the same generic fuel pump icon.</p>
+        <div className="logo-credits">{[
+          ['Asda','ASDA logo.svg'], ['Esso','Esso textlogo.svg'], ['Gulf','Gulf Oil logo.svg'], ['Jet','Jet logo 2020.svg'],
+          ["Sainsbury’s", "Sainsbury's Logo.svg"], ['Shell','Shell 1994 wordmark.svg'], ['Tesco','Tesco 2016 logo.svg'], ['Texaco','Texaco logo.svg'],
+        ].map(([brand, file]) => <a key={brand} href={`https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file)}`} target="_blank" rel="noreferrer">{brand}</a>)}</div>
+        <p><a href="/assets/brands/credits.json" target="_blank" rel="noreferrer">Asset source, author and licence records</a>. Logos are reproduced without modification; the pump fallback is an original generic icon.</p>
       </article>
       <article><span className="section-kicker">FRESHNESS & PRIVACY</span><h3>Cached responsibly</h3>
         <p>Price collection is scheduled every {status?.refresh_seconds || 300} seconds, measured from the start of each collection. It runs centrally while the backend is online. Forecourt information is cached for an hour. Throttling and outages delay attempts; failed refreshes retain the last valid snapshot.</p>

@@ -23,11 +23,11 @@ export default function PriceChart({ station, fuel, demo }: { station: Station |
     <div className="chart-area">
       {loading ? <div className="empty">Loading price history…</div> : error ? <div role="alert" className="empty">{error}</div> : points.length === 0 ? <div className="empty">No observations yet. History builds as prices are collected.</div> :
       <ResponsiveContainer width="100%" height="100%"><LineChart data={points} margin={{ top: 16, right: 20, bottom: 0, left: -20 }} accessibilityLayer>
-        <CartesianGrid stroke="#2a3430" vertical={false} strokeDasharray="3 5" />
-        <XAxis dataKey="date" tickFormatter={d => new Date(d+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'})} tick={{fill:'#9ca9a2', fontSize:12}} tickLine={false} axisLine={false} minTickGap={35} />
-        <YAxis domain={['dataMin - 1', 'dataMax + 1']} tickFormatter={n => n.toFixed(0)} tick={{fill:'#9ca9a2',fontSize:12}} tickLine={false} axisLine={false} />
-        <Tooltip contentStyle={{background:'#1b2420',border:'1px solid #3a4b42',borderRadius:8,color:'#edf5ef'}} formatter={(v: number) => [`${formatPrice(v)} p/l`, 'Price']} labelFormatter={d => new Date(d+'T12:00:00').toLocaleDateString('en-GB')} />
-        <Line type="linear" dataKey="price" stroke="var(--green)" strokeWidth={2.5} dot={points.length === 1 ? {r:5} : false} activeDot={{r:5,fill:'var(--green)',stroke:'#17201b',strokeWidth:3}} isAnimationActive={false}/>
+        <CartesianGrid stroke="var(--line)" vertical={false} strokeDasharray="3 5" />
+        <XAxis dataKey="date" tickFormatter={d => new Date(d+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'})} tick={{fill:'var(--muted)', fontSize:12}} tickLine={false} axisLine={false} minTickGap={35} />
+        <YAxis domain={['dataMin - 1', 'dataMax + 1']} tickFormatter={n => n.toFixed(0)} tick={{fill:'var(--muted)',fontSize:12}} tickLine={false} axisLine={false} />
+        <Tooltip contentStyle={{background:'var(--surface)',border:'1px solid var(--line)',borderRadius:8,color:'var(--text)'}} formatter={(v: number) => [`${formatPrice(v)} p/l`, 'Price']} labelFormatter={d => new Date(d+'T12:00:00').toLocaleDateString('en-GB')} />
+        <Line type="linear" dataKey="price" stroke="var(--green)" strokeWidth={2.5} dot={points.length === 1 ? {r:5} : false} activeDot={{r:5,fill:'var(--green)',stroke:'var(--surface)',strokeWidth:3}} isAnimationActive={false}/>
       </LineChart></ResponsiveContainer>}
     </div><div className="panel-foot">{demo ? 'Simulated history · not actual fuel prices' : 'FuelScope history · last observation per UTC day · p/l'}<span>{points.length} observations</span></div>
   </section>;

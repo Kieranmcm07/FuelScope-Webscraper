@@ -11,6 +11,18 @@ export const themes = {
 export type ThemeName = keyof typeof themes;
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
+export type ColorMode = 'light' | 'dark';
+export function readColorMode(storage?: Store): ColorMode {
+  try {
+    const value = (storage ?? localStorage).getItem('fuelscope-color-mode');
+    if (value === 'light' || value === 'dark') return value;
+  } catch { /* Storage can be disabled. */ }
+  return typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+export function saveColorMode(mode: ColorMode, storage?: Store) {
+  try { (storage ?? localStorage).setItem('fuelscope-color-mode', mode); } catch { /* Session preference still works. */ }
+}
+
 export function readTheme(storage?: Store): ThemeName {
   try { const value = (storage ?? localStorage).getItem('fuelscope-theme'); return value && Object.hasOwn(themes, value) ? value as ThemeName : 'emerald'; }
   catch { return 'emerald'; }

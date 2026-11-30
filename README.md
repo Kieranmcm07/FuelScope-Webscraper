@@ -1,6 +1,6 @@
 # FuelScope
 
-A local UK fuel price dashboard built with FastAPI, SQLite, React, Vite, TypeScript, Tailwind CSS, Leaflet and OpenStreetMap. Dark charcoal, six selectable accent themes, responsive layouts and no account required.
+A free UK fuel price comparison service built with FastAPI, SQLite, React, Vite, TypeScript, Tailwind CSS, Leaflet and OpenStreetMap. Map-first search, blue branding, light and dark themes, no advertisements or account required.
 
 ## Start on Windows
 
@@ -29,7 +29,7 @@ For live data:
    FUEL_FINDER_CLIENT_SECRET=your_client_secret
    ```
 
-4. Restart FuelScope. The first full UK sync may take several minutes. The interface shows sync status; **Refresh view** reloads cached results without triggering upstream requests.
+4. Restart FuelScope. The first full UK sync may take several minutes. The small sync indicator opens Data & Sources. The browser checks cached results every minute without triggering upstream requests; normal collection runs silently.
 
 Secrets stay on the Python server. Never put them in frontend files or `VITE_` variables. `.env`, databases and local tools are ignored by Git. An incomplete credential pair causes a configuration error instead of quietly switching to demo. Live authentication or network failures never produce simulated prices.
 
@@ -41,7 +41,11 @@ Manchester was previously a fixed starting point, not a detected location. FuelS
 
 Manually chosen search areas are remembered in browser local storage. **Clear area** removes the saved choice. The demo's Manchester area is now an explicit optional choice. The radius is visibly disabled in Saved stations because that view covers all saved locations.
 
-Use **Theme** in the top bar to choose Emerald, Ocean, Violet, Rose, Amber or Ice. The selection is remembered in this browser and changes controls, price highlights, map markers and charts without changing price rankings.
+Use the sun/moon button in the header to switch between light and dark themes. The choice is remembered in this browser; the default follows your system. Both themes retain FuelScope blue.
+
+Desktop uses a scrollable station list beside a full-height map. On mobile, drag the station sheet handle up or down, tap it to expand/collapse, or use its keyboard controls (Arrow Up/Down). Search and filters sit over the map; bottom navigation opens Search, Saved, Calculator and More. **More** contains history and Data & Sources. Select a list row or map marker for details, directions and history. Map buttons fit all results or request your current location. Automatic updates preserve map position and zoom.
+
+Nearby markers cluster without removing stations from the comparison. Select a cluster to zoom in; coincident stations or clusters at high zoom offer a selectable station list. Eight verified public-domain retailer SVGs are bundled with [asset credits](frontend/public/assets/brands/credits.json). BP, Morrisons, Murco, Applegreen and other unverified assets use a neutral pump icon. Retailer aliases are shared by listings and markers. Both map themes use OpenStreetMap standard tiles; dark mode transforms raster colours locally, with attribution always visible and normal browser caching.
 
 ## Five-minute collection
 
@@ -53,10 +57,10 @@ Full prices are fetched each cycle; forecourt metadata is reconciled at least ho
 
 ## What works
 
-- Interactive map with numeric price markers, selection, zoom and search-radius boundary.
+- Interactive map with retailer/price markers, clustering, selection, fit-to-results, current location and search-radius boundary.
 - Full UK postcode lookup and town search, with multiple matching places to choose from. Major cities work without a geocoding connection; external place coverage follows Postcodes.io's dataset.
 - 1–50 mile radius, E10, E5 and standard B7 diesel filters, price/distance sorting.
-- Cheapest station, result average and potential saving for a 50-litre fill-up.
+- Compact lowest-price and result-average summary; fill-up savings in the secondary calculator.
 - Station address, available fuels, usual opening hours, amenities and price timestamps.
 - Saved stations in browser local storage. The Saved stations view includes favourites outside the current radius. Only available stations offering the selected fuel are shown.
 - Interactive station history chart with 7/30/90-day views. Live history starts when this app first collects data; there is no backfilled government history.
@@ -65,7 +69,7 @@ Full prices are fetched each cycle; forecourt metadata is reconciled at least ho
 - Official **Report a Discrepancy** links in station details and Sources, plus OGL attribution and an explicit independence statement.
 - Loading, empty and error states; desktop, tablet and mobile styles; keyboard-accessible controls.
 
-Prices are in **pence per litre**; totals are in pounds. Comparisons use price/distance alone, with no brand weighting or paid placements. Search averages exclude stations marked closed and missing/zero prices; the UI counts these exclusions. Retailer timestamps older than 24 hours are labelled but remain included; an unchanged price is not automatically wrong. A legitimate coverage reduction in a complete validated response produces a warning rather than indefinitely freezing the previous market picture. Incomplete/invalid requests retain the previous snapshot. Always check the forecourt price. Displayed timestamps use Europe/London.
+Prices are in **pence per litre**; totals are in pounds. Comparisons use price/distance alone, with no brand weighting or paid placements. Search averages exclude stations marked closed and missing/zero prices; the UI counts these exclusions. Original retailer timestamps remain visible and older prices remain included without an age-only warning; an unchanged price is not automatically wrong. A legitimate coverage reduction in a complete validated response produces a warning rather than indefinitely freezing the previous market picture. Incomplete/invalid requests retain the previous snapshot. Always check the forecourt price. Displayed timestamps use Europe/London.
 
 ## Development and checks
 
@@ -95,7 +99,7 @@ npm test
 npm run build
 ```
 
-Verified: **25 backend tests**, **seven frontend preference/location/price tests**, TypeScript/Vite production build, the controlled live pull described above, and successful HTTP checks of the final built page/assets and live-data queries. Tests cover five-minute scheduling, outage recovery, persistent throttling, worker/request concurrency, objective ranking, timestamp preservation and secret-safe responses/logs. Browser visual/device-permission verification was unavailable because no browser was connected to the tooling.
+Previously verified: **25 backend tests**, **13 frontend preference/location/price/brand/clustering tests**, TypeScript/Vite production build, the controlled live pull described above, and successful HTTP checks of the final built page/assets and live-data queries. Tests cover five-minute scheduling, outage recovery, persistent throttling, worker/request concurrency, objective ranking, timestamp preservation and secret-safe responses/logs. The 30 November frontend redesign passed all 13 frontend tests and the production build. Desktop/mobile CSS and touch/keyboard handling were reviewed, but browser visual, drag-gesture and device-permission verification remain outstanding because no browser was connected to the tooling. The backend, credentials and databases were not changed by the redesign.
 
 For another controlled live check, stop other collectors, then run `.\.venv\Scripts\python.exe -m backend.verify_live`. It respects an already scheduled attempt, uses the collector lock, backs up existing data to `data/live.before-verification.sqlite3`, and prints only outcome/counts/timing. It obtains a token and reads the official APIs; it does not submit or modify government prices. Successful collection updates the local snapshot/history in the ordinary way.
 
