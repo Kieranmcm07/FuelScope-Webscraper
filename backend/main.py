@@ -6,6 +6,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
 
 from .config import ROOT, Settings
 from .database import Database
@@ -37,6 +38,18 @@ def create_app(settings=None):
                         await task
 
     app = FastAPI(title='FuelScope', version='1.0.0', lifespan=lifespan)
+    if settings.cors_origins:
+        app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins),
+                           allow_credentials=False, allow_methods=['GET'], allow_headers=['Accept'])
+
+    @app.middleware('http')
+    async def response_headers(request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith('/api/'):
+            response.headers['Cache-Control'] = 'no-store'
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+        return response
 
     @app.get('/api/status')
     def status():
@@ -73,6 +86,10 @@ def create_app(settings=None):
         @app.get('/favicon.svg', include_in_schema=False)
         def favicon():
             return FileResponse(dist / 'favicon.svg')
+
+        @app.get('/sw.js', include_in_schema=False)
+        def service_worker():
+            return FileResponse(dist / 'sw.js', media_type='text/javascript', headers={'Cache-Control': 'no-cache'})
 
         @app.get('/', include_in_schema=False)
         def index():

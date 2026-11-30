@@ -4,9 +4,10 @@ import L from 'leaflet';
 import { formatPrice, type Location, type Station } from '../types';
 import { logoPath, retailerFor } from '../brands';
 import { clusterPoints } from '../mapClusters';
+import { mapStyleConfig, type MapStyle } from '../mapStyles';
 
-type Props = { stations: Station[]; location: Location | null; radius: number; selected: string | null; onSelect: (id: string) => void; tileUrl: string; onLocate: () => void; locating: boolean };
-export default function StationMap({ stations, location, radius, selected, onSelect, tileUrl, onLocate, locating }: Props) {
+type Props = { stations: Station[]; location: Location | null; radius: number; selected: string | null; onSelect: (id: string) => void; tileUrl: string; onLocate: () => void; locating: boolean; mapStyle:MapStyle; cartoKey:string };
+export default function StationMap({ stations, location, radius, selected, onSelect, tileUrl, onLocate, locating, mapStyle, cartoKey }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const markerLayer = useRef<L.LayerGroup | null>(null);
@@ -29,11 +30,12 @@ export default function StationMap({ stations, location, radius, selected, onSel
   useEffect(() => {
     if (!map.current) return;
     setTileError(false);
-    const tiles = L.tileLayer(tileUrl, { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors' }).addTo(map.current);
+    const style=mapStyleConfig(mapStyle,cartoKey,tileUrl);
+    const tiles = L.tileLayer(style.url, { maxZoom:19, attribution:style.attribution }).addTo(map.current);
     tiles.on('tileerror', () => setTileError(true));
     tiles.on('tileload', () => setTileError(false));
     return () => { tiles.remove(); };
-  }, [tileUrl, ready]);
+  }, [tileUrl, mapStyle, cartoKey, ready]);
   useEffect(() => {
     const instance = map.current;
     if (!instance || !location) return;
@@ -49,18 +51,18 @@ export default function StationMap({ stations, location, radius, selected, onSel
     layer.clearLayers();
     const { stations: items, selected: active } = current.current;
     const projected = items.map(s => { const p = instance.project([s.latitude, s.longitude], instance.getZoom()); return { id: s.id, station: s, x: p.x, y: p.y }; });
-    for (const group of clusterPoints(projected)) {
+    for (const group of clusterPoints(projected,122,58)) {
       const members = group.points.map(p => p.station), single = members.length === 1, station = members[0];
       const content = document.createElement('div'); content.className = 'pin-content';
       if (single) {
-        const logo = document.createElement('img'); logo.src = logoPath(retailerFor(station.brand)); logo.alt = ''; logo.width = 28; logo.height = 24;
+        const logo = document.createElement('img'); logo.src = logoPath(retailerFor(station.brand)); logo.alt = ''; logo.width = 24; logo.height = 24;
         logo.onerror = () => { logo.onerror = null; logo.src = '/assets/brands/fuel-pump.svg'; }; content.append(logo);
       }
       const text = document.createElement('span'); text.textContent = single ? formatPrice(station.price) : `${members.length} stations`; content.append(text);
       const marker = L.marker(instance.unproject([group.x, group.y], instance.getZoom()), {
         title: single ? `${station.name}: ${formatPrice(station.price)} pence per litre` : `${members.length} stations. Select to expand`,
         zIndexOffset: members.some(s => s.id === active) ? 1000 : 0,
-        icon: L.divIcon({ className: `price-pin ${single ? '' : 'cluster-pin'} ${members.some(s => s.id === active) ? 'selected' : ''}`, html: content, iconSize: [94, 38], iconAnchor: [47, 19] }),
+        icon: L.divIcon({ className: `price-pin ${single ? '' : 'cluster-pin'} ${members.some(s => s.id === active) ? 'selected' : ''}`, html: content, iconSize: [112, 40], iconAnchor: [56, 20] }),
       }).addTo(layer);
       marker.on('click', () => {
         if (single) { select.current(station.id); return; }
@@ -81,7 +83,7 @@ export default function StationMap({ stations, location, radius, selected, onSel
   useEffect(() => { draw.current(); }, [stations, selected, ready]);
   useEffect(() => {
     const s = current.current.stations.find(s => s.id === selected);
-    if (s && map.current && !map.current.getBounds().contains([s.latitude, s.longitude])) map.current.panTo([s.latitude, s.longitude]);
+    if (s && map.current) map.current.panTo([s.latitude, s.longitude], {animate:!matchMedia('(prefers-reduced-motion: reduce)').matches,duration:.4});
   }, [selected]);
 
   function fit() {

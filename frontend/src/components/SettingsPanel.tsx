@@ -1,0 +1,14 @@
+import { Volume2 } from 'lucide-react';
+import { appearanceOptions, type Appearance, type UserSettings } from '../settings';
+import { configureSound, playSound, unlockSound } from '../sounds';
+import type { MapStyle } from '../mapStyles';
+
+export default function SettingsPanel({settings,onChange,cartoAvailable}:{settings:UserSettings;onChange:(s:UserSettings)=>void;cartoAvailable:boolean}) {
+  return <div className="settings-panel">
+    <fieldset><legend>Appearance</legend><div className="appearance-options">{Object.entries(appearanceOptions).map(([key,label])=><label key={key} className={settings.appearance===key?'chosen':''}><input type="radio" name="appearance" value={key} checked={settings.appearance===key} onChange={()=>onChange({...settings,appearance:key as Appearance})}/><span className={`theme-swatch swatch-${key}`}/>{label}</label>)}</div></fieldset>
+    <fieldset><legend>Map style</legend><p>Choose independently of the website theme.</p><select aria-label="Map style" value={cartoAvailable?settings.mapStyle:'street'} onChange={e=>onChange({...settings,mapStyle:e.target.value as MapStyle})}><option value="street">OpenStreetMap streets</option><option value="light" disabled={!cartoAvailable}>Light · CARTO Positron</option><option value="dark" disabled={!cartoAvailable}>Dark · CARTO Dark Matter</option></select>{!cartoAvailable&&<p className="small">Native light/dark alternatives need a public CARTO map key configured by the site owner. Streets are available now.</p>}</fieldset>
+    <fieldset><legend>Sound effects</legend><label className="toggle-setting"><span>Play interface sounds<small>Off by default. No routine sync or map movement sounds.</small></span><input type="checkbox" checked={settings.sound} onChange={e=>{const next={...settings,sound:e.target.checked};configureSound(next.sound,next.volume);unlockSound();onChange(next);}}/></label><label className="volume-setting">Volume <input aria-label="Sound volume" type="range" min="0" max="100" value={Math.round(settings.volume*100)} onChange={e=>onChange({...settings,volume:Number(e.target.value)/100})}/><span>{Math.round(settings.volume*100)}%</span></label><button className="secondary" disabled={!settings.sound} onClick={()=>{unlockSound();playSound('notification');}}><Volume2 size={16}/>Preview sound</button></fieldset>
+    <fieldset><legend>Fill-up estimates</legend><label className="fill-setting">Default fill amount <input type="number" min="1" max="200" value={settings.litres} onChange={e=>{const n=Number(e.target.value);if(n>=1&&n<=200)onChange({...settings,litres:n});}}/> litres</label><p>Used for Cheapest Nearby estimates. Travel costs are excluded.</p></fieldset>
+    <p className="small">Preferences stay in this browser. Your operating system’s reduced-motion setting is respected.</p>
+  </div>;
+}

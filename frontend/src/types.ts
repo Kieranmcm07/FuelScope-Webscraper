@@ -1,3 +1,4 @@
+import { resolveApiBase } from './apiConfig.ts';
 export type Fuel = 'E10' | 'E5' | 'B7_STANDARD';
 export const fuelName: Record<Fuel, string> = { E10: 'Unleaded', E5: 'Super unleaded', B7_STANDARD: 'Diesel' };
 export type Location = { name: string; latitude: number; longitude: number; source?: 'search' | 'device' | 'demo'; accuracy?: number };
@@ -15,12 +16,24 @@ export type Results = { stations: Station[]; count: number; cheapest: Station | 
 export const discrepancyUrl = 'https://www.fuel-finder.service.gov.uk/motorist/price-report';
 export const licenceUrl = 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/';
 export async function api<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch('/api' + path, { signal });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(typeof error.detail === 'string' ? error.detail : 'Unable to load data. Check that the FuelScope server is running.');
+  const controller=new AbortController();
+  const abort=()=>controller.abort();signal?.addEventListener('abort',abort,{once:true});
+  if(signal?.aborted)controller.abort();
+  const timeout=setTimeout(()=>controller.abort(),20000);
+  try {
+    const response = await fetch(resolveApiBase(import.meta.env?.VITE_API_BASE_URL) + path, { signal:controller.signal,cache:'no-store',credentials:'omit',redirect:'error' });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(typeof error.detail === 'string' ? error.detail : 'Unable to load data. Check that the FuelScope server is running.');
+    }
+    if(!response.headers.get('content-type')?.includes('application/json'))throw new Error('The backend returned an unexpected response. Check the public API URL.');
+    return await response.json();
+  } catch(error) {
+    if(controller.signal.aborted&&!signal?.aborted)throw new Error('The request timed out. Please try again.');
+    throw error;
+  } finally {
+    clearTimeout(timeout);signal?.removeEventListener('abort',abort);
   }
-  return response.json();
 }
 export const money = (n: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(n);
 // Do not round official prices to one decimal; derived averages may be rounded separately.

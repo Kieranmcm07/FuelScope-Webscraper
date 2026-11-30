@@ -1,5 +1,5 @@
 export type Retailer = { id: string; name: string; logo?: string };
-const retailers: (Retailer & { aliases: string[] })[] = [
+export const retailers: (Retailer & { aliases: string[] })[] = [
   { id: 'bp', name: 'BP', aliases: ['bp', 'british petroleum'] },
   { id: 'shell', name: 'Shell', logo: 'shell', aliases: ['shell'] },
   { id: 'esso', name: 'Esso', logo: 'esso', aliases: ['esso', 'exxonmobil'] },
@@ -15,12 +15,29 @@ const retailers: (Retailer & { aliases: string[] })[] = [
   { id: 'costco', name: 'Costco', aliases: ['costco'] },
   { id: 'valero', name: 'Valero', aliases: ['valero'] },
   { id: 'harvest', name: 'Harvest Energy', aliases: ['harvest energy'] },
+  { id: 'central', name: 'Central Convenience', aliases: ['central convenience'] },
+  { id: 'circlek', name: 'Circle K', aliases: ['circle k', 'circlek'] },
+  { id: 'coop', name: 'Co-op', aliases: ['co op', 'coop', 'co operative', 'cooperative'] },
+  { id: 'eg', name: 'EG On the Move', aliases: ['eg on the move', 'eg onthemove', 'egotm'] },
+  { id: 'emo', name: 'Emo', aliases: ['emo', 'emo oil'] },
+  { id: 'essar', name: 'Essar', aliases: ['essar'] },
+  { id: 'gleaner', name: 'Gleaner', aliases: ['gleaner'] },
+  { id: 'go', name: 'Go', aliases: ['go'] },
+  { id: 'highland', name: 'Highland Fuels', aliases: ['highland fuels'] },
+  { id: 'maxol', name: 'Maxol', aliases: ['maxol'] },
+  { id: 'pace', name: 'Pace', aliases: ['pace'] },
+  { id: 'solo', name: 'Solo', aliases: ['solo'] },
+  { id: 'spar', name: 'Spar', aliases: ['spar'] },
+  { id: 'totalenergies', name: 'TotalEnergies', aliases: ['totalenergies', 'total energies'] },
+  { id: 'welcomebreak', name: 'Welcome Break', aliases: ['welcome break'] },
   { id: 'independent', name: 'Independent', aliases: ['unbranded', 'independent'] },
 ];
 const normalise = (s: string) => s.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 export function retailerFor(brand: string): Retailer {
   const value = ` ${normalise(brand)} `;
   // Use only the supplied brand, never infer a retailer from an operator or station name.
-  return retailers.find(r => r.aliases.some(a => value.includes(` ${a} `))) ?? { id: 'generic', name: brand || 'Independent' };
+  const matches = retailers.filter(r => r.aliases.some(a => value.includes(` ${a} `)));
+  // Ambiguous multi-brand strings stay neutral. Never guess from the station name.
+  return matches.length === 1 ? matches[0] : { id: 'generic', name: brand || 'Independent' };
 }
 export const logoPath = (brand: Retailer) => brand.logo ? `/assets/brands/${brand.logo}.svg` : '/assets/brands/fuel-pump.svg';

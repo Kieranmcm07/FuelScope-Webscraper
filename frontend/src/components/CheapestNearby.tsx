@@ -1,0 +1,22 @@
+import { Bookmark, Navigation } from 'lucide-react';
+import { cheapestEligible, directionsUrl, fillEstimate } from '../recommendations';
+import { dateTime, formatPrice, fuelName, money, type Fuel, type Results } from '../types';
+import RetailerLogo from './RetailerLogo';
+
+type Props = { data:Results; fuel:Fuel; litres:number; onLitres:(n:number)=>void; saved:string[]; onSave:(id:string)=>void; onSelect:(id:string)=>void };
+export default function CheapestNearby({data,fuel,litres,onLitres,saved,onSave,onSelect}:Props) {
+  const result = cheapestEligible(data.stations);
+  if (!result) return null;
+  const {station:s,tied,average} = result, estimate = fillEstimate(s.price,average,litres), demo = data.status.mode === 'demo';
+  return <section className="cheapest-card" aria-label="Cheapest nearby recommendation">
+    <div className="recommendation-title"><h2>{demo ? 'Cheapest demo station' : 'Cheapest nearby'}</h2><span>{fuelName[fuel]}</span></div>
+    <div className="recommendation-station"><button className="recommendation-select" onClick={()=>onSelect(s.id)}><RetailerLogo brand={s.brand}/><span><strong>{s.name}</strong><small>{s.address} · {s.postcode}</small></span></button><div className="recommendation-price"><strong key={s.price} className="price-value">{formatPrice(s.price)}</strong><small>p / litre</small></div></div>
+    <p className="recommendation-distance">{s.distance.toFixed(1)} miles · straight-line distance</p>
+    {tied.length > 1 && <details className="price-ties"><summary>{tied.length} stations share this lowest price</summary><p>Nearest shown first; equal distances use station ID.</p>{tied.map(t=><button key={t.id} onClick={()=>onSelect(t.id)}>{t.name} · {t.distance.toFixed(1)} mi</button>)}</details>}
+    <div className="fill-estimate"><label>Fill amount <span><input aria-label="Fill amount in litres" type="number" min="1" max="200" step="1" value={litres} onChange={e=>{const v=Number(e.target.value); if(Number.isFinite(v))onLitres(v);}}/> litres</span></label><div><small>Estimated cost</small><strong>{estimate ? money(estimate.cost) : '—'}</strong></div><div><small>Estimated saving</small><strong>{estimate ? money(estimate.saving) : '—'}</strong></div></div>
+    {!estimate && <p role="alert" className="field-error">Choose 1–200 litres.</p>}
+    <p className="recommendation-note">Vs the {average.toFixed(1)}p average for eligible stations in this search area. Excludes travel costs; savings are not guaranteed.</p>
+    <p className="recommendation-note">{demo ? 'Sample timestamp' : 'Retailer updated'} {dateTime(s.updated_at)}</p>
+    <div className="recommendation-actions"><button className="secondary" aria-pressed={saved.includes(s.id)} onClick={()=>onSave(s.id)}><Bookmark size={16} fill={saved.includes(s.id)?'currentColor':'none'}/>{saved.includes(s.id)?'Saved':'Save station'}</button>{!demo && <a className="primary" href={directionsUrl(s.latitude,s.longitude)} target="_blank" rel="noreferrer"><Navigation size={16}/>Directions</a>}</div>
+  </section>;
+}
