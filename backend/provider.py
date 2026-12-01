@@ -121,7 +121,7 @@ class FuelFinder:
         response = await self.request('POST', '/api/v1/oauth/generate_access_token', json={
             'client_id': self.settings.client_id, 'client_secret': self.settings.client_secret})
         if response.status_code != 200:
-            raise ProviderError('Fuel Finder authentication failed. Check the server credentials and account access.')
+            raise ProviderError(f'Fuel Finder authentication failed (HTTP {response.status_code}). Check server credentials and account access.')
         payload = response.json()['data']
         self.token = payload['access_token']
         self.token_expires = time.monotonic() + max(0, int(payload['expires_in'])-60)
