@@ -9,7 +9,7 @@ export type Station = Price & {
   opening_times: { usual_days?: Record<string, { open: string; close: string; is_24_hours: boolean }> };
 };
 export type Status = { mode: 'demo' | 'live'; last_success: string | null; next_refresh: string | null;
-  refreshing: boolean; error: string | null; stale: boolean; refresh_seconds: number; tile_url: string;
+  collection_state?: string; snapshot_age_seconds?: number | null; refreshing: boolean; error: string | null; stale: boolean; refresh_seconds: number; tile_url: string;
   warning?: string | null; configuration_notice?: string | null; last_attempt?: string | null; collector_active?: boolean };
 export type MapCluster = {id:string;count:number;latitude:number;longitude:number;price:number;bounds:[[number,number],[number,number]];station:Station|null;members:Station[]};
 export type Viewport = {south:number;west:number;north:number;east:number;zoom:number};
@@ -17,16 +17,16 @@ export type Results = { stations: Station[]; count: number; cheapest: Station | 
   scope: { in_area: number; excluded_closed: number; excluded_without_price: number; older_price_count: number } };
 export const discrepancyUrl = 'https://www.fuel-finder.service.gov.uk/motorist/price-report';
 export const licenceUrl = 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/';
-export async function api<T>(path: string, signal?: AbortSignal): Promise<T> {
+export async function api<T>(path: string, signal?: AbortSignal, body?: unknown): Promise<T> {
   const controller=new AbortController();
   const abort=()=>controller.abort();signal?.addEventListener('abort',abort,{once:true});
   if(signal?.aborted)controller.abort();
   const timeout=setTimeout(()=>controller.abort(),20000);
   try {
-    const response = await fetch(resolveApiBase(import.meta.env?.VITE_API_BASE_URL) + path, { signal:controller.signal,cache:'no-store',credentials:'omit',redirect:'error' });
+    const response = await fetch(resolveApiBase(import.meta.env?.VITE_API_BASE_URL) + path, { signal:controller.signal,cache:'no-store',credentials:'omit',redirect:'error', ...(body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}) });
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
-      throw new Error(typeof error.detail === 'string' ? error.detail : 'Unable to load data. Check that the FuelScope server is running.');
+      throw new Error(typeof error.detail === 'string' ? error.detail : response.status===422?'Please check the details you entered.':'Unable to load data. Check that the FuelScope server is running.');
     }
     if(!response.headers.get('content-type')?.includes('application/json'))throw new Error('The backend returned an unexpected response. Check the public API URL.');
     return await response.json();

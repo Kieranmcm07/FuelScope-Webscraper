@@ -1,0 +1,27 @@
+﻿import {useEffect,useState} from 'react';
+import {api,type Fuel,type Location,type Station,fuelName} from '../types';
+import {playSound} from '../sounds';
+export default function EmailAlerts({stations,area}:{stations:Station[];area:Location|null}) {
+ const [available,setAvailable]=useState<boolean|null>(null),[email,setEmail]=useState(''),[fuel,setFuel]=useState<Fuel>('E10'),[station,setStation]=useState(''),[target,setTarget]=useState(''),[drops,setDrops]=useState(false),[low,setLow]=useState(false),[summary,setSummary]=useState('none'),[radius,setRadius]=useState(5),[consent,setConsent]=useState(false),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[failed,setFailed]=useState(false);
+ useEffect(()=>{const ctrl=new AbortController();void api<{enabled:boolean}>('/email/capabilities',ctrl.signal).then(r=>setAvailable(r.enabled)).catch(()=>setAvailable(false));return()=>ctrl.abort();},[]);
+ return <details className="email-alerts"><summary>Email alerts</summary>{available===null?<p>Checking availability...</p>:!available?<p>Email delivery has not been enabled on this server. Your local alerts still work while FuelScope is open.</p>:<form className="alert-form" onSubmit={async e=>{e.preventDefault();setBusy(true);setMessage('');setFailed(false);try{const result=await api<{message:string}>('/email/subscribe',undefined,{email,consent,fuel,station_id:station||null,latitude:station?null:area?.latitude,longitude:station?null:area?.longitude,radius,target:target?Number(target):null,drops:!!station&&drops,monthly_low:!station&&low,summary});setMessage(result.message);playSound('confirmation');}catch(error){setMessage((error as Error).message);setFailed(true);playSound('error');}finally{setBusy(false);}}}>
+ <p>Verified, optional email alerts. No account, marketing or tracking pixels. Delivery uses Brevo and free sending limits may delay messages.</p>
+ <label>Email<input type="email" autoComplete="email" maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)}/></label>
+ <label>Compare<select value={station} onChange={e=>setStation(e.target.value)}><option value="">Current search area{area?`: ${area.name}`:' (search a town or postcode first)'}</option>{stations.map(s=><option key={s.id} value={s.id}>{s.name} / {s.postcode}</option>)}</select></label>
+ {!station&&<><p>{area?'This fixed area is stored only with your consent below.':'Close this panel and search a town/postcode, or choose a saved station.'}</p><label>Radius (straight-line miles)<input type="number" min={1} max={50} value={radius} onChange={e=>setRadius(Number(e.target.value))}/></label></>}
+ <label>Fuel<select value={fuel} onChange={e=>setFuel(e.target.value as Fuel)}>{(['E10','E5','B7_STANDARD'] as Fuel[]).map(f=><option key={f} value={f}>{fuelName[f]}</option>)}</select></label>
+ <label>Target price (optional, p/l)<input type="number" min="0.001" max="999.999" step="any" value={target} onChange={e=>setTarget(e.target.value)} placeholder="For example 145.9"/></label>
+ {station?<label className="check-setting"><input type="checkbox" checked={drops} onChange={e=>setDrops(e.target.checked)}/>Saved station price drops</label>:<label className="check-setting"><input type="checkbox" checked={low} onChange={e=>setLow(e.target.checked)}/>New recorded 30-day low in this fixed area</label>}
+ {!station&&low&&<p>Requires 30 days of recorded eligible area observations with no gap over ten minutes. No historical records are invented or backfilled.</p>}
+ <label>Optional snapshot summary<select value={summary} onChange={e=>setSummary(e.target.value)}><option value="none">None</option><option value="weekly">Every seven days</option><option value="monthly">Every 30 days</option></select></label>
+ <label className="check-setting"><input type="checkbox" required checked={consent} onChange={e=>setConsent(e.target.checked)}/>I request these emails and agree to storage of my email address and chosen rule/area, and delivery through Brevo. I can unsubscribe and delete the rule from any email.</label>
+ <button className="primary" disabled={busy||(!station&&!area)||(!target&&!(station?drops:low)&&summary==='none')}>{busy?'Submitting...':'Send verification email'}</button>
+ </form>}{message&&<p role={failed?'alert':'status'}>{message}</p>}</details>;
+}
+export function EmailAction(){
+ const [action]=useState(()=>{const match=location.hash.match(/^#email-(verify|unsubscribe)=([A-Za-z0-9_-]+)$/);if(!match)return null;return {kind:match[1],token:match[2]};});
+ const [message,setMessage]=useState(''),[done,setDone]=useState(false),[busy,setBusy]=useState(false),[closed,setClosed]=useState(false);
+ useEffect(()=>{if(action)history.replaceState(history.state,'',location.pathname+location.search);},[action]);
+ if(!action||closed)return null;
+ return <section className="email-action" role="region" aria-label="Confirm email request"><h2>{action.kind==='verify'?'Confirm your email alerts':'Unsubscribe from this email rule'}</h2><p>{message||'Select the button to confirm. Opening a link alone makes no changes.'}</p><div>{!done&&<button className="primary" disabled={busy} onClick={async()=>{setBusy(true);try{const result=await api<{message:string}>(`/email/${action.kind}`,undefined,{token:action.token});setMessage(result.message);setDone(true);playSound('confirmation');}catch(error){setMessage((error as Error).message);playSound('error');}finally{setBusy(false);}}}>{busy?'Working...':'Confirm'}</button>}<button className="secondary" onClick={()=>setClosed(true)}>Close</button></div></section>;
+}

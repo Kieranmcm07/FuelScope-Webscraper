@@ -406,3 +406,32 @@ button:not(:disabled):active,.primary:active { transform:translateY(1px); }
 .row-directions { position:absolute;bottom:2px;right:38px;width:40px;height:40px;color:var(--blue); }
 .recommendation-facilities { font-size:11px;color:var(--muted);line-height:1.8;margin-top:10px; }.recommendation-facilities summary { cursor:pointer;color:var(--blue); }.recommendation-facilities p { text-transform:capitalize; }
 @media(max-width:767px){.alert-rules li { flex-wrap:wrap; }.notification-actions>* { flex:1; }.notifications-panel .panel-heading { flex-wrap:wrap; }}
+/* The street canvas is outside Leaflet's transformed panes. */
+.vector-basemap{position:absolute!important;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:#121a23}
+.vector-basemap .maplibregl-canvas{position:absolute;inset:0;max-width:none!important;max-height:none!important;transform:none!important}
+.station-map{isolation:isolate;background:var(--surface)}
+.uk-price-board.board-amber{--led:#ffcc57;background:#111310;color:#f4f3e8;border:1px solid #292c24;border-radius:14px;padding:20px 16px;box-shadow:inset 0 1px 0 #ffffff08}
+.uk-price-board.board-amber .board-fuel small,.uk-price-board.board-amber .board-note,.uk-price-board.board-amber footer,.uk-price-board.board-amber .board-low small{color:#a9b0a5}
+.uk-price-board header{align-items:center}.board-unit{text-align:right;color:#b1b5a9;font-size:9px;letter-spacing:1.5px;line-height:1.7}
+.board-fuel{padding:20px 0;border-color:#30352a}.board-fuel strong{font-size:15px;letter-spacing:.2px}
+.led-digits{gap:5px;color:#ffcc57;animation:none!important;padding:5px 0;filter:drop-shadow(0 0 4px #ffb32235)}
+.led-digits svg{height:51px;width:27px;overflow:visible}.led-digits svg.led-dot{width:8px}
+.led-digits polygon{fill:currentColor}.led-digits .unlit{opacity:.055}.led-digits .lit{opacity:1}
+.led-digit{animation:led-change 320ms ease-out}.board-powered .board-fuel{animation:led-start 420ms ease-out}
+.board-low{border-color:#30352a;padding:16px 0;gap:7px}.board-low strong{font-size:12px;color:#ffcc57!important}.board-low>span{font-size:12px}
+@keyframes led-start{0%{opacity:.55}18%{opacity:.95}28%{opacity:.75}100%{opacity:1}}
+@keyframes led-change{0%{opacity:.65;filter:brightness(1.8)}100%{opacity:1;filter:brightness(1)}}
+.station-row[data-selected="true"]{box-shadow:inset 3px 0 var(--blue)}
+.station-row{animation:result-arrive 170ms ease-out}.cheapest-card{animation:result-arrive 240ms ease-out}
+.bookmark.saved svg,.save-button[aria-pressed="true"] svg{animation:bookmark-set 260ms ease-out}
+.fuel-switch button{transition:background-color .18s,box-shadow .18s,transform .12s}.fuel-switch button.active{box-shadow:inset 0 -2px var(--blue)}
+.unread-notice,.notification-count{animation:result-arrive 220ms ease-out}
+.retailer-wordmark{font-size:9px!important;line-height:1.15;word-break:normal!important;overflow-wrap:normal!important;max-width:100%;text-align:center;font-weight:800}
+.retailer-logo:has(.retailer-wordmark){width:54px;flex-basis:54px;padding:3px;border:1px solid var(--line);background:var(--surface-2)}
+@keyframes result-arrive{from{opacity:.6;translate:0 4px}to{opacity:1;translate:0 0}}
+@keyframes bookmark-set{50%{scale:1.18}100%{scale:1}}
+@media(prefers-reduced-motion:reduce){.led-digit,.board-powered .board-fuel,.station-row,.cheapest-card,.bookmark.saved svg,.unread-notice,.notification-count{animation:none!important}}
+.email-alerts{border-block:1px solid var(--line);padding:16px 0;margin:16px 0}.email-alerts>summary{font-weight:700;cursor:pointer;padding:8px 0}.check-setting{display:flex!important;align-items:flex-start;gap:10px;font-size:12px;line-height:1.6}.check-setting input{width:18px!important;height:18px;flex:0 0 18px;margin-top:3px}.email-action{position:fixed;z-index:1300;top:90px;left:50%;transform:translateX(-50%);width:min(480px,calc(100% - 28px));background:var(--surface);color:var(--text);box-shadow:var(--shadow);border:1px solid var(--line);border-radius:16px;padding:24px}.email-action h2{font-size:18px}.email-action p{line-height:1.6;font-size:13px;margin:16px 0}.email-action>div{display:flex;gap:12px}.notification-filter{display:flex;align-items:center;gap:14px;margin:16px 0}.notification-filter select{flex:1}.notification-actions{flex-wrap:wrap}
+.recommendation-actions button[aria-pressed="true"] svg{animation:bookmark-set 260ms ease-out}
+@media(max-width:767px){.station-pane{transition:height .22s cubic-bezier(.2,.75,.25,1),background-color var(--motion),color var(--motion)}.station-pane.dragging{transition:none}}
+@media(prefers-reduced-motion:reduce){.station-pane,.recommendation-actions button[aria-pressed="true"] svg{transition:none!important;animation:none!important}}

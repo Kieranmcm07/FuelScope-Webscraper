@@ -21,3 +21,5 @@ TotalEnergies wordmark, all verified public domain in the source metadata. BP
 Helios and current Morrisons artwork were not available with verified permission.
 Older Morrisons marks were deliberately not substituted for the current brand.
 SPAR metadata identified CC BY-SA artwork; it was not bundled in this pass.
+
+Co-op Group cloverleaf added 1 December 2026 from Wikimedia Commons, marked PD-textlogo. Original author: The Co-operative Group. Trademark rights remain; use is identification only. Regional co-operative societies are not mapped to this asset. BP continues with a readable text badge; no unverified Helios artwork was introduced.

@@ -17,7 +17,7 @@ export const retailers: (Retailer & { aliases: string[] })[] = [
   { id: 'harvest', name: 'Harvest Energy', aliases: ['harvest energy'] },
   { id: 'central', name: 'Central Convenience', aliases: ['central convenience'] },
   { id: 'circlek', logo:'circlek', name: 'Circle K', aliases: ['circle k', 'circlek'] },
-  { id: 'coop', name: 'Co-op', aliases: ['co op', 'coop', 'co operative', 'cooperative'] },
+  { id: 'coop', name: 'Co-op', logo:'coop', aliases: ['co op', 'coop', 'co operative', 'cooperative', 'co operative group', 'the co operative'] },
   { id: 'eg', name: 'EG On the Move', aliases: ['eg on the move', 'eg onthemove', 'egotm'] },
   { id: 'emo', name: 'Emo', aliases: ['emo', 'emo oil'] },
   { id: 'essar', name: 'Essar', aliases: ['essar'] },
@@ -35,6 +35,7 @@ export const retailers: (Retailer & { aliases: string[] })[] = [
 const normalise = (s: string) => s.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 export function retailerFor(brand: string): Retailer {
   const value = ` ${normalise(brand)} `;
+  if(/\b(lincolnshire|midcounties|central england|southern|scotmid|east of england|heart of england)\b/.test(value)&&/\b(co op|coop|co operative|cooperative)\b/.test(value))return {id:'generic',name:brand};
   // Use only the supplied brand, never infer a retailer from an operator or station name.
   const matches = retailers.filter(r => r.aliases.some(a => value.includes(` ${a} `)));
   // Ambiguous multi-brand strings stay neutral. Never guess from the station name.

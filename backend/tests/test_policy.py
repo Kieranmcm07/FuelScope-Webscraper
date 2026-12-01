@@ -225,3 +225,17 @@ def test_temporary_503_retries_without_parallel_calls(tmp_path, monkeypatch):
             assert (await FuelFinder(Settings(data_dir=tmp_path),client).request('GET','/api/v1/pfs')).status_code == 200
     asyncio.run(run())
     assert len(attempts) == 3 and 2 in delays and 4 in delays
+
+
+def test_collection_status_grace_and_abandoned_shared_refresh(tmp_path):
+    db=Database(tmp_path/'live.sqlite3');now=datetime.now(timezone.utc)
+    db.snapshot([sample()],(now-timedelta(seconds=620)).isoformat())
+    db.set_meta('sync_state',json.dumps({'refreshing':True,'last_attempt':(now-timedelta(seconds=20)).isoformat(),'failures':0}))
+    async def check():
+        async with httpx.AsyncClient() as client:
+            service=SyncService(db,Settings(mode='live',data_dir=tmp_path),client)
+            current=service.status();assert not current['stale'] and current['collection_state']=='collecting'
+            db.set_meta('last_success',(now-timedelta(seconds=700)).isoformat())
+            db.set_meta('sync_state',json.dumps({'refreshing':True,'last_attempt':(now-timedelta(hours=1)).isoformat()}))
+            delayed=service.status();assert delayed['stale'] and not delayed['refreshing'] and delayed['collection_state']=='delayed'
+    asyncio.run(check())

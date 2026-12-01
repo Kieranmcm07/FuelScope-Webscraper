@@ -1,6 +1,6 @@
 import type { Fuel } from './types';
 export type NoticeKind='success'|'info'|'warning'|'error';
-export type Notice = {id:string;title:string;message:string;created:string;read:boolean;kind?:NoticeKind};
+export type Notice = {id:string;title:string;message:string;created:string;read:boolean;kind?:NoticeKind;category?:'prices'|'saved'|'service'|'app';stationId?:string;fuel?:Fuel;action?:'sources'|'reload'};
 export type PriceAlert = {id:string;stationId:string;stationName:string;fuel:Fuel;threshold:number;paused?:boolean;below?:boolean;lastNotifiedPrice?:number};
 export function alertTransition(rule:PriceAlert,price:number) {
   if (rule.paused || !Number.isFinite(price)||price<=0) return {rule,notify:false};

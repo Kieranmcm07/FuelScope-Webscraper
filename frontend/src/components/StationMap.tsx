@@ -16,20 +16,22 @@ export default function StationMap({ stations, location, radius, selected, onSel
   const [ready, setReady] = useState(false);
   const select = useRef(onSelect); select.current = onSelect;
   const current = useRef({ stations, selected, clusters }); current.current = { stations, selected, clusters };
+  const selectLatest=(record:Station)=>{const data=current.current;const latest=data.stations.find(s=>s.id===record.id)??data.clusters?.map(g=>g.station?.id===record.id?g.station:g.members.find(s=>s.id===record.id)).find(Boolean);select.current(record.id,latest??record);};
   const viewportChange=useRef(onViewport);viewportChange.current=onViewport;
+  const lastDraw=useRef('');
   const draw = useRef<() => void>(() => {});
 
   useEffect(() => {
     if (!container.current) return;
-    const instance = L.map(container.current, { zoomControl:false,attributionControl:false,minZoom:4,maxZoom:19,maxBounds:[[48.5,-11],[62.2,4]],maxBoundsViscosity:1,worldCopyJump:false }).fitBounds([[49.7,-8.5],[60.95,1.9]],{padding:[20,20]});
+    const instance = L.map(container.current, { zoomControl:false,attributionControl:false,zoomAnimation:false,zoomSnap:.5,zoomDelta:.5,wheelPxPerZoomLevel:100,minZoom:4,maxZoom:19,maxBounds:[[48.5,-11],[62.2,4]],maxBoundsViscosity:1,worldCopyJump:false }).fitBounds([[49.7,-8.5],[60.95,1.9]],{padding:[20,20]});
     L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(instance);
     L.control.zoom({ position: 'topright' }).addTo(instance);
-    markerLayer.current = L.layerGroup().addTo(instance); map.current = instance; setReady(true);
+    lastDraw.current='';markerLayer.current = L.layerGroup().addTo(instance); map.current = instance; setReady(true);
     const soundClick=(event:MouseEvent)=>interactionSound(event.target);container.current.addEventListener('click',soundClick,true);
     const resize = new ResizeObserver(() => instance.invalidateSize({ pan: false })); resize.observe(container.current);
     const redraw = () => draw.current(); instance.on('zoomend moveend', redraw);
     let timer:ReturnType<typeof setTimeout>;
-    const report=()=>{clearTimeout(timer);timer=setTimeout(()=>{const b=instance.getBounds();viewportChange.current({south:Math.max(48,b.getSouth()),west:Math.max(-13,b.getWest()),north:Math.min(63,b.getNorth()),east:Math.min(6,b.getEast()),zoom:Math.round(instance.getZoom())});},180);};
+    const report=()=>{clearTimeout(timer);timer=setTimeout(()=>{const b=instance.getBounds();viewportChange.current({south:Math.max(48,b.getSouth()),west:Math.max(-13,b.getWest()),north:Math.min(63,b.getNorth()),east:Math.min(6,b.getEast()),zoom:Math.floor(instance.getZoom())});},180);};
     instance.on('moveend',report);report();
     return () => { clearTimeout(timer);container.current?.removeEventListener('click',soundClick,true);resize.disconnect(); instance.remove(); map.current = null; };
   }, []);
@@ -58,13 +60,14 @@ export default function StationMap({ stations, location, radius, selected, onSel
   draw.current = () => {
     const instance = map.current, layer = markerLayer.current;
     if (!instance || !layer) return;
-    layer.clearLayers();
     const { stations:items,selected:active,clusters:serverClusters }=current.current;
     const projected=items.filter(station=>instance.getBounds().pad(.15).contains([station.latitude,station.longitude])).map(station=>{const p=instance.project([station.latitude,station.longitude],instance.getZoom());return {id:station.id,station,x:p.x,y:p.y};});
     const groups:MapCluster[]=serverClusters??clusterPoints(projected,152,70).map((g,i)=>{
       const members=g.points.map(p=>p.station),point=instance.unproject([g.x,g.y],instance.getZoom()),bounds=L.latLngBounds(members.map(s=>[s.latitude,s.longitude] as [number,number]));
       return {id:String(i),count:members.length,latitude:point.lat,longitude:point.lng,price:Math.min(...members.map(s=>s.price)),station:members.length===1?members[0]:null,members,bounds:[[bounds.getSouth(),bounds.getWest()],[bounds.getNorth(),bounds.getEast()]]};
     });
+    const signature=JSON.stringify([active,groups.map(g=>[g.id,g.count,g.latitude,g.longitude,g.price,g.station?.brand,g.members.map(s=>[s.id,s.price])])]);
+    if(signature===lastDraw.current)return;lastDraw.current=signature;layer.clearLayers();
     const lowest=Math.min(...groups.map(g=>g.price));
     for(const group of groups){
       const single=group.count===1&&group.station,content=document.createElement('div');content.className='pin-content';
@@ -78,10 +81,10 @@ export default function StationMap({ stations, location, radius, selected, onSel
       const marker=L.marker([group.latitude,group.longitude],{title:single?`${single.name}: ${formatPrice(group.price)} pence per litre`:`${group.count} stations, lowest ${formatPrice(group.price)}p`,zIndexOffset:selected?1000:0,
         icon:L.divIcon({className:`price-pin ${single?'':'cluster-pin'} ${selected?'selected':''} ${group.price===lowest?'lowest-price':''}`,html:content,iconSize:[140,48],iconAnchor:[70,24]})}).addTo(layer);
       marker.on('click',()=>{playSound('pop');
-        if(single){select.current(single.id,single);return;}
+        if(single){selectLatest(single);return;}
         const bounds=L.latLngBounds(group.bounds);
         if(instance.getZoom()<18){instance.fitBounds(bounds,{padding:[70,70],maxZoom:Math.min(19,instance.getZoom()+3)});}
-        else{const choices=document.createElement('div');choices.className='cluster-choices';for(const s of group.members){const button=document.createElement('button');button.type='button';button.textContent=`${s.name} / ${formatPrice(s.price)}p/l`;button.onclick=()=>{instance.closePopup();select.current(s.id,s);};choices.append(button);}marker.bindPopup(choices,{maxHeight:220,minWidth:230}).openPopup();}
+        else{const choices=document.createElement('div');choices.className='cluster-choices';for(const s of group.members){const button=document.createElement('button');button.type='button';button.textContent=`${s.name} / ${formatPrice(s.price)}p/l`;button.onclick=()=>{instance.closePopup();selectLatest(s);};choices.append(button);}marker.bindPopup(choices,{maxHeight:220,minWidth:230}).openPopup();}
       });
     }
   };

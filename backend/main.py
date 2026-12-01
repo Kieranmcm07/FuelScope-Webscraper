@@ -16,10 +16,12 @@ from .models import Fuel
 from .service import SyncService
 from .browsing import viewport_result
 from .statistics import UKStatistics
+from .email_alerts import EmailSettings, EmailAlerts, BrevoDelivery, router as email_router
 
 
-def create_app(settings=None):
+def create_app(settings=None, email_settings=None):
     settings = settings or Settings.from_env()
+    email_settings = email_settings or EmailSettings.from_env()
 
     @asynccontextmanager
     async def lifespan(app):
@@ -31,19 +33,27 @@ def create_app(settings=None):
             app.state.db, app.state.service = db, service
             app.state.statistics = UKStatistics(db)
             app.state.geocoder = Geocoder(db, settings, client)
+            app.state.email_config, app.state.fuel_mode = email_settings, settings.mode
+            app.state.email_alerts = EmailAlerts(db, email_settings, BrevoDelivery(client, email_settings))
             task = asyncio.create_task(service.run()) if settings.mode == 'live' and settings.sync_enabled else None
+            email_task = asyncio.create_task(app.state.email_alerts.run()) if settings.mode == 'live' and settings.sync_enabled and email_settings.enabled else None
             try:
                 yield
             finally:
+                if email_task:
+                    email_task.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await email_task
                 if task:
                     task.cancel()
                     with suppress(asyncio.CancelledError):
                         await task
 
     app = FastAPI(title='FuelScope', version='1.0.0', lifespan=lifespan)
+    app.include_router(email_router)
     if settings.cors_origins:
-        app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins),
-                           allow_credentials=False, allow_methods=['GET'], allow_headers=['Accept'])
+        from .cors import ScopedCORS
+        app.add_middleware(ScopedCORS, origins=list(settings.cors_origins))
 
     @app.middleware('http')
     async def response_headers(request, call_next):

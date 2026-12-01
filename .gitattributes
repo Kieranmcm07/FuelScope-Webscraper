@@ -14,3 +14,4 @@ frontend/.env.example -export-ignore
 *.log export-ignore
 oauth-response*.json export-ignore
 token-response*.json export-ignore
+/backups export-ignore

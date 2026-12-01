@@ -1,0 +1,12 @@
+*
+!Dockerfile
+!requirements.txt
+!backend/
+!backend/**
+backend/tests/
+**/__pycache__/
+**/*.pyc
+**/.env*
+**/*.sqlite*
+**/*.db*
+**/*.log

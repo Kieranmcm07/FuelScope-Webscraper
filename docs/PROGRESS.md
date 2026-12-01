@@ -1,4 +1,65 @@
-# FuelScope development progress - 1 December 2026
+# FuelScope quality update - 1 December 2026
+
+## Current implementation
+
+- Replaced the vector bridge's canvas transform with a fixed viewport that follows
+  Leaflet through public APIs. Leaflet still owns markers, UK bounds and inputs.
+  Resize is observed, updates use animation frames, and unchanged marker groups no
+  longer rebuild on background polling. Missing sprite handling supplies a circle
+  or transparent decorative texture. OSM fallback and attribution remain.
+- Location errors are inline only; no toast/history duplication. Denial guards remain.
+  Locations with reported accuracy worse than two kilometres are rejected with manual
+  search guidance. Device coordinates remain session-only unless explicitly included
+  in a consented server email rule.
+- Permanent amber seven-segment polygons, inactive segments, decimal alignment,
+  restrained glow and finite startup/changed-digit animations. Removed colour selector.
+- Original layered Web Audio motifs include search, location and price-drop sounds,
+  with master enable/mute, level and previews. Added restrained micro-interactions.
+- Added verified Co-op Group artwork (12 local assets total); regional co-operative
+  brands stay distinct. BP still uses a readable name badge: a suitable permitted
+  Helios asset was not established. Operator names do not override official brands.
+- Categorised notification activity, filtering, individual dismissal, station links,
+  saved price changes, thresholds, current-area improvements, service transitions and
+  update notices. Local monthly-low records require the same manually searched area
+  and continuous actual observations; switching areas or missing coverage prevents claims.
+- Server email subscriptions now support verified targets, station drops, fixed-area
+  30-day lows and optional seven/30-day snapshot summaries. Persistent queue, consent,
+  deletion links, rate limits, free sending caps and a mocked Brevo integration are
+  implemented. Delivery is disabled until backend configuration is supplied.
+- Collection status distinguishes publication age, active collection, retries and
+  genuine delays, with a 60-second boundary grace. The 300-second cadence, retries,
+  rate limiting, single collector and valid cached prices remain unchanged.
+- Added backend Dockerfile, restrictive build context, consistent SQLite backup,
+  container replacement/health check/rollback script and Oracle instructions.
+
+## Verification and remaining checks
+
+44 backend tests and 31 frontend tests passed; TypeScript and the production build
+passed, along with 12 built-page/asset/cached API smoke checks. The backend suite includes mocked provider and Docker rollback tests. A
+non-blocking lazy MapLibre chunk-size warning and the existing TestClient deprecation
+warning remain. No real email was sent. No commit, push or deployment was performed.
+
+One read-only production `/api/status` request at 19:41 UTC on 1 December showed live
+mode, a 300-second interval, an active collection and no stale snapshot. This is one
+healthy observation, not proof of uninterrupted collection or a diagnosis of earlier
+outages. No government fetch was triggered by development tools.
+
+The supplied screenshots were reviewed. There is no connected browser in this session,
+so desktop/mobile appearance, the zoom regression, sound quality, device installation
+and live email delivery still require hands-on verification. Email account/sender
+approval, credentials, tracking settings and a permitted real delivery test remain
+operator configuration tasks; see ALERTS.md. Automated bounce/complaint ingestion is
+not implemented. The Oracle script is mock-tested, not executed against production.
+
+Start the next session with these browser/deployment checks rather than a redesign.
+Exact commands and rollback instructions are in ORACLE.md. Existing `.env`, production
+credentials, databases and infrastructure were not changed.
+
+---
+The following is the historical handoff from the preceding pass. Deferred email and
+area-record items below are superseded by this quality update.
+
+# Previous development pass - 1 December 2026
 
 ## Completed
 

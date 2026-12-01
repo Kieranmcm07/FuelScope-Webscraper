@@ -1,3 +1,9 @@
+## Current Oracle deployment
+
+The live backend is already deployed on Oracle; do not provision a replacement.
+See [safe Oracle update and rollback commands](ORACLE.md) and [email configuration](ALERTS.md).
+Cloudflare Pages remains the frontend host and its GitHub integration is unchanged.
+
 # Cloudflare Pages and the FuelScope backend
 
 Updated 1 December 2026. Nothing has been deployed or purchased. Pages hosts the
@@ -81,8 +87,8 @@ CORS/response-header/service-worker routes. Existing credential files are untouc
 
 ## Map provider decision
 
-OpenFreeMap is now the default vector provider, integrated through the official
-MapLibre GL Leaflet bridge. Verified style JSON endpoints on 1 December 2026:
+OpenFreeMap is the default vector provider. A fixed MapLibre viewport follows the
+Leaflet view through public APIs without double-transforming its canvas. Verified style JSON endpoints on 1 December 2026:
 `https://tiles.openfreemap.org/styles/liberty` and
 `https://tiles.openfreemap.org/styles/dark`. Both return style specification v8.
 AMOLED uses the dark style with original high-contrast vector paint adjustments;
@@ -105,7 +111,7 @@ raster fallback remains subject to OSM's tile policy and visible attribution.
 
 Sources: [OpenFreeMap usage](https://openfreemap.org/),
 [official Leaflet quick start](https://openfreemap.org/quick_start/),
-[Leaflet bridge](https://github.com/maplibre/maplibre-gl-leaflet),
+[MapLibre API](https://maplibre.org/maplibre-gl-js/docs/API/classes/Map/),
 [OSM tile policy](https://operations.osmfoundation.org/policies/tiles/).
 
 ## Nationwide browsing and recorded statistics

@@ -97,5 +97,14 @@
     "licence": "Public domain",
     "artist": "\u2122/\u00aeTotalEnergies SE",
     "retrieved": "2026-12-01"
+  },
+  {
+    "brand": "coop",
+    "file": "coop.svg",
+    "source": "https://commons.wikimedia.org/wiki/File:The_Co-Operative_clover_leaf_logo.svg",
+    "asset": "https://upload.wikimedia.org/wikipedia/commons/c/c5/The_Co-Operative_clover_leaf_logo.svg",
+    "licence": "Public domain (PD-textlogo); trademark rights remain",
+    "artist": "The Co-operative Group",
+    "retrieved": "2026-12-01"
   }
 ]

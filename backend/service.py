@@ -117,10 +117,21 @@ class SyncService:
     def status(self):
         last = self.db.meta('last_success')
         shared = json.loads(self.db.meta('sync_state') or '{}')
-        stale = not last or (datetime.now(timezone.utc)-datetime.fromisoformat(last)).total_seconds() > self.settings.refresh_seconds*2
+        now = datetime.now(timezone.utc)
+        age = (now-datetime.fromisoformat(last)).total_seconds() if last else None
+        # A poll at the cadence boundary must not announce an outage during the
+        # normal full-feed publication window. Never use retailer change age here.
+        stale = age is None or age > self.settings.refresh_seconds*2+60
+        attempt = shared.get('last_attempt')
+        active_attempt = bool(shared.get('refreshing') and attempt and
+                              (now-datetime.fromisoformat(attempt)).total_seconds() < 900)
+        state = 'unavailable' if not last else 'delayed' if stale else 'retrying' if shared.get('failures') else 'collecting' if active_attempt else 'current'
+        if not self.settings.sync_enabled:
+            state = 'disabled'
         return {'mode': self.settings.mode, 'last_success': last,
                 'next_refresh': shared.get('next_refresh'), 'last_attempt': shared.get('last_attempt'),
-                'refreshing': self.refreshing or bool(shared.get('refreshing')), 'collector_active': self.worker_active,
+                'refreshing': self.refreshing or active_attempt, 'collector_active': self.worker_active,
+                'collection_state': state, 'snapshot_age_seconds': round(age) if age is not None else None,
                 'error': shared.get('error'), 'warning': shared.get('warning'), 'stale': stale,
                 'configuration_notice': self.settings.configuration_notice,
                 'refresh_seconds': self.settings.refresh_seconds, 'server_time': utcnow(),
