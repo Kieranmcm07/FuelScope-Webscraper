@@ -5,7 +5,7 @@ export function cheapestEligible(stations: Station[]) {
   if (!eligible.length) return null;
   const price = Math.min(...eligible.map(s => s.price));
   // The API already filters fuel, area and closed sites. Ties use distance, then stable station ID.
-  const tied = eligible.filter(s => s.price === price).sort((a,b) => a.distance - b.distance || a.id.localeCompare(b.id));
+  const tied = eligible.filter(s => s.price === price).sort((a,b) => (a.distance??Infinity) - (b.distance??Infinity) || a.id.localeCompare(b.id));
   return { station: tied[0], tied, average: eligible.reduce((total,s) => total+s.price,0)/eligible.length };
 }
 export function fillEstimate(price: number, average: number, litres: number) {

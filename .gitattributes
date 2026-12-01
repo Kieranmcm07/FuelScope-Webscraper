@@ -1,0 +1,16 @@
+.env export-ignore
+.env.* export-ignore
+.env.example -export-ignore
+frontend/.env.example -export-ignore
+/data export-ignore
+/.tools export-ignore
+/.venv export-ignore
+/.tmp export-ignore
+/frontend/node_modules export-ignore
+*.sqlite* export-ignore
+*.db export-ignore
+*.db-wal export-ignore
+*.db-shm export-ignore
+*.log export-ignore
+oauth-response*.json export-ignore
+token-response*.json export-ignore

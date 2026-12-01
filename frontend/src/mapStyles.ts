@@ -1,10 +1,7 @@
-export type MapStyle = 'street' | 'light' | 'dark';
-const osmAttribution = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors';
-export function mapStyleConfig(style: MapStyle, publicKey = '', streetUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png') {
-  if (style !== 'street' && publicKey.trim()) return {
-    url:`https://basemaps.cartocdn.com/${style === 'dark' ? 'dark_all' : 'light_all'}/{z}/{x}/{y}.png?key=${encodeURIComponent(publicKey.trim())}`,
-    attribution:osmAttribution+' &copy; <a href="https://carto.com/attributions" target="_blank">CARTO</a>',
-    name:style === 'dark' ? 'Dark Matter' : 'Positron',
-  };
-  return {url:streetUrl,attribution:osmAttribution,name:'OpenStreetMap streets'};
+﻿export type MapStyle = 'auto'|'street'|'light'|'dark'|'amoled';
+export const osmAttribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors';
+export const vectorAttribution='<a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a> &copy; <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> '+osmAttribution;
+export function mapStyleConfig(style:MapStyle,_unusedKey='',streetUrl='https://tile.openstreetmap.org/{z}/{x}/{y}.png') {
+  if(style==='street')return {url:streetUrl,attribution:osmAttribution,name:'OpenStreetMap streets',vector:false};
+  return {url:`https://tiles.openfreemap.org/styles/${style==='dark'||style==='amoled'?'dark':'liberty'}`,attribution:vectorAttribution,name:style==='amoled'?'High contrast':style==='dark'?'OpenFreeMap dark':'OpenFreeMap light',vector:true};
 }

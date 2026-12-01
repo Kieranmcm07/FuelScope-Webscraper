@@ -1,6 +1,7 @@
 import json
 import math
 import sqlite3
+import threading
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
@@ -17,6 +18,9 @@ class Database:
     def __init__(self, path):
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
+        self._station_cache = None
+        self._station_revision = None
+        self._cache_lock = threading.Lock()
         with self.connect() as db:
             db.executescript("""
                 PRAGMA journal_mode=WAL;
@@ -33,6 +37,10 @@ class Database:
                     id INTEGER PRIMARY KEY, started_at TEXT NOT NULL, finished_at TEXT,
                     outcome TEXT NOT NULL, duration_seconds REAL, request_count INTEGER,
                     station_count INTEGER, next_attempt TEXT);
+                CREATE TABLE IF NOT EXISTS uk_observations (
+                    fuel TEXT NOT NULL, observed_at TEXT NOT NULL, eligible_count INTEGER NOT NULL,
+                    average REAL, lowest REAL, station TEXT,
+                    PRIMARY KEY(fuel, observed_at));
             """)
 
     @contextmanager
@@ -64,6 +72,21 @@ class Database:
             since = (datetime.now(timezone.utc) - timedelta(days=365)).isoformat()
             db.execute('DELETE FROM history WHERE observed_at < ?', (since,))
             db.execute("INSERT OR REPLACE INTO meta VALUES ('last_success',?)", (observed_at,))
+            for fuel in ('E10', 'E5', 'B7_STANDARD'):
+                eligible = [(s, p) for s in stations if not s.closed for p in s.prices if p.fuel == fuel]
+                lowest = min(eligible, key=lambda entry: (entry[1].price, entry[0].id)) if eligible else None
+                record = None
+                if lowest:
+                    s, p = lowest
+                    record = json.dumps({'id': s.id, 'name': s.name, 'brand': s.brand, 'address': s.address,
+                                         'postcode': s.postcode, 'city': s.city, 'updated_at': p.updated_at})
+                db.execute('INSERT OR REPLACE INTO uk_observations VALUES (?,?,?,?,?,?)',
+                           (fuel, observed_at, len(eligible), sum(p.price for _, p in eligible)/len(eligible) if eligible else None,
+                            lowest[1].price if lowest else None, record))
+            db.execute('DELETE FROM uk_observations WHERE observed_at < ?',
+                       ((datetime.now(timezone.utc)-timedelta(days=35)).isoformat(),))
+        with self._cache_lock:
+            self._station_cache = None
 
     def set_meta(self, key, value):
         with self.connect() as db:
@@ -80,8 +103,14 @@ class Database:
                        (utcnow(), outcome, round(duration, 3), requests, station_count, next_attempt, run_id))
 
     def stations(self):
-        with self.connect() as db:
-            return [json.loads(r[0]) for r in db.execute("SELECT payload FROM stations")]
+        with self._cache_lock, self.connect() as db:
+            db.execute('BEGIN')
+            revision = db.execute("SELECT value FROM meta WHERE key='last_success'").fetchone()
+            revision = revision[0] if revision else None
+            if self._station_cache is None or revision != self._station_revision:
+                self._station_cache = [json.loads(r[0]) for r in db.execute('SELECT payload FROM stations')]
+                self._station_revision = revision
+            return self._station_cache
 
     def search(self, lat, lon, radius, fuel, sort, ids=None, with_scope=False):
         found = []
@@ -89,8 +118,8 @@ class Database:
         for station in self.stations():
             if ids is not None and station['id'] not in ids:
                 continue
-            distance = distance_miles(lat, lon, station['latitude'], station['longitude'])
-            if ids is None and distance > radius:
+            distance = distance_miles(lat, lon, station['latitude'], station['longitude']) if lat is not None and lon is not None else None
+            if ids is None and distance is not None and distance > radius:
                 continue
             scope['in_area'] += 1
             if station['closed']:
@@ -103,7 +132,8 @@ class Database:
             age = datetime.now(timezone.utc) - datetime.fromisoformat(price['updated_at'].replace('Z', '+00:00'))
             scope['older_price_count'] += int(age.total_seconds() > 86400)
             found.append({**station, 'distance': distance, **price})
-        found.sort(key=lambda s: (s[sort], s['distance'] if sort == 'price' else s['price'], s['id']))
+        sort = sort if lat is not None and lon is not None else 'price'
+        found.sort(key=lambda s: (s[sort], (s['distance'] or 0) if sort == 'price' else s['price'], s['id']))
         return (found, scope) if with_scope else found
 
     def history(self, station_id, fuel, days):

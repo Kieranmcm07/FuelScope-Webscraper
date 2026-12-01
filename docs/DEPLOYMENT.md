@@ -1,6 +1,6 @@
 # Cloudflare Pages and the FuelScope backend
 
-Prepared 30 November 2026. Nothing has been deployed or purchased. Pages hosts the
+Updated 1 December 2026. Nothing has been deployed or purchased. Pages hosts the
 React frontend only. The existing FastAPI service, SQLite files and five-minute
 collector need a separate, continuously running backend.
 
@@ -20,7 +20,7 @@ the integration and saving a build can trigger deployment.
 | Build output directory | `dist` (relative to `frontend`) |
 | Node version | `22` (`NODE_VERSION=22`; `.node-version` is also included) |
 | Public environment | `VITE_API_BASE_URL=https://api.your-domain.example` |
-| Optional map environment | `VITE_CARTO_MAPS_KEY` with an owner-issued public map key |
+| Map credentials | None: OpenFreeMap / OpenStreetMap |
 
 The lockfile is committed in the project; Cloudflare installs frontend dependencies
 before building. No Python install is needed in the Pages build. Configure production
@@ -81,27 +81,51 @@ CORS/response-header/service-worker routes. Existing credential files are untouc
 
 ## Map provider decision
 
-Default: unmodified OpenStreetMap streets, with visible attribution and normal
-browser tile caching. No colour inversion, tile prefetching or offline map download
-is used. OSM's donation-funded tile service has no guaranteed capacity/SLA; review
-usage and arrange appropriate hosting if traffic grows.
+OpenFreeMap is now the default vector provider, integrated through the official
+MapLibre GL Leaflet bridge. Verified style JSON endpoints on 1 December 2026:
+`https://tiles.openfreemap.org/styles/liberty` and
+`https://tiles.openfreemap.org/styles/dark`. Both return style specification v8.
+AMOLED uses the dark style with original high-contrast vector paint adjustments;
+there is no CSS inversion. Settings can follow the website theme or independently
+choose light, dark, high contrast, or standard OpenStreetMap raster tiles.
 
-CARTO was selected as an **optional configured alternative**: its documented raster
-styles include Positron (`light_all`) and Dark Matter (`dark_all`). Current official
-terms require an issued key and describe free limits of 5 million tile requests/month
-for non-commercial use and 1 million for commercial use. Obtain the appropriate
-permission/key, restrict it to your domains and monitor limits. No key has been
-requested here, and no paid upgrade is enabled. Without a key, native dark-map
-options remain disabled and the readable street map works in every website theme.
-Attribution includes both CARTO and OpenStreetMap when those styles are selected.
+OpenFreeMap explicitly permits public and commercial usage without keys, accounts
+or stated request/map-view limits. Keep attribution to OpenFreeMap, OpenMapTiles
+and OpenStreetMap visible. Normal HTTP caching is respected; FuelScope does not
+prefetch or download offline maps. The service is donation-funded, not an SLA.
+If WebGL, a style/resource request, or vector initialisation fails, the map falls
+back to standard OpenStreetMap. No CARTO key is read or required anymore.
 
-Stadia Maps was also reviewed; its free plan restricts commercial use and requires
-production authentication. It is not enabled. These provider terms can change.
+The vector renderer is lazy-loaded; its worker is bundled and hosted on the same
+origin. CSP permits the provider's sprite images and HTTPS tile/font requests;
+it does not add `unsafe-eval` or external scripts. A blob image allowance supports
+renderer image resources. If you tighten `connect-src`, include
+`https://tiles.openfreemap.org` alongside the exact backend origin. The standard
+raster fallback remains subject to OSM's tile policy and visible attribution.
 
-Sources: [OSM tile policy](https://operations.osmfoundation.org/policies/tiles/),
-[CARTO styles](https://carto.com/basemaps/), [CARTO keys and limits](https://carto.com/basemaps/apikey/),
-[CARTO terms](https://www.carto.com/legal/basemap-terms/index.html),
-[Stadia pricing](https://stadiamaps.com/pricing).
+Sources: [OpenFreeMap usage](https://openfreemap.org/),
+[official Leaflet quick start](https://openfreemap.org/quick_start/),
+[Leaflet bridge](https://github.com/maplibre/maplibre-gl-leaflet),
+[OSM tile policy](https://operations.osmfoundation.org/policies/tiles/).
+
+## Nationwide browsing and recorded statistics
+
+`/api/browse` reads the cached SQLite snapshot and filters a requested UK viewport.
+It returns at most 180 geographical groups and an explicitly labelled list of at
+most 80 lowest-priced visible results. Zooming loads more detailed groups; high
+zoom co-located sites remain selectable. No visitor browsing request calls Fuel
+Finder. Saved IDs can be queried without coordinates; distances are null until
+an actual search/device location exists.
+
+`/api/statistics/uk` has a 30-second process cache. Current averages include all
+eligible validated stations without brand weighting or additional price cutoffs.
+The additive `uk_observations` table records nationwide minima, station identity,
+original retailer timestamps, eligible counts and averages during successful
+snapshot publication. It retains 35 days. Existing station history is untouched.
+No old records are backfilled. A seven-day claim requires observations covering the
+window with no gap over ten minutes; otherwise the UI labels the actual partial
+period or insufficient history. These nationwide records cannot prove area-specific
+lows. Restart the backend to apply the additive table and new routes.
 
 ## Installable web app
 

@@ -10,7 +10,7 @@ export default function StationDetails({ station: s, saved, onSave, demo }: { st
   return <section className="details-panel">
     {demo && <div className="demo-notice">Fictional demo station and prices</div>}
     <div className="panel-heading"><div className="detail-brand"><RetailerLogo brand={s.brand}/><div><span className="section-kicker">{s.brand}</span><h2>{s.name}</h2></div></div><button className={`icon-button ${saved ? 'green' : ''}`} onClick={onSave} aria-label={saved ? 'Remove selected favourite' : 'Save selected station'} aria-pressed={saved}><Bookmark size={20} fill={saved ? 'currentColor' : 'none'}/></button></div>
-    <p className="detail-address"><MapPin size={16}/><span>{s.address}<br/>{s.postcode} · {s.distance.toFixed(1)} miles from your search area</span></p>
+    <p className="detail-address"><MapPin size={16}/><span>{s.address}<br/>{s.postcode}{s.distance!==null && ` · ${s.distance.toFixed(1)} miles straight-line from your search area`}</span></p>
     {!demo && <a className="primary detail-directions" href={directionsUrl(s.latitude,s.longitude)} target="_blank" rel="noreferrer"><Navigation size={18}/> Get directions<span className="sr-only"> in Google Maps, opens a new tab</span></a>}
     <div className="detail-prices">{s.prices.map(p => <div key={p.fuel}><small>{p.fuel === 'B7_STANDARD' ? 'Diesel' : p.fuel}</small><strong>{formatPrice(p.price)}<span>p/l</span></strong><small title="Original retailer timestamp">{dateTime(p.updated_at)}</small></div>)}</div>
     <div className="amenities">{s.amenities.map(a => <span key={a}><Check size={12}/>{a.replaceAll('_', ' ')}</span>)}</div>

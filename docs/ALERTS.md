@@ -2,10 +2,11 @@
 
 ## Implemented
 
-Save a station, choose E10/E5/diesel in search, then open its details to set a
-threshold. The Notifications bell lists rules and recent activity. There is no
-account or email subscription UI. Rules, notification history and delivery state
-stay in local storage. Removing a favourite removes its rules.
+The Notifications bell now provides **Create Price Alert**, a saved-station selector,
+E10/E5/diesel selection, a target price, edit/pause/delete, unread counts, mark-all-read,
+clear history and a clearly labelled local test. Creation remains available from a
+saved station's details. Rules and delivery state stay in browser storage; no
+account or email subscription UI is exposed. Removing a favourite removes its rules.
 
 While FuelScope is open in a visible tab, cached backend prices are checked once per minute, grouped
 by fuel type (at most three reads, not upstream Fuel Finder requests). Only valid,
@@ -16,16 +17,19 @@ demo data cannot trigger alerts. Rules can be removed in Notifications, and acti
 can be cleared without resetting the alert deduplication state.
 
 These are in-app alerts, not email, push or guaranteed delivery. Closing or hiding the page
-stops checks; changes between observations may be missed. Separate simultaneous
-tabs can each evaluate their local state, so cross-tab exactly-once delivery is not
-guaranteed. Device-level push permission is never requested. Optional chimes follow
+stops checks; changes between observations may be missed. On browsers with Web Locks, only one visible tab evaluates rules at a time. It reads
+shared persisted rules and writes delivery state before releasing the lock; storage
+events synchronise other tabs. Without Web Locks, single-tab deduplication still
+works but simultaneous tabs can duplicate notifications. Device testing is outstanding. Device-level push permission is never requested. Optional chimes follow
 the user's sound preference; routine refreshes and map movements stay silent.
 
 ## Deferred: saved-area 30-day lows
 
 Do not derive area lows by comparing today's cheapest site with that site's own
 history, or imply a full 30-day record from a few samples. Current chart data is a
-per-station daily observation, not a complete historical eligible-area snapshot.
+per-station daily observation, not a complete historical eligible-area snapshot. The
+new UK observation table supports only nationwide coverage, not historical areas;
+using it for area alerts would be misleading.
 
 1. Add explicit saved-area rules (manual town/postcode, coordinates, radius and fuel),
    separately from transient device location; retain only necessary location data.

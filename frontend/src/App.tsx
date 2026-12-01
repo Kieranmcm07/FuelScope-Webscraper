@@ -1,23 +1,28 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowDownUp, Bookmark, Calculator as CalculatorIcon, ChevronRight, Database, Fuel as FuelIcon, LocateFixed, MapPin, MoreHorizontal, Search, TrendingDown, X, Settings, Bell, Info } from 'lucide-react';
+import { ArrowDownUp, Bookmark, Calculator as CalculatorIcon, ChevronRight, Database, Fuel as FuelIcon, LocateFixed, MapPin, MoreHorizontal, Search, TrendingDown, X, Settings, Bell, Info, Navigation } from 'lucide-react';
+import {usePanelNavigation} from './usePanelNavigation';
+import Toast from './components/Toast';
 import StationMap from './components/StationMap';
+import {directionsUrl} from './recommendations';
+import {readFilters,stationRequest,ukViewport,type Filters} from './searchState';
 import BottomSheet from './components/BottomSheet';
 import Overlay from './components/Overlay';
 import RetailerLogo from './components/RetailerLogo';
 import StationDetails from './components/StationDetails';
 import Calculator from './components/Calculator';
 import Sources from './components/Sources';
+import UKPriceBoard from './components/UKPriceBoard';
 import CheapestNearby from './components/CheapestNearby';
 import SettingsPanel from './components/SettingsPanel';
 import About from './components/About';
 import NotificationsPanel, { AlertEditor } from './components/NotificationsPanel';
 import { readSettings, saveSettings, effectiveAppearance, type UserSettings } from './settings';
-import { configureSound, unlockSound, playSound } from './sounds';
-import { alertTransition, readAlerts, readNotices, type Notice, type PriceAlert } from './notifications';
+import { configureSound, unlockSound, playSound, interactionSound } from './sounds';
+import { alertTransition, readAlerts, readNotices, type Notice, type NoticeKind, type PriceAlert } from './notifications';
 import { deviceArea, readArea, rememberArea } from './preferences';
-import { api, dateTime, formatPrice, fuelName, licenceUrl, type Fuel, type Location, type Results, type Station, type Status } from './types';
+import { api, dateTime, formatPrice, fuelName, licenceUrl, type Fuel, type Location, type Results, type Station, type Status, type Viewport } from './types';
 const PriceChart = lazy(() => import('./components/PriceChart'));
-type Modal = 'details' | 'history' | 'calculator' | 'sources' | 'more' | 'settings' | 'notifications' | 'about' | null;
+type Modal = 'details' | 'history' | 'calculator' | 'sources' | 'more' | 'settings' | 'notifications' | 'about' | 'ukprices' | null;
 const noStations: Station[] = [];
 function getSaved(): string[] {
   try { const v: unknown = JSON.parse(localStorage.getItem('fuelscope-favourites') || '[]'); return Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string').slice(0,100) : []; } catch { return []; }
@@ -25,20 +30,23 @@ function getSaved(): string[] {
 
 export default function App() {
   const [view, setView] = useState<'search' | 'saved'>('search');
-  const [modal, setModal] = useState<Modal>(null);
+  const panels=usePanelNavigation<Exclude<Modal,null>>();
+  const modal=panels.panel,setModal=panels.open;
   const [location, setLocation] = useState<Location | null>(readArea);
   const [settings, setSettings] = useState(readSettings);
   const [systemDark,setSystemDark] = useState(()=>matchMedia('(prefers-color-scheme: dark)').matches);
   const mode=effectiveAppearance(settings.appearance,systemDark);
-  const cartoKey=import.meta.env.VITE_CARTO_MAPS_KEY || '';
+  const cartoKey='';
   const [notices,setNotices]=useState<Notice[]>(readNotices);
   const [alerts,setAlerts]=useState<PriceAlert[]>(readAlerts);
   const alertRef=useRef(alerts); alertRef.current=alerts;
   const [toast,setToast]=useState<Notice|null>(null);
   const [fillLitres,setFillLitres]=useState(settings.litres);
-  const notify=useCallback((title:string,message:string,sound=false)=>{
-    const notice:Notice={id:crypto.randomUUID(),title,message,created:new Date().toISOString(),read:false};
-    setNotices(prev=>[notice,...prev].slice(0,50));setToast(notice);if(sound)playSound('notification');
+  const lastNotice=useRef({key:'',time:0});
+  const notify=useCallback((title:string,message:string,sound=false,kind:NoticeKind='info')=>{
+    const key=title+message;if(lastNotice.current.key===key&&Date.now()-lastNotice.current.time<5000)return;lastNotice.current={key,time:Date.now()};
+    const notice:Notice={id:crypto.randomUUID(),title,message,created:new Date().toISOString(),read:false,kind};
+    setNotices(prev=>[notice,...prev].slice(0,50));setToast(notice);if(sound)playSound(kind==='error'?'error':kind==='success'?'confirmation':'notification');
   },[]);
   const [locating, setLocating] = useState(false);
   const [status, setStatus] = useState<Status>();
@@ -51,14 +59,19 @@ export default function App() {
   const [places, setPlaces] = useState<Location[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
-  const [fuel, setFuel] = useState<Fuel>('E10');
-  const [radius, setRadius] = useState(5);
-  const [sort, setSort] = useState('price');
+  const [initialFilters]=useState(readFilters);
+  const [fuel, setFuel] = useState<Fuel>(initialFilters.fuel);
+  const [radius, setRadius] = useState(initialFilters.radius);
+  const [sort, setSort] = useState<Filters['sort']>(initialFilters.sort);
+  const [viewport,setViewport]=useState<Viewport>(ukViewport);
+  const [markerStation,setMarkerStation]=useState<Station|null>(null);
+  const geoDenied=useRef(false);
   const [data, setData] = useState<Results | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [saved, setSaved] = useState<string[]>(getSaved);
+  const [savedOptions,setSavedOptions]=useState<Station[]>([]);
   const [storageError, setStorageError] = useState('');
   const [reload, setReload] = useState(0);
   const searchController = useRef<AbortController | null>(null);
@@ -66,23 +79,31 @@ export default function App() {
   const isSaved = view === 'saved';
   const savedFilter = isSaved ? saved.join(',') : null;
   const demo = status?.mode === 'demo';
-  const station = data?.stations.find(s => s.id === selected) || null;
+  const viewportKey=!location&&!isSaved?JSON.stringify(viewport):'';
+  const station = data?.stations.find(s => s.id === selected) || (markerStation?.id===selected&&markerStation.fuel===fuel?markerStation:null);
   const historyStation = station || data?.stations[0] || null;
-  const selectStation = useCallback((id: string) => { setSelected(id); setModal('details'); }, []);
+  const selectStation = useCallback((id: string, record?:Station) => { setSelected(id); if(record)setMarkerStation(record);setModal('details'); }, [setModal]);
+  useEffect(()=>{try{localStorage.setItem('fuelscope-filters',JSON.stringify({fuel,radius,sort}));}catch{/* Session filters still work. */}},[fuel,radius,sort]);
 
   useEffect(()=>{const update=()=>{setOnline(navigator.onLine);if(navigator.onLine)setReload(n=>n+1);};window.addEventListener('online',update);window.addEventListener('offline',update);return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update);};},[]);
   useEffect(()=>{const media=matchMedia('(prefers-color-scheme: dark)');const change=()=>setSystemDark(media.matches);media.addEventListener('change',change);return()=>media.removeEventListener('change',change);},[]);
   useEffect(()=>{configureSound(settings.sound,settings.volume);},[settings.sound,settings.volume]);
+  useEffect(()=>{const sync=(event:StorageEvent)=>{if(event.key==='fuelscope-alerts')setAlerts(readAlerts());if(event.key==='fuelscope-notifications')setNotices(readNotices());if(event.key==='fuelscope-favourites')setSaved(getSaved());};addEventListener('storage',sync);return()=>removeEventListener('storage',sync);},[]);
   useEffect(()=>{try{localStorage.setItem('fuelscope-notifications',JSON.stringify(notices));}catch{/* In-memory notifications still work. */}},[notices]);
   useEffect(()=>{try{localStorage.setItem('fuelscope-alerts',JSON.stringify(alerts));}catch{/* In-memory alerts still work. */}},[alerts]);
-  useEffect(()=>{if(modal==='notifications')setNotices(prev=>prev.map(n=>({...n,read:true})));},[modal]);
-  useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(null),5000);return()=>clearTimeout(timer);},[toast]);
-  const alertKey=alerts.map(a=>`${a.id}:${a.threshold}`).join('|'), savedKey=saved.join(',');
+
+  useEffect(()=>{if(searchError)notify('Location search',searchError,true,'error');},[searchError,notify]);
+  const alertKey=alerts.map(a=>`${a.id}:${a.threshold}:${a.paused}`).join('|'), savedKey=saved.join(',');
+  useEffect(()=>{if(modal!=='notifications')return;const ctrl=new AbortController();
+    if(!saved.length){setSavedOptions([]);return;}
+    void Promise.allSettled((['E10','E5','B7_STANDARD'] as Fuel[]).map(f=>api<Results>('/stations?'+new URLSearchParams({fuel:f,ids:saved.join(',')}),ctrl.signal))).then(results=>{if(ctrl.signal.aborted)return;const all=new Map<string,Station>();for(const result of results)if(result.status==='fulfilled')for(const station of result.value.stations)all.set(station.id,station);setSavedOptions([...all.values()].sort((a,b)=>a.name.localeCompare(b.name)));});return()=>ctrl.abort();
+  },[modal,savedKey,reload]);
   useEffect(()=>{
     if(status?.mode!=='live'||!alertKey)return;
     const controller=new AbortController();
     async function checkAlerts(){
-      const currentRules=alertRef.current.filter(a=>saved.includes(a.stationId)), updates=new Map<string,PriceAlert>();
+      let source=alertRef.current;try{if(localStorage.getItem('fuelscope-alerts'))source=readAlerts();}catch{/* In-memory rules remain usable. */}
+      const currentRules=source.filter(a=>!a.paused&&saved.includes(a.stationId)), updates=new Map<string,PriceAlert>(), messages:string[]=[];
       for(const f of [...new Set(currentRules.map(a=>a.fuel))]){
         const rules=currentRules.filter(a=>a.fuel===f);
         const params=new URLSearchParams({lat:'54.5',lon:'-3',radius:'50',fuel:f,sort:'price',ids:rules.map(a=>a.stationId).join(',')});
@@ -92,16 +113,16 @@ export default function App() {
           if(result.status.mode!=='live'||result.status.stale||!result.status.last_success)continue;
           for(const rule of rules){const found=result.stations.find(s=>s.id===rule.stationId);if(!found)continue;
             const next=alertTransition(rule,found.price);updates.set(rule.id,next.rule);
-            if(next.notify)notify('Saved station price alert',`${found.name}: ${formatPrice(found.price)}p/l ${fuelName[f]}. Retailer updated ${dateTime(found.updated_at)}.`,true);
+            if(next.notify)messages.push(`${found.name}: ${formatPrice(found.price)}p/l ${fuelName[f]}. Retailer updated ${dateTime(found.updated_at)}.`);
           }
         }catch{/* A failed poll never creates a price alert. */}
       }
-      if(!controller.signal.aborted&&updates.size)setAlerts(prev=>prev.map(a=>updates.get(a.id)??a));
+      if(!controller.signal.aborted&&updates.size){const merged=source.map(a=>updates.get(a.id)??a);try{localStorage.setItem('fuelscope-alerts',JSON.stringify(merged));}catch{/* Session-only rules. */}alertRef.current=merged;setAlerts(merged);for(const message of messages)notify('Saved station price alert',message,true,'success');}
     }
-    void checkAlerts();return()=>controller.abort();
+    if(navigator.locks)void navigator.locks.request('fuelscope-price-alerts',{ifAvailable:true},async lock=>{if(lock)await checkAlerts();}).catch(()=>{});else void checkAlerts();return()=>controller.abort();
   },[reload,alertKey,savedKey,status?.mode,notify]);
   function updateSettings(next:UserSettings){setSettings(next);setFillLitres(next.litres);if(!saveSettings(next))setStorageError('Settings will last for this session only because browser storage is unavailable.');}
-  function addAlert(rule:PriceAlert){setAlerts(prev=>{const existing=prev.find(a=>a.id===rule.id);return [...prev.filter(a=>a.id!==rule.id),existing?.threshold===rule.threshold?existing:rule].slice(-30);});notify('Price alert set',`${rule.stationName}: below ${rule.threshold}p/l ${fuelName[rule.fuel]}. Checks while FuelScope is open.`);playSound('confirmation');}
+  function addAlert(rule:PriceAlert){setAlerts(prev=>{const existing=prev.find(a=>a.id===rule.id);return [...prev.filter(a=>a.id!==rule.id),existing?.threshold===rule.threshold?{...existing,paused:rule.paused??existing.paused}:rule].slice(-30);});notify('Price alert set',`${rule.stationName}: below ${rule.threshold}p/l ${fuelName[rule.fuel]}. Checks while FuelScope is open.`,false,'success');playSound('confirmation');}
   useEffect(() => {
     document.documentElement.dataset.mode = mode;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', mode === 'light' ? '#ffffff' : mode === 'amoled' ? '#000000' : '#111820');
@@ -112,19 +133,16 @@ export default function App() {
     return () => ctrl.abort();
   }, [reload]);
   useEffect(() => {
-    if (!location) { setData(null); setLoading(false); previousQuery.current = ''; return; }
     const ctrl = new AbortController();
-    const params = new URLSearchParams({ lat: String(location.latitude), lon: String(location.longitude), radius: String(radius), fuel, sort });
-    if (savedFilter !== null) params.set('ids', savedFilter);
-    const key = params.toString();
+    const key = stationRequest(location,{fuel,radius,sort},savedFilter,viewport);
     if (previousQuery.current !== key) { setData(null); setLoading(true); previousQuery.current = key; }
     setError('');
-    api<Results>('/stations?' + key, ctrl.signal).then(r => {
-      setData(r); setStatus(r.status); setSelected(prev => r.stations.some(s => s.id === prev) ? prev : null);
+    api<Results>(key, ctrl.signal).then(r => {
+      setData(r); setStatus(r.status); setSelected(prev => r.clusters ? prev : r.stations.some(s => s.id === prev) ? prev : null);
     }).catch(e => { if (!ctrl.signal.aborted) setError(e.message); })
       .finally(() => { if (!ctrl.signal.aborted) setLoading(false); });
     return () => ctrl.abort();
-  }, [location, radius, fuel, sort, savedFilter, reload]);
+  }, [location, radius, fuel, sort, savedFilter, reload, viewportKey]);
   useEffect(() => { const timer = setInterval(() => { if (!document.hidden) setReload(v => v+1); }, 60000); return () => clearInterval(timer); }, []);
   useEffect(() => () => { searchController.current?.abort(); geoRequest.current++; }, []);
   useEffect(() => {
@@ -136,7 +154,9 @@ export default function App() {
     geoRequest.current++; setLocating(false); setLocation(area); setSearchError(''); setPlaces([]); setQuery(''); setSelected(null);
     if (!rememberArea(area)) setStorageError('Your search area will last for this session only because browser storage is unavailable.');
   }
-  function locate() {
+  async function locate() {
+    try{const permission=await navigator.permissions?.query({name:'geolocation'});if(permission){geoDenied.current=permission.state==='denied';}}catch{/* Older browsers use the session denial guard. */}
+    if(geoDenied.current){setSearchError('Location is blocked. You can browse the UK or search manually. Change browser permissions to enable location.');return;}
     if (!navigator.geolocation) { setSearchError('Location is unavailable in this browser. Search a town or postcode.'); return; }
     const request = ++geoRequest.current;
     setLocating(true); setSearchError('');
@@ -149,6 +169,7 @@ export default function App() {
     }, failure => {
       if (request !== geoRequest.current) return;
       setLocating(false);
+      if(failure.code===1)geoDenied.current=true;
       setSearchError(failure.code === 1 ? 'Location permission was declined. Search a town or postcode instead.' : 'Your browser could not locate you reliably. Try a town or postcode.');
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   }
@@ -174,17 +195,17 @@ export default function App() {
     finally { if (!ctrl.signal.aborted) setSearching(false); }
   }
   function navigate(next: 'search' | 'saved') { setView(next); setModal(null); }
-  const sheetTitle = isSaved ? `Saved stations${data ? ` (${data.count})` : ''}` : data ? `${data.count} nearby stations` : 'Nearby stations';
-  const modalTitle = { details: 'Station details', history: 'Price history', calculator: 'Fuel calculator', sources: 'Data & sources', more: 'More from FuelScope', settings:'Settings',notifications:'Notifications',about:'About FuelScope' };
+  const sheetTitle = isSaved ? `Saved stations${data ? ` (${data.count})` : ''}` : data ? `${data.count} ${location?'nearby stations':'stations in map view'}` : location?'Nearby stations':'Explore UK stations';
+  const modalTitle = { details: 'Station details', history: 'Price history', calculator: 'Fuel calculator', sources: 'Data & sources', more: 'More from FuelScope', settings:'Settings',notifications:'Notifications',about:'About FuelScope',ukprices:'UK Fuel Prices' };
   const unavailable = !status?.last_success && status && !demo;
   const staleSnapshot=status?.stale || (!!status?.last_success && Date.now()-new Date(status.last_success).getTime()>15*60*1000 && !demo);
 
-  return <div className="app-shell" onPointerDownCapture={unlockSound} onKeyDownCapture={unlockSound} onClick={e=>{const target=e.target as HTMLElement;if(target.closest('button')&&!target.closest('.map-wrap'))playSound('click');}}>
+  return <div className="app-shell" onPointerDownCapture={unlockSound} onKeyDownCapture={unlockSound} onClick={e=>interactionSound(e.target)} onChange={e=>{const element=e.target as HTMLInputElement;if(element.tagName==='SELECT'||['checkbox','radio'].includes(element.type))playSound('pop');}} onSubmitCapture={()=>playSound('pop')}>
     <a className="skip-link" href="#station-results">Skip to station results</a>
     <header className="app-header">
       <a className="brand" href="#" onClick={e => { e.preventDefault(); navigate('search'); }} aria-label="FuelScope search"><span className="brand-icon"><FuelIcon size={21}/></span>FuelScope</a>
       <nav className="desktop-nav" aria-label="Main navigation"><button className={view === 'search' && !modal ? 'active' : ''} onClick={() => navigate('search')}><Search size={17}/> Find fuel</button><button className={isSaved && !modal ? 'active' : ''} onClick={() => navigate('saved')}><Bookmark size={17}/> Saved{saved.length ? ` (${saved.length})` : ''}</button><button onClick={() => setModal('more')} className={modal ? 'active' : ''}><MoreHorizontal size={19}/> More</button></nav>
-      <div className="header-tools"><span className="free-note">Free. No ads.</span><button className="icon-button notification-button" aria-label={`Notifications${notices.some(n=>!n.read)?', unread activity':''}`} title="Notifications" onClick={()=>setModal('notifications')}><Bell size={20}/>{notices.some(n=>!n.read)&&<span className="unread-dot"/>}</button><button className="icon-button" aria-label="Settings" title="Settings" onClick={()=>setModal('settings')}><Settings size={20}/></button></div>
+      <div className="header-tools"><span className="free-note">Free. No ads.</span><button className="icon-button notification-button" aria-label={`Notifications${notices.some(n=>!n.read)?', unread activity':''}`} title="Notifications" onClick={()=>setModal('notifications')}><Bell size={20}/>{notices.some(n=>!n.read)&&<span className="notification-count">{notices.filter(n=>!n.read).length}</span>}</button><button className="icon-button" aria-label="Settings" title="Settings" onClick={()=>setModal('settings')}><Settings size={20}/></button></div>
     </header>
     <main className="search-workspace">
       <section className="search-controls" aria-label="Search and filters">
@@ -193,9 +214,9 @@ export default function App() {
         {places.length > 0 && <div className="search-results"><div className="search-results-title">Choose a location<button className="icon-button" onClick={() => setPlaces([])} aria-label="Close location results"><X size={17}/></button></div>{places.map((p, i) => <button key={i} onClick={() => chooseArea({...p, source: 'search'})}><MapPin size={17}/>{p.name}</button>)}</div>}
         {searchError && <div className="search-error" role="alert">{searchError}<button className="icon-button" aria-label="Dismiss search error" onClick={() => setSearchError('')}><X size={16}/></button></div>}
       </section>
-      <StationMap stations={data?.stations || noStations} location={location} radius={radius} selected={selected} onSelect={selectStation} tileUrl={status?.tile_url || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'} onLocate={locate} locating={locating} mapStyle={settings.mapStyle} cartoKey={cartoKey}/>
+      <StationMap stations={data?.stations || noStations} location={location} radius={radius} selected={selected} onSelect={selectStation} tileUrl={status?.tile_url || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'} onLocate={locate} locating={locating} clusters={!location&&!isSaved?data?.clusters:undefined} onViewport={setViewport} onResetUK={()=>chooseArea(null)} mapStyle={settings.mapStyle==='auto'?((mode==='light'||mode==='arctic')?'light':mode==='amoled'?'amoled':'dark'):settings.mapStyle} cartoKey={cartoKey}/>
       <BottomSheet title={sheetTitle}>
-        <div className="results-heading"><div><h1>{isSaved ? 'Saved stations' : 'Nearby stations'}{data && <span className="result-count">{data.count}</span>}</h1><p>{location ? <><MapPin size={12}/>{location.name}{location.source === 'device' && ` · ±${Math.round(location.accuracy || 0).toLocaleString()} m`}<button className="clear-area" onClick={() => chooseArea(null)} aria-label="Clear saved search area" title="Clear area"><X size={12}/></button></> : 'Choose an area to compare fuel prices'}</p></div><label className="sort-label"><ArrowDownUp size={15}/><select aria-label="Sort stations" value={sort} onChange={e => setSort(e.target.value)}><option value="price">Price</option><option value="distance">Distance</option></select></label></div>
+        <div className="results-heading"><div><h1>{isSaved ? 'Saved stations' : location?'Nearby stations':'Explore UK stations'}{data && <span className="result-count">{data.count}</span>}</h1><p>{location ? <><MapPin size={12}/>{location.name}{location.source === 'device' && ` · ±${Math.round(location.accuracy || 0).toLocaleString()} m`}<button className="clear-area" onClick={() => chooseArea(null)} aria-label="Clear saved search area" title="Clear area"><X size={12}/></button></> : 'Browse the map or search a town or postcode'}</p></div><label className="sort-label"><ArrowDownUp size={15}/><select aria-label="Sort stations" value={location?sort:'price'} onChange={e => setSort(e.target.value as Filters['sort'])}><option value="price">Price</option><option value="distance" disabled={!location}>Distance</option></select></label></div>
         <div className="list-notices" aria-live="polite">
           {demo && <div className="demo-notice"><strong>Demo · fictional prices</strong><span>Not for journey planning.</span></div>}
           {!online && <div className="data-warning" role="alert">Offline. Previously loaded prices may have changed. Reconnect to refresh.</div>}
@@ -204,36 +225,39 @@ export default function App() {
         </div>
         {data && data.count > 0 && <div className="price-summary"><span>Lowest <strong>{formatPrice(data.cheapest!.price)}p</strong></span><span>Average <strong>{data.average?.toFixed(1)}p</strong></span><span>{fuelName[fuel]}</span></div>}
         <div className="station-list" id="station-results" tabIndex={-1} ref={list} aria-busy={loading}>
-          {data && !isSaved && <CheapestNearby data={data} fuel={fuel} litres={fillLitres} onLitres={n=>{setFillLitres(n);if(n>=1&&n<=200){const next={...settings,litres:n};setSettings(next);saveSettings(next);}}} saved={saved} onSave={toggleSaved} onSelect={selectStation}/>}
-          {!location ? <div className="empty welcome"><MapPin size={28}/><h2>Where are you filling up?</h2><p>Search a town or postcode, or use your device location.</p><button className="primary" onClick={locate} disabled={locating}><LocateFixed size={17}/>{locating ? 'Finding your location…' : 'Use my location'}</button><button className="text-button" onClick={() => searchInput.current?.focus()}>Enter a town or postcode</button>{demo && <button className="text-button" onClick={() => chooseArea({name:'Manchester demo area',latitude:53.4808,longitude:-2.2426,source:'demo'})}>Explore fictional demo stations</button>}</div>
-          : loading && !data ? <div className="loading-list" role="status" aria-label="Loading stations">{[1,2,3,4].map(n => <div className="skeleton-row" key={n}><span/><div/><span/></div>)}</div>
+          {!location&&!isSaved&&<UKPriceBoard color={settings.boardColor} onColor={boardColor=>updateSettings({...settings,boardColor})}/>}
+          {data && location && !isSaved && <CheapestNearby data={data} fuel={fuel} litres={fillLitres} onLitres={n=>{setFillLitres(n);if(n>=1&&n<=200){const next={...settings,litres:n};setSettings(next);saveSettings(next);}}} saved={saved} onSave={toggleSaved} onSelect={selectStation}/>}
+          {loading && !data ? <div className="loading-list" role="status" aria-label="Loading stations">{[1,2,3,4].map(n => <div className="skeleton-row" key={n}><span/><div/><span/></div>)}</div>
           : !data && error ? <div className="empty" role="alert"><h2>Couldn’t load stations</h2><p>{error}</p><button className="primary" onClick={() => setReload(n => n+1)}>Try again</button></div>
           : data?.stations.length ? data.stations.map(s => <StationRow key={s.id} station={s} active={s.id === selected} best={s.price === data.cheapest?.price} saved={saved.includes(s.id)} onSelect={() => selectStation(s.id)} onSave={() => toggleSaved(s.id)} demo={!!demo}/>)
-          : <div className="empty"><Bookmark size={27}/><h2>{isSaved ? 'Your regular stops, saved here' : 'No matching stations'}</h2><p>{isSaved ? 'Tap a bookmark to save a station. Only saved stations with this fuel appear.' : 'Try a wider radius or another fuel. Closed stations and missing prices are excluded.'}</p>{isSaved && <button className="primary" onClick={() => navigate('search')}>Find fuel</button>}</div>}
-          {data && <div className="comparison-notes">{isSaved ? 'Saved stations across the UK. Radius is not applied.' : `Within ${radius} miles of your search area.`} Distances are straight-line.<br/>{data.scope.excluded_closed} closed · {data.scope.excluded_without_price} without a usable {fuelName[fuel].toLowerCase()} price. <button onClick={() => setModal('sources')}>How we compare</button></div>}
+          : <div className="empty"><Bookmark size={27}/><h2>{isSaved ? 'Your regular stops, saved here' : 'No matching stations in this view'}</h2><p>{isSaved ? 'Tap a bookmark to save a station. Only saved stations with this fuel appear.' : location?'Try a wider radius or another fuel.':'Zoom out or move the map. Closed stations and missing prices are excluded.'}</p>{isSaved && <button className="primary" onClick={() => navigate('search')}>Find fuel</button>}</div>}
+          {data?.listing_limited && <p className="comparison-notes">Showing the 80 lowest-priced results in this map view. Zoom in to explore all stations.</p>}
+          {data && <div className="comparison-notes">{isSaved ? 'Saved stations across the UK. Radius is not applied.' : location?`Within ${radius} miles of your search area.`:'Results within the visible map area.'} {location?'Distances are straight-line.':'No location or distances assumed.'}<br/>{data.scope.excluded_closed} closed · {data.scope.excluded_without_price} without a usable {fuelName[fuel].toLowerCase()} price. <button onClick={() => setModal('sources')}>How we compare</button></div>}
         </div>
         <footer className="results-footer"><button className="sync-indicator" onClick={() => setModal('sources')} title={dateTime(status?.last_success || null)}><span className={`sync-dot ${staleSnapshot || unavailable || connectionError ? 'delayed' : ''}`}/>{demo ? 'Demo data' : status?.last_success ? `Synced ${dateTime(status.last_success)}` : 'Data status'}<ChevronRight size={13}/></button><div>Source: UK Government Fuel Finder · <a href={licenceUrl} target="_blank" rel="noreferrer">OGL v3.0</a></div></footer>
       </BottomSheet>
     </main>
     <nav className="mobile-nav" aria-label="Mobile navigation"><button className={view === 'search' && !modal ? 'active' : ''} onClick={() => navigate('search')}><Search size={22}/>Search</button><button className={isSaved && !modal ? 'active' : ''} onClick={() => navigate('saved')}><Bookmark size={22}/>Saved</button><button onClick={() => setModal('calculator')}><CalculatorIcon size={22}/>Calculator</button><button onClick={() => setModal('more')}><MoreHorizontal size={22}/>More</button></nav>
-    {toast && !modal && <div className="toast" role="status"><div><strong>{toast.title}</strong><span>{toast.message}</span></div><button className="icon-button" aria-label="Dismiss notification" onClick={()=>setToast(null)}><X size={16}/></button></div>}
-    {modal && <Overlay title={modalTitle[modal]} onClose={() => setModal(null)}>
-      {toast && <div className="inline-toast" role="status"><span><strong>{toast.title}</strong>{toast.message}</span><button className="icon-button" aria-label="Dismiss notification" onClick={()=>setToast(null)}><X size={16}/></button></div>}
-      {modal === 'settings' && <SettingsPanel settings={settings} onChange={updateSettings} cartoAvailable={!!cartoKey.trim()}/>}
+    {toast&&!modal&&<Toast key={toast.id} notice={toast} onDismiss={()=>setToast(null)} onRetry={()=>{setReload(n=>n+1);searchInput.current?.focus();}}/>}
+    {modal && <Overlay title={modalTitle[modal]} onClose={() => setModal(null)} onBack={panels.canBack?panels.back:undefined} direction={panels.direction}>
+      {toast&&<Toast key={toast.id} notice={toast} onDismiss={()=>setToast(null)} inline/>}
+      {modal === 'settings' && <SettingsPanel settings={settings} onChange={updateSettings}/>}
       {modal === 'about' && <About/>}
-      {modal === 'notifications' && <NotificationsPanel notices={notices} alerts={alerts} onClear={()=>setNotices([])} onRemove={id=>setAlerts(prev=>prev.filter(a=>a.id!==id))}/>}
+      {modal === 'ukprices' && <UKPriceBoard color={settings.boardColor} onColor={boardColor=>updateSettings({...settings,boardColor})}/>}
+      {modal === 'notifications' && <NotificationsPanel notices={notices} alerts={alerts} stations={savedOptions} demo={!!demo} onSave={addAlert} onClear={()=>setNotices([])} onRead={()=>setNotices(prev=>prev.map(n=>({...n,read:true})))} onTest={()=>notify('Local test notification','This is a test on this device. No real price event or email was sent.',true)} onPause={id=>setAlerts(prev=>prev.map(a=>a.id===id?{...a,paused:!a.paused}:a))} onRemove={id=>setAlerts(prev=>prev.filter(a=>a.id!==id))}/>}
       {modal === 'details' && <><StationDetails station={station} saved={!!station && saved.includes(station.id)} onSave={() => station && toggleSaved(station.id)} demo={!!demo}/>{station && saved.includes(station.id) && !demo && <AlertEditor station={station} fuel={fuel} onAdd={addAlert}/>}<p className="detail-alert-hint">{station && !saved.includes(station.id) && !demo ? 'Save this station to set a local price alert.' : ''}</p>{station && <button className="secondary full-button" onClick={() => setModal('history')}><TrendingDown size={18}/> View price history</button>}</>}
       {modal === 'history' && <><label className="station-selector">Station<select aria-label="Station for price history" value={historyStation?.id || ''} onChange={e => setSelected(e.target.value)}>{!data?.stations.length && <option value="">Search for stations first</option>}{data?.stations.map(s => <option key={s.id} value={s.id}>{s.name} · {formatPrice(s.price)}p</option>)}</select></label><Suspense fallback={<div className="empty">Loading chart…</div>}><PriceChart station={historyStation} fuel={fuel} demo={!!demo}/></Suspense></>}
       {modal === 'calculator' && <Calculator data={data}/>}
       {modal === 'sources' && <><Sources demo={!!demo} status={status}/>{(connectionError || error) && <p className="data-warning">Latest browser request: {connectionError || error}</p>}</>}
-      {modal === 'more' && <div className="more-menu"><button onClick={()=>setModal('settings')}><Settings/><span>Settings<small>Appearance, maps and sounds</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('notifications')}><Bell/><span>Notifications<small>Saved-station price alerts and activity</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('about')}><Info/><span>About FuelScope<small>Privacy, feedback and the project</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('history')}><TrendingDown/><span>Price history<small>See collected prices over time</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('calculator')}><CalculatorIcon/><span>Fuel calculator<small>Compare fill-up costs and detours</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('sources')}><Database/><span>Data & sources<small>Freshness, licences and reporting</small></span><ChevronRight size={18}/></button><p>Free to use. No advertisements, subscriptions or sponsored rankings.</p></div>}
+      {modal === 'more' && <div className="more-menu"><button onClick={()=>setModal('ukprices')}><FuelIcon/><span>UK Fuel Prices<small>National averages and recorded lows</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('settings')}><Settings/><span>Settings<small>Appearance, maps and sounds</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('notifications')}><Bell/><span>Notifications<small>Saved-station price alerts and activity</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('about')}><Info/><span>About FuelScope<small>Privacy, feedback and the project</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('history')}><TrendingDown/><span>Price history<small>See collected prices over time</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('calculator')}><CalculatorIcon/><span>Fuel calculator<small>Compare fill-up costs and detours</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('sources')}><Database/><span>Data & sources<small>Freshness, licences and reporting</small></span><ChevronRight size={18}/></button><p>Free to use. No advertisements, subscriptions or sponsored rankings.</p></div>}
     </Overlay>}
   </div>;
 }
 
 function StationRow({ station: s, active, best, saved, onSelect, onSave, demo }: { station: Station; active: boolean; best: boolean; saved: boolean; onSelect: () => void; onSave: () => void; demo: boolean }) {
   return <article className={`station-row ${active ? 'selected-row' : ''}`} data-selected={active}>
-    <button className="station-select" onClick={onSelect} aria-pressed={active}><RetailerLogo brand={s.brand}/><span className="station-copy"><strong>{s.name}</strong><span>{s.brand} · {s.distance.toFixed(1)} mi</span><small>{demo ? 'Sample' : 'Retailer updated'} {dateTime(s.updated_at)}</small></span><span className="station-price"><strong key={s.price} className="price-value">{formatPrice(s.price)}</strong><small>p / litre</small>{best && <span className="best-label">Lowest</span>}</span></button>
+    <button className="station-select" onClick={onSelect} aria-pressed={active}><RetailerLogo brand={s.brand}/><span className="station-copy"><strong>{s.name}</strong><span>{s.brand} · {s.distance===null?s.postcode:`${s.distance.toFixed(1)} mi`}</span><small>{demo ? 'Sample' : 'Retailer updated'} {dateTime(s.updated_at)}</small></span><span className="station-price"><strong key={s.price} className="price-value">{formatPrice(s.price)}</strong><small>p / litre</small>{best && <span className="best-label">Lowest</span>}</span></button>
     <button className={`save-button ${saved ? 'saved' : ''}`} onClick={onSave} aria-label={`${saved ? 'Unsave' : 'Save'} ${s.name}`} aria-pressed={saved}><Bookmark size={18} fill={saved ? 'currentColor' : 'none'}/></button>
+    {!demo&&<a className="row-directions icon-button" href={directionsUrl(s.latitude,s.longitude)} target="_blank" rel="noreferrer" title="Google Maps directions" aria-label={`Driving directions to ${s.name}`}><Navigation size={16}/></a>}
   </article>;
 }

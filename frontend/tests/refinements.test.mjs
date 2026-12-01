@@ -39,21 +39,23 @@ test('settings validate storage, preserve explicit legacy mode and keep sounds o
   assert.equal(effectiveAppearance('system',true),'dark');assert.equal(effectiveAppearance('amoled',false),'amoled');
   assert.equal(readSettings({getItem:k=>k==='fuelscope-color-mode'?'dark':null}).appearance,'dark');
 });
-test('native map styles require an owner-provided key; default streets stay unmodified',()=>{
-  assert.equal(mapStyleConfig('dark').name,'OpenStreetMap streets');
-  const dark=mapStyleConfig('dark','public-key');assert.ok(dark.url.includes('/dark_all/'));assert.ok(dark.url.endsWith('?key=public-key'));assert.ok(dark.attribution.includes('CARTO'));assert.ok(dark.attribution.includes('OpenStreetMap'));
+test('OpenFreeMap styles need no key and standard raster remains an explicit fallback',()=>{
+  assert.equal(mapStyleConfig('street').name,'OpenStreetMap streets');
+  const dark=mapStyleConfig('dark');assert.equal(dark.url,'https://tiles.openfreemap.org/styles/dark');assert.equal(dark.vector,true);assert.ok(dark.attribution.includes('OpenMapTiles'));assert.ok(!dark.url.includes('key='));
+  assert.equal(mapStyleConfig('amoled').url,dark.url);
   const css=readFileSync(new URL('../src/styles.css',import.meta.url),'utf8');assert.ok(!css.includes('filter:invert('));
 });
 test('marker CSS defeats Leaflet intrinsic SVG sizing without distorting proportions',()=>{
   const css=readFileSync(new URL('../src/styles.css',import.meta.url),'utf8');
   const rule=css.match(/\.leaflet-container \.leaflet-marker-pane \.pin-content img\s*\{([^}]+)\}/)?.[1];assert.ok(rule);
-  for(const property of ['width:24px!important','height:24px!important','max-width:24px!important','max-height:24px!important','object-fit:contain'])assert.ok(rule.includes(property),property);
+  for(const property of ['width:32px!important','height:32px!important','max-width:32px!important','max-height:32px!important','object-fit:contain'])assert.ok(rule.includes(property),property);
 });
 test('price alerts notify below threshold once and survive unchanged prices and restarts',()=>{
   let rule={id:'a:E10',stationId:'a',stationName:'A',fuel:'E10',threshold:140};
   assert.equal(alertTransition(rule,140).notify,false);
   let update=alertTransition(rule,139.9);assert.equal(update.notify,true);rule=JSON.parse(JSON.stringify(update.rule));
   assert.equal(alertTransition(rule,139.9).notify,false);assert.equal(alertTransition(rule,139.8).notify,true);
+  assert.equal(alertTransition({...rule,paused:true},120).notify,false);
   assert.equal(alertTransition(rule,NaN).notify,false);assert.equal(alertTransition(rule,0).notify,false);
 });
 test('public API configuration preserves local proxy and rejects insecure or credentialed URLs',()=>{

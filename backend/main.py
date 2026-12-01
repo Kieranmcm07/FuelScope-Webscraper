@@ -14,6 +14,8 @@ from .demo import seed
 from .geocoding import Geocoder
 from .models import Fuel
 from .service import SyncService
+from .browsing import viewport_result
+from .statistics import UKStatistics
 
 
 def create_app(settings=None):
@@ -27,6 +29,7 @@ def create_app(settings=None):
         async with httpx.AsyncClient(timeout=30, headers={'User-Agent': 'FuelScope/1.0 (local UK fuel comparison)'}) as client:
             service = SyncService(db, settings, client)
             app.state.db, app.state.service = db, service
+            app.state.statistics = UKStatistics(db)
             app.state.geocoder = Geocoder(db, settings, client)
             task = asyncio.create_task(service.run()) if settings.mode == 'live' and settings.sync_enabled else None
             try:
@@ -55,10 +58,18 @@ def create_app(settings=None):
     def status():
         return app.state.service.status()
 
+    @app.get('/api/statistics/uk')
+    def uk_statistics():
+        return {**app.state.statistics.get(), 'mode': settings.mode}
+
     @app.get('/api/stations')
-    def stations(lat: float = Query(..., ge=49, le=61), lon: float = Query(..., ge=-9, le=3),
+    def stations(lat: float | None = Query(None, ge=49, le=61), lon: float | None = Query(None, ge=-9, le=3),
                  radius: float = Query(5, ge=1, le=50), fuel: Fuel = 'E10',
                  sort: Literal['price', 'distance'] = 'price', ids: str | None = Query(None, max_length=20000)):
+        if (lat is None) != (lon is None):
+            raise HTTPException(422, 'Supply both latitude and longitude, or neither for saved stations.')
+        if lat is None and ids is None:
+            raise HTTPException(422, 'Use viewport browsing when no search area is selected.')
         found, scope = app.state.db.search(lat, lon, radius, fuel, sort,
                                           ids=set(ids.split(',')) if ids is not None else None, with_scope=True)
         cheapest = min(found, key=lambda s: s['price']) if found else None
@@ -67,6 +78,14 @@ def create_app(settings=None):
                 'attribution': 'Source: UK Government Fuel Finder. Contains public sector information licensed under the Open Government Licence v3.0.',
                 'licence_url': 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/',
                 'discrepancy_url': 'https://www.fuel-finder.service.gov.uk/motorist/price-report'}
+
+    @app.get('/api/browse')
+    def browse(south: float = Query(49, ge=48, le=63), west: float = Query(-9, ge=-13, le=6),
+               north: float = Query(61, ge=48, le=63), east: float = Query(3, ge=-13, le=6),
+               zoom: int = Query(5, ge=4, le=19), fuel: Fuel = 'E10'):
+        if south >= north or west >= east:
+            raise HTTPException(422, 'Invalid map bounds.')
+        return {**viewport_result(app.state.db, fuel, south, west, north, east, zoom), 'status': app.state.service.status()}
 
     @app.get('/api/stations/{station_id}/history')
     def history(station_id: str, fuel: Fuel = 'E10', days: int = Query(30, ge=1, le=365)):

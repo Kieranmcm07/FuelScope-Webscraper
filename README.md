@@ -2,16 +2,17 @@
 
 A free UK fuel price comparison service built with FastAPI, SQLite, React, Vite, TypeScript, Tailwind CSS, Leaflet and OpenStreetMap. Map-first search, blue branding, light and dark themes, no advertisements or account required.
 
-## Current improvements
+## Current improvements (1 December 2026)
 
-- Compact 24px map logos and 36px list logos, with the Leaflet intrinsic-image sizing override fixed. All 31 requested retailer names are mapped from the supplied brand field; eight verified local assets are used and unverified/ambiguous brands stay neutral.
-- Unmodified street cartography by default, with independent native CARTO light/dark styles available after configuring a permitted public map key. The station pane is wider on desktop and map position survives price refreshes.
-- Cheapest Nearby shows all tied lowest-price options, original timestamps, address, straight-line distance, a configurable fill amount, estimated cost/savings and universal Google Maps driving directions.
-- **Settings** (gear button, or More) includes System, Light, Midnight, AMOLED and Forest appearance, map selection, and optional original sounds with volume/preview. Sounds start disabled; reduced motion is respected.
-- **Notifications** (bell button) includes browser-local saved-station threshold alerts for E10, E5 and diesel. Save a station and open its details to set a threshold. Checks run only while the page is open. No email or push delivery is enabled.
-- About/privacy/feedback links, public API URL configuration, exact-origin production CORS and installable PWA assets. Offline navigation shows an explanation rather than cached fuel prices.
+- First visit shows UK-wide geographical clusters from the cached database. Browse without location permission; Saved stations also work without a search area. Real distances appear only after an area/device location is selected. Fuel/radius/sort preferences persist.
+- UK map bounds, Reset UK View, viewport queries with bounded marker counts, larger 32px marker logos and 40px list logos. The 31-brand registry has 11 verified local assets; remaining or ambiguous brands use readable name fallbacks.
+- Key-free OpenFreeMap light/dark/high-contrast vector styles, with bundled worker, visible attribution and automatic OpenStreetMap raster fallback. No map key or billing account is required.
+- Original seven-segment UK fuel board on the initial sidebar and under More > UK Fuel Prices. Current averages and collection-time lows use validated local data; partial history is explicitly labelled. Existing history is never fabricated or backfilled.
+- More panels have visible Back controls, browser history and Escape/close support. Eight appearance choices include true-black AMOLED, Arctic, Sunset and Royal Purple, plus previews. Semantic original sounds are opt-in and merge overlapping click handlers.
+- Notifications offer create/edit/pause/delete, saved-station and fuel selection, target prices, unread counts, mark-read, clear history and a local test. Web Locks coordinate checks across supported browsers. Alerts work while a visible tab is open.
+- Cheapest Nearby, opening hours/fuels, original timestamps and Google Maps driving directions remain available. All estimates exclude uncalculated travel costs.
 
-See [Cloudflare Pages and backend deployment](docs/DEPLOYMENT.md) for exact build settings, persistent hosting and map-provider setup. See [alert behaviour and the email/30-day-low implementation plan](docs/ALERTS.md) for implemented and deferred delivery features. No service has been purchased, registered or deployed.
+See [development progress and outstanding work](docs/PROGRESS.md), [deployment settings](docs/DEPLOYMENT.md) and [alert delivery limitations](docs/ALERTS.md). Email, push and saved-area historical alerts remain deferred. Nothing has been committed, pushed or deployed.
 
 ## Start on Windows
 
@@ -48,15 +49,15 @@ The integration was implemented against the official authentication and Informat
 
 ## Location and appearance
 
-Manchester was previously a fixed starting point, not a detected location. FuelScope now starts with **no assumed location**. Search a town/full postcode, or click **Use my location** and answer your browser's permission prompt. Device locations show their reported accuracy; if it is poor, search manually. Device coordinates stay in session state and are sent only to your FuelScope backend for the distance calculation. Geolocation requires HTTPS for public hosting; localhost is supported during development.
+Manchester was previously a fixed starting point, not a detected location. FuelScope now starts with **no assumed location** and an explorable UK map. Search a town/full postcode, or click **Use my location** and answer your browser's permission prompt. Device locations show their reported accuracy; if it is poor, search manually. Device coordinates stay in session state and are sent only to your FuelScope backend for the distance calculation. Geolocation requires HTTPS for public hosting; localhost is supported during development.
 
 Manually chosen search areas are remembered in browser local storage. **Clear area** removes the saved choice. The demo's Manchester area is now an explicit optional choice. The radius is visibly disabled in Saved stations because that view covers all saved locations.
 
-Use **Settings** in the header to choose System default, Light, Midnight dark, AMOLED black or Forest green. Choices are remembered locally; legacy explicit light/dark choices are retained. Map style is independent of the interface palette.
+Use **Settings** in the header to choose System default, Clean Light, Midnight Navy, AMOLED Black, Emerald Forest, Arctic Blue, Sunset or Royal Purple. Choices are remembered locally; legacy explicit light/dark choices are retained. Map style is independent of the interface palette.
 
 Desktop uses a scrollable station list beside a full-height map. On mobile, drag the station sheet handle up or down, tap it to expand/collapse, or use its keyboard controls (Arrow Up/Down). Search and filters sit over the map; bottom navigation opens Search, Saved, Calculator and More. **More** contains history and Data & Sources. Select a list row or map marker for details, directions and history. Map buttons fit all results or request your current location. Automatic updates preserve map position and zoom.
 
-Nearby markers cluster without removing stations from the comparison. Select a cluster to zoom in; coincident stations or clusters at high zoom offer a selectable station list. Eight verified public-domain retailer SVGs are bundled with [asset credits](frontend/public/assets/brands/credits.json). BP, Morrisons, Murco, Applegreen and other unverified assets use a neutral pump icon. Retailer aliases are shared by listings and markers. The default map uses unmodified OpenStreetMap tiles. Native CARTO light/dark alternatives require an owner-configured public map key. Attribution stays visible and normal browser tile caching is respected.
+Nearby markers cluster without removing stations from the comparison. Select a cluster to zoom in; coincident stations or clusters at high zoom offer a selectable station list. Eleven verified public-domain retailer SVGs are bundled with [asset credits](frontend/public/assets/brands/credits.json). BP, Morrisons, Murco, Applegreen and other unverified assets use readable retailer-name fallbacks. Retailer aliases are shared by listings and markers. OpenFreeMap vector styles work without keys. Standard OpenStreetMap tiles are available as a fallback. Attribution stays visible and normal browser tile caching is respected.
 
 ## Five-minute collection
 
@@ -110,9 +111,9 @@ npm test
 npm run build
 ```
 
-Current checks: **32 backend tests**, **24 frontend tests**, TypeScript/Vite production build, and HTTP checks of built assets/API serving. Tests cover the existing integration/scheduling, CORS, cache headers, logo-size overrides, retailer aliases, fair price ties, estimates, directions, preferences, alert deduplication and the PWA's exclusion of price/map caching. No new upstream live pull was initiated for this UI work.
+Current checks: **36 backend tests**, **28 frontend tests**, TypeScript/Vite production build, and 12 HTTP route/asset checks passed (1 December 2026). Desktop/mobile visual checks, audible playback, WebGL fallback and device installation remain unverified because no connected browser was available. See [development progress](docs/PROGRESS.md). Tests cover the existing integration/scheduling, CORS, cache headers, logo-size overrides, retailer aliases, fair price ties, estimates, directions, preferences, alert deduplication and the PWA's exclusion of price/map caching. No new upstream live pull was initiated for this UI work.
 
-A browser is not connected to the tooling: desktop/mobile visual verification, touch gestures, audio playback and Android installation remain **untested on a device**. CARTO styles require a key and have not been exercised against an authenticated provider. Email, push delivery and complete saved-area 30-day-low calculations are deferred; no nonfunctional subscription controls are exposed.
+A browser is not connected to the tooling: desktop/mobile visual verification, touch gestures, audio playback and Android installation remain **untested on a device**. OpenFreeMap style JSON endpoints were verified; actual WebGL rendering and automatic fallback still need browser testing. Email, push delivery and complete saved-area 30-day-low calculations are deferred; no nonfunctional subscription controls are exposed.
 
 For another controlled live check, stop other collectors, then run `.\.venv\Scripts\python.exe -m backend.verify_live`. It respects an already scheduled attempt, uses the collector lock, backs up existing data to `data/live.before-verification.sqlite3`, and prints only outcome/counts/timing. It obtains a token and reads the official APIs; it does not submit or modify government prices. Successful collection updates the local snapshot/history in the ordinary way.
 

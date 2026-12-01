@@ -5,13 +5,15 @@ export type Location = { name: string; latitude: number; longitude: number; sour
 export type Price = { fuel: Fuel; price: number; updated_at: string; effective_at?: string | null; retrieved_at?: string | null };
 export type Station = Price & {
   id: string; name: string; brand: string; address: string; postcode: string; city: string;
-  latitude: number; longitude: number; distance: number; amenities: string[]; prices: Price[];
+  latitude: number; longitude: number; distance: number | null; amenities: string[]; prices: Price[];
   opening_times: { usual_days?: Record<string, { open: string; close: string; is_24_hours: boolean }> };
 };
 export type Status = { mode: 'demo' | 'live'; last_success: string | null; next_refresh: string | null;
   refreshing: boolean; error: string | null; stale: boolean; refresh_seconds: number; tile_url: string;
   warning?: string | null; configuration_notice?: string | null; last_attempt?: string | null; collector_active?: boolean };
-export type Results = { stations: Station[]; count: number; cheapest: Station | null; average: number | null; status: Status;
+export type MapCluster = {id:string;count:number;latitude:number;longitude:number;price:number;bounds:[[number,number],[number,number]];station:Station|null;members:Station[]};
+export type Viewport = {south:number;west:number;north:number;east:number;zoom:number};
+export type Results = { stations: Station[]; count: number; cheapest: Station | null; average: number | null; status: Status; clusters?:MapCluster[];listing_limited?:boolean;comparison?:'viewport';
   scope: { in_area: number; excluded_closed: number; excluded_without_price: number; older_price_count: number } };
 export const discrepancyUrl = 'https://www.fuel-finder.service.gov.uk/motorist/price-report';
 export const licenceUrl = 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/';
@@ -30,6 +32,7 @@ export async function api<T>(path: string, signal?: AbortSignal): Promise<T> {
     return await response.json();
   } catch(error) {
     if(controller.signal.aborted&&!signal?.aborted)throw new Error('The request timed out. Please try again.');
+    if(error instanceof TypeError)throw new Error('Unable to reach FuelScope. Check your connection and try again.');
     throw error;
   } finally {
     clearTimeout(timeout);signal?.removeEventListener('abort',abort);

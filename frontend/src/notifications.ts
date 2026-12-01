@@ -1,8 +1,9 @@
 import type { Fuel } from './types';
-export type Notice = {id:string;title:string;message:string;created:string;read:boolean};
-export type PriceAlert = {id:string;stationId:string;stationName:string;fuel:Fuel;threshold:number;below?:boolean;lastNotifiedPrice?:number};
+export type NoticeKind='success'|'info'|'warning'|'error';
+export type Notice = {id:string;title:string;message:string;created:string;read:boolean;kind?:NoticeKind};
+export type PriceAlert = {id:string;stationId:string;stationName:string;fuel:Fuel;threshold:number;paused?:boolean;below?:boolean;lastNotifiedPrice?:number};
 export function alertTransition(rule:PriceAlert,price:number) {
-  if (!Number.isFinite(price)||price<=0) return {rule,notify:false};
+  if (rule.paused || !Number.isFinite(price)||price<=0) return {rule,notify:false};
   const below=price<rule.threshold;
   // Notify once on entry below the threshold, or a further fall. Unchanged prices never repeat.
   const notify=below&&(!rule.below || (rule.lastNotifiedPrice!==undefined&&price<rule.lastNotifiedPrice))&&price!==rule.lastNotifiedPrice;
