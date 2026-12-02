@@ -14,13 +14,26 @@ export function addVectorMap(map:L.Map,url:string,amoled:boolean,onFailure:()=>v
  const sync=()=>{frame=0;if(disposed)return;const c=map.getCenter();gl.resize();gl.jumpTo({center:[c.lng,c.lat],zoom:map.getZoom()-1});};
  const schedule=()=>{if(!frame)frame=requestAnimationFrame(sync);};
  const observer=new ResizeObserver(schedule);observer.observe(map.getContainer());map.on('move zoom resize',schedule);
- gl.setMissingStyleImageResolver(id=>{
-   if(gl.hasImage(event.id))return;
-   const size=16,data=new Uint8Array(size*size*4);
-   if(event.id==='circle-11')for(let y=0;y<size;y++)for(let x=0;x<size;x++)if((x-7.5)**2+(y-7.5)**2<25){const i=(y*size+x)*4;data.set([175,188,202,255],i);}
-   // Missing decorative textures (including wood-pattern) are transparent.
-   gl.addImage(event.id,{width:size,height:size,data});
- });
+ gl.setMissingStyleImageResolver(id => {
+  if (gl.hasImage(id)) return;
+
+  const size = 16;
+  const data = new Uint8Array(size * size * 4);
+
+  if (id === 'circle-11') {
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        if ((x - 7.5) ** 2 + (y - 7.5) ** 2 < 25) {
+          const i = (y * size + x) * 4;
+          data.set([175, 188, 202, 255], i);
+        }
+      }
+    }
+  }
+
+  // Missing decorative textures are transparent.
+  gl.addImage(id, { width: size, height: size, data });
+});
  const failed=()=>{if(!disposed)onFailure();};
  gl.on('webglcontextlost',failed);gl.on('error',()=>{if(!loaded)failed();});
  const timeout=setTimeout(failed,15000);
