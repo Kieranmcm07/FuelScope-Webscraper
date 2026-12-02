@@ -7,14 +7,38 @@ prices in the current search area, meaningful collection delay/recovery, and app
 version changes. Categories, unread filtering, individual dismissal, station links,
 mark-all-read and rule editing are available. Location errors stay inline only.
 
-Local monitoring reads the cached API every 60 seconds while a tab is visible. Web
-Locks coordinate saved-station polls across tabs; browsers without this API have
-weaker cross-tab guarantees. Unchanged prices do not re-notify. Foreground area lows
-record actual published snapshots for the same manually searched location, radius
-and fuel; changing the scope resets the record. A 30-day claim requires continuous
-recorded coverage with no gap over ten minutes and a strictly lower price. Device
-coordinates remain session-only and are not used for persistent local area history.
-No claim is made when history is incomplete. Clearing site data clears local rules.
+Local monitoring reads the cached API every 60 seconds while a tab is visible. All
+price comparisons and price-event claims share one Web Lock across tabs. Browsers
+without Web Locks suppress background local price alerts rather than risk duplicates;
+station browsing and server email subscriptions still work.
+
+Each manually searched coordinate pair, radius and fuel has a separate comparison
+record. Changing fuel, area, radius, sort or view establishes a silent baseline. Old
+async responses are rejected by request identity, sequence and returned fuel. Only a
+strictly newer successful, non-stale collection can generate a subsequent price event.
+Aborted requests and React effect replay cannot complete that first baseline.
+
+Persistent event IDs are stored separately from visible activity. Dismissing or clearing
+activity does not reset them. Saved-station high-water timestamps also survive reloads.
+Existing identical price notices in the same minute are consolidated conservatively;
+different fuels, event IDs, messages and minutes are retained. Activity writes merge
+with current storage immediately so another tab's new notices are not overwritten by
+a delayed React persistence effect.
+
+Local area histories retain up to 36 scopes and 9,000 actual observations per scope;
+the event ledger retains 2,000 IDs. Evicted scopes begin silently. A 30-day claim requires
+continuous recorded coverage with no gap over ten minutes and a strictly lower price.
+Device coordinates stay session-only and are excluded from the persistent comparison
+history and event IDs. Device searches never claim persistent monthly lows. Storage
+failures suppress price alerts. Clearing all site data clears rules and comparison
+records; the next visit starts with silent baselines.
+
+The activity centre provides independent category/unread filters, station badges,
+relative timestamps (exact timestamps on hover), individual read/dismiss actions and
+alert management. Email shortcuts in station details, saved rows and Cheapest Nearby
+prefill the station, fuel and search radius. The capability endpoint controls whether
+the subscription form is available. A network error has a retry state and is not
+misreported as delivery being disabled.
 
 ## Server email implementation
 
@@ -89,7 +113,7 @@ No provider account was registered and no real email was sent in development.
    deliverability depend on Brevo. If it rejects your chosen sender, leave delivery
    disabled until you have an accepted sender; do not purchase anything automatically.
 4. Recipient payloads request `removeTrackingPixel: true` and no pixel consent.
-   Messages contain escaped plain text and no tracking links/images. Disable any
+   Messages include an escaped, branded HTML template and the original plain-text alternative. Only links issued for the configured frontend become action buttons; there are no remote assets or tracking images. Disable any
    account-level click tracking and inspect a permitted test message before launch.
    FuelScope does not register marketing contacts. Provider delivery/bounce metadata
    still exists in Brevo; review provider retention and privacy settings.

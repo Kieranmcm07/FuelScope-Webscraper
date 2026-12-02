@@ -3,7 +3,6 @@ import asyncio
 import base64
 import hashlib
 import hmac
-import html
 import json
 import logging
 import os
@@ -20,6 +19,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, model_validator
 from .models import Fuel
 from .worker_lock import WorkerLock
+from .email_templates import render_email
 
 log = logging.getLogger('fuelscope.email')
 DAY = 86400
@@ -90,7 +90,7 @@ class BrevoDelivery:
             headers={'api-key': self.config.key, 'Accept': 'application/json'},
             json={'sender': {'email': self.config.sender, 'name': 'FuelScope'},
                   'to': [{'email': email, 'removeTrackingPixel': True, 'contactPixelTrackingConsent': False}], 'subject': subject, 'textContent': body,
-                  'htmlContent': '<pre style="white-space:pre-wrap">'+html.escape(body)+'</pre>',
+                  'htmlContent': render_email(subject, body, self.config.frontend),
                   'headers': {'IdempotencyKey': event_id}})
         if response.status_code == 429:
             return 'retry'

@@ -1,3 +1,74 @@
+# FuelScope premium experience update - 2 December 2026
+
+## Completed in this session
+
+- Fixed cross-fuel async result leakage and false cheapest-area notifications. Request
+  identity, fuel validation and sequence guards reject late responses; activations and
+  reloads establish silent baselines, including aborted/development-replayed effects.
+- Added independent manual area/radius/fuel histories, strictly newer snapshot checks,
+  a persistent event ledger independent of activity history, shared cross-tab Web Locks,
+  saved-price high-water marks and conservative legacy duplicate consolidation.
+  Device coordinate histories remain memory-only. Storage/coordination failures fail
+  closed for price notifications. No new upstream calls or collector changes.
+- Replaced the sound palette with original harmonic layers, pitch movement, filtered
+  transients, smooth envelopes, stereo placement and a short restrained echo. Shared
+  context, semantic priority, minimum interval and fading replacement limit overlap.
+  Added grouped Settings previews, distinct fuel/unsave cues and optional interaction-
+  gated welcome signature. Mute and volume preferences survive migration.
+- Curated Midnight, true-black AMOLED, Aurora, Emerald, Sunset, Arctic and Classic
+  Light palettes, plus System default. Legacy Purple maps to Aurora. Shared tokens
+  style surfaces, controls, markers, activity and forms. Amber price digits remain
+  independent of the theme, with finite startup and changed-digit transitions.
+- Added an original SVG sports saloon and connected fuel pump illustration in About.
+  Flow/display/reflection animation pauses offscreen and while the page is hidden;
+  reduced motion disables it. No full-screen intro, downloaded artwork or new dependency.
+- Added compact activity cards with icons/retailer badges, fuel labels, relative/exact
+  times, unread markers, filters and read/view/dismiss actions. Refined panel transitions,
+  theme previews, selections, skeletons, recommendation surfaces and button feedback.
+- Retailer image failures now fall back to consistent neutral name/initial badges in
+  map/list/details/recommendations. Reused the 12 verified local assets; did not invent
+  BP, Morrisons or EG artwork. Brand/operator identification rules are unchanged.
+- Polished the existing Brevo interface with station/fuel/radius-prefilled shortcuts
+  from details, saved rows and Cheapest Nearby; clearer consent, rules, capability,
+  verification, unsubscribe and retry states. New escaped HTML email template retains
+  the original plain text and signed links. No provider, queue, quota or token changes.
+
+## Verification
+
+- **39 frontend tests passed**, including rapid out-of-order fuel switching, independent
+  scopes, identical/older snapshots, reload/effect replay, clearing activity, serialized
+  cross-tab replay, unavailable storage, legacy history consolidation, audio scheduling,
+  settings migration and all mapped asset files/licence records.
+- **46 backend tests passed**, including mocked Brevo delivery, consent/token/rate-limit
+  behavior, monthly history coverage, HTML escaping and existing mocked Oracle rollback.
+- TypeScript and Vite production build passed. The existing large lazy MapLibre chunk
+  warning and Starlette TestClient deprecation warning remain non-blocking.
+- No connected browser was available (`apps: [], browsers: []`). Desktop/mobile visual
+  rendering, audio listening, real multi-tab browser scheduling, live WebGL/sprite
+  rendering, installation and real email inbox delivery are **not verified this session**.
+  The cross-tab regression uses serialized shared-store operations, not two real tabs.
+- Google Search Console ownership file, production credentials, databases, collector,
+  deployment script and hosting configuration were left unchanged. No actual emails,
+  upstream requests, production changes, Git commit, push or deployment were made.
+
+## Follow-up and configuration
+
+1. Check the seven palettes, mobile sheet, activity and email dialogs in a real browser;
+   listen to Settings > Sound effects previews before enabling audio for regular use.
+2. Verify continuous map rendering and sprite behavior in WebGL; this session preserves
+   the previous fixed-viewport adapter and OSM fallback, without claiming a new live test.
+3. Supply permitted logo assets before replacing neutral BP/Morrisons/EG badges.
+4. Email remains off until separately configured. Existing backend-only variables are
+   `EMAIL_ENABLED`, `BREVO_API_KEY`, `EMAIL_TOKEN_SECRET`, `EMAIL_FROM`,
+   `PUBLIC_FRONTEND_URL`, and `EMAIL_DAILY_LIMIT`; exact CORS origin remains necessary.
+   No new environment variables. See [email configuration](ALERTS.md). Provider approval,
+   real verification/unsubscribe and bounce/complaint handling remain operational checks.
+5. After review and an explicitly authorised push, follow [Oracle update commands](ORACLE.md).
+   Existing Pages GitHub integration builds the frontend; Oracle still hosts collection
+   and persistent SQLite. The update script prints its exact rollback command.
+
+---
+
 # FuelScope quality update - 1 December 2026
 
 ## Current implementation

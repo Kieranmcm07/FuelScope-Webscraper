@@ -42,3 +42,9 @@ export function retailerFor(brand: string): Retailer {
   return matches.length === 1 ? matches[0] : { id: 'generic', name: brand || 'Independent' };
 }
 export const logoPath = (brand: Retailer) => brand.logo ? `/assets/brands/${brand.logo}.svg` : '/assets/brands/fuel-pump.svg';
+
+// Neutral text identifiers, not reconstructed retailer logos.
+export function badgeText(brand:Retailer){
+ const known:Record<string,string>={bp:'BP',morrisons:'MOR',eg:'EG',independent:'IND',applegreen:'APP',welcomebreak:'WB',central:'CC',highland:'HF'};
+ return known[brand.id]??(brand.name.length<=4?brand.name.toUpperCase():brand.name.replace(/[^a-z0-9 ]/gi,'').split(/\s+/).map(w=>w[0]).join('').slice(0,3).toUpperCase()||'FUEL');
+}

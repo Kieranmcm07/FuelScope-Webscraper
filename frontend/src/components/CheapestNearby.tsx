@@ -1,10 +1,10 @@
-import { Bookmark, Navigation } from 'lucide-react';
+import { Bookmark, Navigation, Mail } from 'lucide-react';
 import { cheapestEligible, directionsUrl, fillEstimate } from '../recommendations';
-import { dateTime, formatPrice, fuelName, money, type Fuel, type Results } from '../types';
+import { dateTime, formatPrice, fuelName, money, type Fuel, type Results, type Station } from '../types';
 import RetailerLogo from './RetailerLogo';
 
-type Props = { data:Results; fuel:Fuel; litres:number; onLitres:(n:number)=>void; saved:string[]; onSave:(id:string)=>void; onSelect:(id:string)=>void };
-export default function CheapestNearby({data,fuel,litres,onLitres,saved,onSave,onSelect}:Props) {
+type Props = { onEmail:(station:Station)=>void;data:Results; fuel:Fuel; litres:number; onLitres:(n:number)=>void; saved:string[]; onSave:(id:string)=>void; onSelect:(id:string)=>void };
+export default function CheapestNearby({onEmail,data,fuel,litres,onLitres,saved,onSave,onSelect}:Props) {
   const result = cheapestEligible(data.stations);
   if (!result) return null;
   const {station:s,tied,average} = result, estimate = fillEstimate(s.price,average,litres), demo = data.status.mode === 'demo';
@@ -18,6 +18,7 @@ export default function CheapestNearby({data,fuel,litres,onLitres,saved,onSave,o
     <p className="recommendation-note">Vs the {average.toFixed(1)}p average for eligible stations in this search area. Excludes travel costs; savings are not guaranteed.</p>
     <p className="recommendation-note">{demo ? 'Sample timestamp' : 'Retailer updated'} {dateTime(s.updated_at)}</p>
     <details className="recommendation-facilities"><summary>Fuel types & opening hours</summary><p>Available prices: {s.prices.map(p=>p.fuel==='B7_STANDARD'?'Diesel':p.fuel).join(', ')}</p>{Object.entries(s.opening_times.usual_days??{}).map(([day,hours])=><p key={day}>{day}: {hours.is_24_hours?'24 hours':`${hours.open?.slice(0,5)} to ${hours.close?.slice(0,5)}`}</p>)}{!Object.keys(s.opening_times.usual_days??{}).length&&<p>Opening hours not supplied.</p>}<p>Bank holiday hours may differ.</p></details>
+    {!demo&&<button className="recommendation-email" onClick={()=>onEmail(s)}><Mail size={14}/>Email me about this station</button>}
     <div className="recommendation-actions"><button className="secondary" aria-pressed={saved.includes(s.id)} onClick={()=>onSave(s.id)}><Bookmark size={16} fill={saved.includes(s.id)?'currentColor':'none'}/>{saved.includes(s.id)?'Saved':'Save station'}</button>{!demo && <a className="primary" href={directionsUrl(s.latitude,s.longitude)} target="_blank" rel="noreferrer"><Navigation size={16}/>Directions</a>}</div>
   </section>;
 }

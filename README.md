@@ -2,14 +2,14 @@
 
 A free UK fuel price comparison service built with FastAPI, SQLite, React, Vite, TypeScript, Tailwind CSS, Leaflet and OpenStreetMap. Map-first search, blue branding, light and dark themes, no advertisements or account required.
 
-## Current improvements (1 December 2026)
+## Current improvements (2 December 2026)
 
 - First visit shows UK-wide geographical clusters from the cached database. Browse without location permission; Saved stations also work without a search area. Real distances appear only after an area/device location is selected. Fuel/radius/sort preferences persist.
 - UK map bounds, Reset UK View, viewport queries with bounded marker counts, larger 32px marker logos and 40px list logos. The 31-brand registry has 12 verified local assets; remaining or ambiguous brands use readable name fallbacks.
 - Key-free OpenFreeMap light/dark/high-contrast vector styles, with bundled worker, visible attribution and automatic OpenStreetMap raster fallback. No map key or billing account is required.
 - Original seven-segment UK fuel board on the initial sidebar and under More > UK Fuel Prices. Current averages and collection-time lows use validated local data; partial history is explicitly labelled. Existing history is never fabricated or backfilled.
-- More panels have visible Back controls, browser history and Escape/close support. Eight appearance choices include true-black AMOLED, Arctic, Sunset and Royal Purple, plus previews. Semantic original sounds are opt-in and merge overlapping click handlers.
-- Notifications offer create/edit/pause/delete, saved-station and fuel selection, target prices, unread counts, mark-read, clear history and a local test. Web Locks coordinate checks across supported browsers. Alerts work while a visible tab is open.
+- More panels have visible Back controls, browser history and Escape/close support. Seven curated palettes plus System include true-black AMOLED, Midnight, Aurora, Emerald, Arctic, Sunset and Classic Light. Original layered sounds have grouped previews, mute/volume and an optional interaction-gated welcome signature. About includes a lightweight animated refuelling scene.
+- Notification comparisons isolate each fuel and search area, reject late async responses and require a newer snapshot. Switching filters is silent; persistent event deduplication survives clearing activity. Notifications offer create/edit/pause/delete, saved-station and fuel selection, target prices, unread counts, mark-read, clear history and a local test. Web Locks coordinate checks across supported browsers. Alerts work while a visible tab is open.
 - Cheapest Nearby, opening hours/fuels, original timestamps and Google Maps driving directions remain available. All estimates exclude uncalculated travel costs.
 
 See [development progress and outstanding work](docs/PROGRESS.md), [deployment settings](docs/DEPLOYMENT.md) and [alert delivery limitations](docs/ALERTS.md). Verified email and recorded-area alerts are implemented with delivery disabled until configured. Push delivery remains deferred. This development update has not been committed, pushed or deployed.
@@ -111,7 +111,7 @@ npm test
 npm run build
 ```
 
-Current checks: **44 backend tests**, **31 frontend tests**, TypeScript/Vite production build, and 12 HTTP route/asset checks passed (1 December 2026). Desktop/mobile visual checks, audible playback, WebGL fallback and device installation remain unverified because no connected browser was available. See [development progress](docs/PROGRESS.md), [Oracle update commands](docs/ORACLE.md) and [optional email setup](docs/ALERTS.md). Tests cover the existing integration/scheduling, CORS, cache headers, logo-size overrides, retailer aliases, fair price ties, estimates, directions, preferences, alert deduplication and the PWA's exclusion of price/map caching. No new upstream live pull was initiated for this UI work.
+Current checks: **46 backend tests**, **39 frontend tests**, and TypeScript/Vite production build passed (2 December 2026). The 12 HTTP route/asset checks were last run on 1 December and were not repeated in this session. Desktop/mobile visual checks, audible playback, WebGL fallback and device installation remain unverified because no connected browser was available. See [development progress](docs/PROGRESS.md), [Oracle update commands](docs/ORACLE.md) and [optional email setup](docs/ALERTS.md). Tests cover the existing integration/scheduling, CORS, cache headers, logo-size overrides, retailer aliases, fair price ties, estimates, directions, preferences, alert deduplication and the PWA's exclusion of price/map caching. No new upstream live pull was initiated for this UI work.
 
 A browser is not connected to the tooling: desktop/mobile visual verification, touch gestures, audio playback and Android installation remain **untested on a device**. OpenFreeMap style JSON endpoints were verified; actual WebGL rendering and automatic fallback still need browser testing. Email provider configuration and real delivery tests remain outstanding; subscription controls appear only when enabled on the live backend. Recorded-area lows require newly accumulated complete observations. Push delivery is not implemented.
 

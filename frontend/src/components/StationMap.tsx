@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Expand, LocateFixed, RotateCcw } from 'lucide-react';
 import L from 'leaflet';
 import { formatPrice, type Location, type Station, type MapCluster, type Viewport } from '../types';
-import { logoPath, retailerFor } from '../brands';
+import { logoPath, retailerFor, badgeText } from '../brands';
 import { clusterPoints } from '../mapClusters';
 import {playSound,interactionSound} from '../sounds';
 import { mapStyleConfig, type MapStyle } from '../mapStyles';
@@ -72,8 +72,8 @@ export default function StationMap({ stations, location, radius, selected, onSel
     for(const group of groups){
       const single=group.count===1&&group.station,content=document.createElement('div');content.className='pin-content';
       if(single){const brand=retailerFor(single.brand);
-        if(brand.logo){const logo=document.createElement('img');logo.src=logoPath(brand);logo.alt=brand.name;logo.width=32;logo.height=32;logo.onerror=()=>{logo.remove();const name=document.createElement('small');name.className='pin-brand-name';name.textContent=brand.name;content.prepend(name);};content.append(logo);}
-        else{const name=document.createElement('small');name.className='pin-brand-name';name.textContent=brand.name;content.append(name);}
+        if(brand.logo){const logo=document.createElement('img');logo.src=logoPath(brand);logo.alt=brand.name;logo.width=32;logo.height=32;logo.onerror=()=>{logo.remove();const name=document.createElement('small');name.className='pin-brand-name';name.textContent=badgeText(brand);name.title=brand.name+' (retailer name badge)';content.prepend(name);};content.append(logo);}
+        else{const name=document.createElement('small');name.className='pin-brand-name';name.textContent=badgeText(brand);name.title=brand.name+' (retailer name badge)';content.append(name);}
       }
       const label=document.createElement('span');label.textContent=single?formatPrice(group.price):`${group.count} stations`;
       content.append(label);if(!single){const low=document.createElement('small');low.textContent=`from ${formatPrice(group.price)}p`;content.append(low);}
