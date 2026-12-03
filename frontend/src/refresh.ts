@@ -8,7 +8,18 @@ export function createRefreshClock(env:RefreshEnvironment){
  };
 }
 let subscribe:ReturnType<typeof createRefreshClock>|undefined;
-export function subscribeRefresh(listener:()=>void){subscribe??=createRefreshClock({window,document,online:()=>navigator.onLine,now:()=>Date.now(),setInterval,clearInterval});return subscribe(listener);}
+export function subscribeRefresh(listener: () => void) {
+  subscribe ??= createRefreshClock({
+    window,
+    document,
+    online: () => navigator.onLine,
+    now: () => Date.now(),
+    setInterval: setInterval.bind(window),
+    clearInterval: clearInterval.bind(window)
+  });
+
+  return subscribe(listener);
+}ine,now:()=>Date.now(),setInterval,clearInterval});return subscribe(listener);}
 
 /** Reuse unchanged records so polls don't invalidate every memoised row/marker. */
 export function reuseRecords<T extends {id:string}>(previous:T[]|undefined,next:T[]):T[]{
