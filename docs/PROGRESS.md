@@ -1,3 +1,42 @@
+# Final comfort refinements - 3 December 2026
+
+- Softened the existing sound palette rather than replacing it: everyday cue lengths
+  shortened 25%, upper partials/noise reduced, low-pass cutoff reduced to 4.2kHz.
+  Master gain is 0.8, with separate 0.45 everyday / 0.65 confirmation / 0.8 notification
+  gains. Preview and playback share the same gain path. Existing chosen volume remains
+  untouched; new users default to 15% desktop / 30% coarse-pointer mobile, muted.
+- Removed generic click, change and submit sounds; tagged controls, meaningful
+  navigation and explicit action cues remain. Sheet dragging is silent. Startup stays
+  opt-in. Queue coalescing, category switches and the Preview/Apply workflow retained.
+- Mobile UK board now shows E10 / E5 / B7 together in a responsive three-column LED
+  layout. Actual counts, units and collection time remain visible. Recorded lows and
+  methodology use a native disclosure; desktop keeps the full presentation. No changes
+  to statistics fetching, rounding, partial-history labels or refresh behaviour.
+- Server clusters previously skipped client collision detection. They now pass through
+  weighted decluttering using the same dimensions as Leaflet markers. Aggregate counts,
+  minima and bounds are preserved even when backend member lists contain only samples.
+  Incomplete clusters can zoom to 19 before showing explicitly labelled sampled lists.
+- My Location collapses the mobile sheet to its preview and fits the chosen radius
+  after layout, reserving preview space before new results arrive. Polls do not refit.
+  Added a small theme-aware star to all equal-lowest individual markers.
+- Removed duplicate postcode presentation from recommendations and station details.
+  No local BP artwork was available; kept its neutral badge. The PWA already has a
+  graphite manifest fallback and live theme-color updates; no further speculative
+  system-navigation changes were made. OS behaviour remains outside website control.
+
+Validation: 65 frontend tests pass, including sound defaults, preview/playback gain
+parity, sampled server aggregates, changing-zoom collision bounds, and postcode
+matching. TypeScript and final Vite build passed; existing MapLibre chunk warning
+remains. No browser surfaces were available, so actual 320/360/390/412px and desktop
+screenshots, touch gestures and physical speaker loudness were not verified. Existing
+mobile geometry checks are automated logic tests, not rendered-device tests.
+
+Frontend only. No Oracle redeployment required. No backend, credentials, database,
+email behaviour, creator animation, security headers or deployment changes. No commit,
+push or deployment performed. Optional retailer artwork remains deferred.
+
+---
+
 # Mobile preview, map controls and sound refinement - 3 December 2026
 
 ## Completed

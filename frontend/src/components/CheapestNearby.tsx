@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef} from 'react';
 import { Bookmark, Navigation, Mail } from 'lucide-react';
-import { cheapestEligible, directionsUrl, fillEstimate } from '../recommendations';
+import { addressHasPostcode, cheapestEligible, directionsUrl, fillEstimate } from '../recommendations';
 import { dateTime, formatPrice, fuelName, money, type Fuel, type Results, type Station } from '../types';
 import RetailerLogo from './RetailerLogo';
 import {mobileQuery} from '../mobileLayout';
@@ -15,7 +15,7 @@ export default function CheapestNearby({onEmail,data,fuel,litres,onLitres,saved,
   const {station:s,tied,average} = result, estimate = fillEstimate(s.price,average,litres), demo = data.status.mode === 'demo';
   return <section className="cheapest-card" aria-label="Cheapest nearby recommendation">
     <div className="recommendation-title"><h2>{demo ? 'Cheapest demo station' : 'Cheapest nearby'}</h2><span>{fuelName[fuel]}</span></div>
-    <div className="recommendation-station"><button className="recommendation-select" onClick={()=>onSelect(s.id)}><RetailerLogo brand={s.brand}/><span><strong>{s.name}</strong><small>{s.address} · {s.postcode}</small></span></button><div className="recommendation-price"><strong key={s.price} className="price-value">{formatPrice(s.price)}</strong><small>p / litre</small></div></div>
+    <div className="recommendation-station"><button className="recommendation-select" onClick={()=>onSelect(s.id)}><RetailerLogo brand={s.brand}/><span><strong>{s.name}</strong><small>{s.address}{!addressHasPostcode(s.address,s.postcode)&&` / ${s.postcode}`}</small></span></button><div className="recommendation-price"><strong key={s.price} className="price-value">{formatPrice(s.price)}</strong><small>p / litre</small></div></div>
     <p className="recommendation-distance">{s.distance?.toFixed(1) ?? 'Unknown'} miles · straight-line distance</p>
     <details ref={secondary} className="recommendation-secondary"><summary>More about this station</summary>
     {tied.length > 1 && <details className="price-ties"><summary>{tied.length} stations share this lowest price</summary><p>Nearest shown first; equal distances use station ID.</p>{tied.map(t=><button key={t.id} onClick={()=>onSelect(t.id)}>{t.name} · {t.distance?.toFixed(1) ?? 'Unknown'} mi</button>)}</details>}

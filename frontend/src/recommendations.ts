@@ -16,3 +16,9 @@ export function directionsUrl(latitude: number, longitude: number) {
   const params = new URLSearchParams({ api:'1', destination:`${latitude},${longitude}`, travelmode:'driving' });
   return `https://www.google.com/maps/dir/?${params}`;
 }
+
+export function addressHasPostcode(address:string,postcode:string){
+ const compact=postcode.replace(/\s+/g,'').toUpperCase();
+ if(!/^[A-Z0-9]{5,7}$/.test(compact))return false;
+ return new RegExp('\\b'+compact.slice(0,-3)+'\\s*'+compact.slice(-3)+'\\b','i').test(address);
+}

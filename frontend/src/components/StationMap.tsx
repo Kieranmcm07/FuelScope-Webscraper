@@ -7,7 +7,7 @@ import {markerKey} from '../mapPerformance';
 import {installMapZoom} from '../mapZoom';
 import { formatPrice, type Location, type Station, type MapCluster, type Viewport } from '../types';
 import { logoPath, retailerFor, badgeText } from '../brands';
-import { clusterPoints } from '../mapClusters';
+import { clusterPoints,declutterServerClusters,markerDimensions } from '../mapClusters';
 import {playSound,interactionSound} from '../sounds';
 import { mapStyleConfig, type MapStyle } from '../mapStyles';
 
@@ -60,15 +60,20 @@ function StationMap({ stations, location, radius, selected, onSelect, tileUrl, o
     if (!instance || !location) return;
     const circle = L.circle([location.latitude, location.longitude], { radius: radius * 1609.344, color: '#3277df', weight: 1, fillOpacity: .025, dashArray: '4 7', interactive: false }).addTo(instance);
     const point = L.circleMarker([location.latitude, location.longitude], { radius: 6, color: '#fff', weight: 3, fillColor: '#2373e8', fillOpacity: 1 }).bindTooltip(location.name).addTo(instance);
-    zoomControl.current?.stop();instance.fitBounds(circle.getBounds(), { ...cameraPadding(instance), maxZoom: 14, animate: false });
-    return () => { circle.remove(); point.remove(); };
+    zoomControl.current?.stop();const frame=requestAnimationFrame(()=>instance.fitBounds(circle.getBounds(), { ...cameraPadding(instance,28,true), maxZoom: 14, animate: false }));
+    return () => { cancelAnimationFrame(frame);circle.remove(); point.remove(); };
   }, [location, radius, ready]);
 
-  function cameraPadding(instance:L.Map,desktop=28){
+  function cameraPadding(instance:L.Map,desktop=28,initial=false){
     if(!matchMedia(mobileQuery).matches)return {paddingTopLeft:L.point(desktop,desktop),paddingBottomRight:L.point(desktop,desktop)};
     const rect=instance.getContainer().getBoundingClientRect(),workspace=instance.getContainer().closest('.search-workspace');
-    const controls=workspace?.querySelector('.search-controls')?.getBoundingClientRect(),sheet=workspace?.querySelector('.station-pane')?.getBoundingClientRect();
-    const insets=mapInsets(rect.height,controls?controls.bottom-rect.top:114,sheet?sheet.top-rect.top:rect.height-82);
+    const controls=workspace?.querySelector('.search-controls')?.getBoundingClientRect(),pane=workspace?.querySelector<HTMLElement>('.station-pane'),sheet=pane?.getBoundingClientRect();
+    let sheetTop=sheet?sheet.top-rect.top:rect.height-74;
+    if(initial&&pane){const target=Number.parseFloat(getComputedStyle(pane).getPropertyValue('--sheet-visible'));if(Number.isFinite(target))sheetTop=rect.height-target-10;
+      // A new area's preview arrives with cached results; reserve space once, without refitting on polls.
+      if(location&&rect.height>=450&&pane.dataset.position==='collapsed')sheetTop=Math.min(sheetTop,rect.height-242);
+    }
+    const insets=mapInsets(rect.height,controls?controls.bottom-rect.top:114,sheetTop);
     return {paddingTopLeft:L.point(20,insets.top),paddingBottomRight:L.point(64,insets.bottom)};
   }
   draw.current = () => {
@@ -77,7 +82,8 @@ function StationMap({ stations, location, radius, selected, onSelect, tileUrl, o
     const { stations:items,selected:active,clusters:serverClusters,compact:small }=current.current;
     const visibleBounds=instance.getBounds().pad(.15);
     const projected=serverClusters?[]:items.filter(station=>visibleBounds.contains([station.latitude,station.longitude])).map(station=>{const p=instance.project([station.latitude,station.longitude],instance.getZoom());return {id:station.id,station,x:p.x,y:p.y};});
-    const groups:MapCluster[]=serverClusters??clusterPoints(projected,small?116:152,small?50:70).map((g,i)=>{
+    const dimensions=markerDimensions(small);
+    const groups:MapCluster[]=serverClusters?declutterServerClusters(serverClusters,(lat,lng)=>instance.project([lat,lng],instance.getZoom()),(x,y)=>instance.unproject([x,y],instance.getZoom()),small):clusterPoints(projected,dimensions.gapX,dimensions.gapY).map((g,i)=>{
       const members=g.points.map(p=>p.station),point=instance.unproject([g.x,g.y],instance.getZoom()),bounds=L.latLngBounds(members.map(s=>[s.latitude,s.longitude] as [number,number]));
       return {id:String(i),count:members.length,latitude:point.lat,longitude:point.lng,price:Math.min(...members.map(s=>s.price)),station:members.length===1?members[0]:null,members,bounds:[[bounds.getSouth(),bounds.getWest()],[bounds.getNorth(),bounds.getEast()]]};
     });
@@ -97,15 +103,16 @@ function StationMap({ stations, location, radius, selected, onSelect, tileUrl, o
       const label=document.createElement('span');label.textContent=single?formatPrice(group.price):small?`${group.count}`:`${group.count} stations`;
       content.append(label);if(!single){const low=document.createElement('small');low.textContent=`from ${formatPrice(group.price)}p`;content.append(low);}
       const title=single?`${single.name}: ${formatPrice(group.price)} pence per litre`:`${group.count} stations, lowest ${formatPrice(group.price)}p`;
-      const icon=L.divIcon({className,html:content,iconSize:small?(single?[104,38]:[96,38]):[140,48],iconAnchor:small?(single?[52,19]:[48,19]):[70,24]});
+      const box=markerDimensions(small,!!single);
+      const icon=L.divIcon({className,html:content,iconSize:[box.width,box.height],iconAnchor:[box.width/2,box.height/2]});
       if(existing){existing.marker.setIcon(icon);const el=existing.marker.getElement();if(el)el.title=title;existing.signature=signature;continue;}
       const marker=L.marker([group.latitude,group.longitude],{title,zIndexOffset:chosen?1000:0,icon}).addTo(layer);
       const entry={marker,group,signature,selected:!!chosen,lowest:group.price===lowest};markers.current.set(key,entry);
       marker.on('click',()=>{playSound('station');const group=entry.group,single=group.count===1&&group.station;
         if(single){selectLatest(single);return;}
         const bounds=L.latLngBounds(group.bounds);
-        if(instance.getZoom()<18){zoomControl.current?.stop();instance.fitBounds(bounds,{...cameraPadding(instance,70),maxZoom:Math.min(19,instance.getZoom()+3)});}
-        else{const choices=document.createElement('div');choices.className='cluster-choices';for(const s of group.members){const button=document.createElement('button');button.type='button';button.textContent=`${s.name} / ${formatPrice(s.price)}p/l`;button.onclick=()=>{instance.closePopup();selectLatest(s);};choices.append(button);}marker.bindPopup(choices,{maxHeight:220,minWidth:230}).openPopup();}
+        if(instance.getZoom()<19&&(instance.getZoom()<18||group.members.length<group.count)){zoomControl.current?.stop();instance.fitBounds(bounds,{...cameraPadding(instance,70),maxZoom:Math.min(19,instance.getZoom()+3)});}
+        else{const choices=document.createElement('div');choices.className='cluster-choices';if(group.members.length<group.count){const note=document.createElement('p');note.textContent=`${group.members.length} listed of ${group.count} stations. Narrow your search for more results.`;choices.append(note);}for(const s of group.members){const button=document.createElement('button');button.type='button';button.textContent=`${s.name} / ${formatPrice(s.price)}p/l`;button.onclick=()=>{instance.closePopup();selectLatest(s);};choices.append(button);}marker.bindPopup(choices,{maxHeight:220,minWidth:230}).openPopup();}
       });
     }
     for(const [key,entry] of markers.current)if(!keep.has(key)){layer.removeLayer(entry.marker);markers.current.delete(key);}

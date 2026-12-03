@@ -23,7 +23,9 @@ const score:Record<Sound,Voice[]>={
  startup:[[523,659,0,.24,.35],[988,988,.1,.25,.24],[1318,1318,.18,.24,.15]],
 };
 export function renderCue(kind:Sound,rate:number){
- const voices=score[kind],duration=Math.max(...voices.map(v=>v[2]+v[3]))+.045;
+ const soft=['click','pop','navigation','station','open','close','fuel'].includes(kind);
+ const voices:Voice[]=soft?score[kind].map(([f,end,onset,length,gain])=>[f*.94,end*.94,onset*.75,length*.75,gain]):score[kind];
+ const duration=Math.max(...voices.map(v=>v[2]+v[3]))+.045;
  const data=new Float32Array(Math.ceil(duration*rate));let seed=1729,low=0;
  for(let i=0;i<data.length;i++){
   const t=i/rate;let sample=0;
@@ -31,10 +33,10 @@ export function renderCue(kind:Sound,rate:number){
    const u=age/length,attack=1-Math.exp(-age/.0035),release=Math.pow(1-u,1.5);
    const phase=2*Math.PI*(hz*age+(end-hz)*age*age/(2*length));
    // Brief FM contact, warm harmonic body and decaying inharmonic metal partial.
-   sample+=gain*attack*release*(.63*Math.sin(phase+.32*Math.sin(phase*2)*Math.exp(-age*65))+.23*Math.sin(phase*2)*Math.exp(-u*2)+.09*Math.sin(phase*3.01)*Math.exp(-u*5));
+   sample+=gain*attack*release*(.63*Math.sin(phase+.32*Math.sin(phase*2)*Math.exp(-age*65))+(soft?.13:.23)*Math.sin(phase*2)*Math.exp(-u*2)+(soft?.035:.09)*Math.sin(phase*3.01)*Math.exp(-u*5));
   }
   seed=(seed*16807)%2147483647;const noise=seed/2147483647*2-1;low+=.28*(noise-low);
-  sample+=(noise-low)*Math.sin(Math.PI*Math.min(1,t/.032))*Math.exp(-t/.009)*(kind==='click'?.17:.045);
+  sample+=(noise-low)*Math.sin(Math.PI*Math.min(1,t/.032))*Math.exp(-t/.009)*(soft?.025:.045);
   data[i]=sample;
  }
  // Short, non-feedback early reflection; normalise after summing all layers.
