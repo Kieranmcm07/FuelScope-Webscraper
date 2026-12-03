@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { Expand, LocateFixed, RotateCcw, Plus, Minus } from 'lucide-react';
 import L from 'leaflet';
 import {mobileQuery,mapInsets} from '../mobileLayout';
+import MobileMapTools from './MobileMapTools';
 import {markerKey} from '../mapPerformance';
 import {installMapZoom} from '../mapZoom';
 import { formatPrice, type Location, type Station, type MapCluster, type Viewport } from '../types';
@@ -76,12 +77,12 @@ function StationMap({ stations, location, radius, selected, onSelect, tileUrl, o
     const { stations:items,selected:active,clusters:serverClusters,compact:small }=current.current;
     const visibleBounds=instance.getBounds().pad(.15);
     const projected=serverClusters?[]:items.filter(station=>visibleBounds.contains([station.latitude,station.longitude])).map(station=>{const p=instance.project([station.latitude,station.longitude],instance.getZoom());return {id:station.id,station,x:p.x,y:p.y};});
-    const groups:MapCluster[]=serverClusters??clusterPoints(projected,small?136:152,small?60:70).map((g,i)=>{
+    const groups:MapCluster[]=serverClusters??clusterPoints(projected,small?116:152,small?50:70).map((g,i)=>{
       const members=g.points.map(p=>p.station),point=instance.unproject([g.x,g.y],instance.getZoom()),bounds=L.latLngBounds(members.map(s=>[s.latitude,s.longitude] as [number,number]));
       return {id:String(i),count:members.length,latitude:point.lat,longitude:point.lng,price:Math.min(...members.map(s=>s.price)),station:members.length===1?members[0]:null,members,bounds:[[bounds.getSouth(),bounds.getWest()],[bounds.getNorth(),bounds.getEast()]]};
     });
     const keep=new Set<string>();
-    const lowest=Math.min(...groups.map(g=>g.price));
+    const lowest=serverClusters?Math.min(...serverClusters.map(g=>g.price)):Math.min(...items.map(s=>s.price));
     for(const group of groups){
       const key=markerKey(group);keep.add(key);const existing=markers.current.get(key);
       const single=group.count===1&&group.station;const chosen=single?single.id===active:group.members.some(s=>s.id===active);
@@ -93,14 +94,14 @@ function StationMap({ stations, location, radius, selected, onSelect, tileUrl, o
         if(brand.logo){const logo=document.createElement('img');logo.src=logoPath(brand);logo.alt=brand.name;logo.width=32;logo.height=32;logo.onerror=()=>{logo.remove();const name=document.createElement('small');name.className='pin-brand-name';name.textContent=badgeText(brand);name.title=brand.name+' (retailer name badge)';content.prepend(name);};content.append(logo);}
         else{const name=document.createElement('small');name.className='pin-brand-name';name.textContent=badgeText(brand);name.title=brand.name+' (retailer name badge)';content.append(name);}
       }
-      const label=document.createElement('span');label.textContent=single?formatPrice(group.price):`${group.count} stations`;
+      const label=document.createElement('span');label.textContent=single?formatPrice(group.price):small?`${group.count}`:`${group.count} stations`;
       content.append(label);if(!single){const low=document.createElement('small');low.textContent=`from ${formatPrice(group.price)}p`;content.append(low);}
       const title=single?`${single.name}: ${formatPrice(group.price)} pence per litre`:`${group.count} stations, lowest ${formatPrice(group.price)}p`;
-      const icon=L.divIcon({className,html:content,iconSize:small?[124,44]:[140,48],iconAnchor:small?[62,22]:[70,24]});
+      const icon=L.divIcon({className,html:content,iconSize:small?(single?[104,38]:[96,38]):[140,48],iconAnchor:small?(single?[52,19]:[48,19]):[70,24]});
       if(existing){existing.marker.setIcon(icon);const el=existing.marker.getElement();if(el)el.title=title;existing.signature=signature;continue;}
       const marker=L.marker([group.latitude,group.longitude],{title,zIndexOffset:chosen?1000:0,icon}).addTo(layer);
       const entry={marker,group,signature,selected:!!chosen,lowest:group.price===lowest};markers.current.set(key,entry);
-      marker.on('click',()=>{playSound('pop');const group=entry.group,single=group.count===1&&group.station;
+      marker.on('click',()=>{playSound('station');const group=entry.group,single=group.count===1&&group.station;
         if(single){selectLatest(single);return;}
         const bounds=L.latLngBounds(group.bounds);
         if(instance.getZoom()<18){zoomControl.current?.stop();instance.fitBounds(bounds,{...cameraPadding(instance,70),maxZoom:Math.min(19,instance.getZoom()+3)});}
@@ -119,9 +120,11 @@ function StationMap({ stations, location, radius, selected, onSelect, tileUrl, o
     zoomControl.current?.stop();
     if (stations.length && map.current) map.current.fitBounds(L.latLngBounds(stations.map(s => [s.latitude, s.longitude] as [number, number])), { ...cameraPadding(map.current,55), maxZoom: 15 });
   }
+  function resetUK(){zoomControl.current?.stop();onResetUK();if(map.current)map.current.fitBounds([[49.7,-8.5],[60.95,1.9]],cameraPadding(map.current,20));}
   return <div className="map-wrap">
     <div ref={container} className="station-map" role="region" aria-label="Interactive station price map"/>
-    <div className="map-actions"><div className="map-zoom"><button className="icon-button" aria-label="Zoom in" onClick={()=>zoomControl.current?.change(.5)}><Plus size={20}/></button><button className="icon-button" aria-label="Zoom out" onClick={()=>zoomControl.current?.change(-.5)}><Minus size={20}/></button></div><button className="icon-button" aria-label="Reset UK view" title="Reset UK view" onClick={()=>{zoomControl.current?.stop();onResetUK();if(map.current)map.current.fitBounds([[49.7,-8.5],[60.95,1.9]],cameraPadding(map.current,20));}}><RotateCcw size={20}/></button><button className="icon-button" aria-label="Fit all results on map" title="Fit results" onClick={fit} disabled={!stations.length}><Expand size={20}/></button><button className="icon-button" aria-label="Recenter on my current location" title="Use my current location" onClick={onLocate} disabled={locating}><LocateFixed size={20}/></button></div>
+    <div className="map-actions"><div className="map-zoom"><button className="icon-button" aria-label="Zoom in" onClick={()=>zoomControl.current?.change(.5)}><Plus size={20}/></button><button className="icon-button" aria-label="Zoom out" onClick={()=>zoomControl.current?.change(-.5)}><Minus size={20}/></button></div><button className="icon-button" aria-label="Reset UK view" title="Reset UK view" onClick={resetUK}><RotateCcw size={20}/></button><button className="icon-button" aria-label="Fit all results on map" title="Fit results" onClick={fit} disabled={!stations.length}><Expand size={20}/></button><button className="icon-button" aria-label="Recenter on my current location" title="Use my current location" onClick={onLocate} disabled={locating}><LocateFixed size={20}/></button></div>
+    <MobileMapTools locating={locating} canFit={!!stations.length} onLocate={onLocate} onReset={resetUK} onFit={fit} onZoom={delta=>zoomControl.current?.change(delta)}/>
     <div className="map-unit">Prices in pence / litre</div>
     {tileError && <div className="map-error" role="status">Map style unavailable. Using standard streets where possible; station browsing remains available.</div>}
   </div>;

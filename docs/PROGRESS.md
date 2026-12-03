@@ -1,3 +1,74 @@
+# Mobile preview, map controls and sound refinement - 3 December 2026
+
+## Completed
+
+- Replaced the original low-frequency, attenuated cues with 19 original layered
+  contact/chime sounds. Fundamental frequencies now target small speakers; transient
+  texture, harmonics, pitch movement and short reflections are generated locally.
+  Normalised sample peaks are 0.62 for clicks and 0.76 otherwise, followed by a 0.9
+  master gain and gentle peak compression. User volume remains linear and preserved.
+  These are signal-level design changes, not a claim of measured phone loudness.
+- AudioContext and generated buffers are reused. Suspended contexts wait for permitted
+  interaction/resume; mute cancels pending requests. A priority queue coalesces bubbled
+  events, limits rapid cues, and fades the previous voice before replacement.
+- Settings adds independent interaction/notification switches, master mute, staged
+  volume/preferences with Preview and Apply, and an expandable sound library. Explicit
+  previews work while muted without enabling automatic sounds. Old master/volume
+  values migrate unchanged. Added navigation, station, recovery and update cues;
+  recovery/update sounds use the existing genuine-transition/deduplication paths.
+- The collapsed mobile sheet can now contain one rounded Cheapest Nearby preview with
+  retailer, prominent price, real straight-line distance, Directions, Details & savings
+  and dismiss. Details expands the existing recommendation, retaining estimates,
+  timestamps, hours, saving and email. Dismiss lasts for the current area/fuel session.
+  New prices update silently. Short viewports use the compact count/lowest summary;
+  the full recommendation remains accessible by expanding. Saved stations still opens
+  the list. Search preserves the chosen sheet position.
+- Right-edge mobile map controls use small visual buttons within 44px touch targets.
+  Current location and vertical zoom appear when there is room. A scrollable Map tools
+  menu preserves zoom, location, Reset UK and Fit results in tighter spaces. The sheet
+  publishes overlay-only measurements during dragging; no camera changes, React
+  application updates, map resizes or API requests are caused by dragging.
+- Mobile station markers are 104x38 pills, clusters 96x38, with 24px logos and an
+  unbiased minimum-price accent. Local clustering spacing shrinks accordingly; all
+  eligible stations remain represented. Existing marker reuse and raster fallback stay.
+- Reduced search/filter height, compact sheet toolbar, floating margins, rounded
+  recommendations, simpler navigation active states and Settings section shortcuts.
+  Themes, creator credit, reduced motion and original refuelling illustration retained.
+- Found a hard-coded blue PWA manifest theme colour. Its fallback now uses graphite;
+  the existing live theme-color meta update and surface-backed body/safe areas remain.
+  Installed apps may need their manifest to refresh; OS/browser chrome varies by device.
+
+## Changed files
+
+- frontend/src/soundPalette.ts, sounds.ts, settings.ts
+- frontend/src/components/SettingsPanel.tsx
+- frontend/src/components/BottomSheet.tsx, CheapestPreview.tsx (new)
+- frontend/src/components/StationMap.tsx, MobileMapTools.tsx (new)
+- frontend/src/mobile.css, mobileLayout.ts, App.tsx
+- frontend/public/assets/manifest.webmanifest
+- frontend/tests/sounds.test.mjs, mobile.test.mjs, premium.test.mjs
+- docs/PROGRESS.md
+
+## Verification and release
+
+- All 60 frontend tests pass, including independent categories, migration, explicit
+  muted previews, overlap/deduplication, suspended-context recovery and mute races.
+  Sample tests cover finite, distinct, non-clipping cues at 22.05/44.1/48kHz.
+- Mobile geometry tests cover 320-430px phone sizes, tablets, both orientations,
+  measured preview height and control-space bounds throughout sheet dragging. These
+  are logic checks, not rendered screenshots or real touch tests.
+- TypeScript and final Vite production build passed; existing lazy MapLibre bundle
+  size warning remains. No dependencies added; git diff whitespace check passes.
+- Browser inventory was empty. Physical phone audio loudness/quality, actual layouts,
+  dragging/pinch gestures, live map console/network output and email form interactions
+  could not be visually/audibly verified. Manual Android/iPhone and desktop checks are
+  still required before production release. No real emails were sent.
+- Backend, collection, credentials, database/history, Brevo, Google verification,
+  security headers and deployment scripts remain unchanged. Frontend-only release:
+  **no Oracle redeployment or restart required**. No commit, push or deployment made.
+
+---
+
 # Mobile refinement - 3 December 2026
 
 ## Implemented

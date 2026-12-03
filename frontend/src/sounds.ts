@@ -1,30 +1,45 @@
-﻿import {renderCue,type Sound} from './soundPalette.ts';
+import {renderCue,type Sound} from './soundPalette.ts';
 export type {Sound} from './soundPalette.ts';
 export const soundGroups=[
- {name:'Interaction',sounds:[['click','Touch','Muted mechanical contact'],['open','Open','Soft upward movement'],['close','Close','Settling tone'],['fuel','Fuel','Short tonal transition']]},
- {name:'Confirmation',sounds:[['search','Search','Resolved two-note chord'],['location','Location','Ascending confirmation'],['save','Save','Warm resonant contact'],['remove','Remove','Soft downward movement']]},
- {name:'Updates',sounds:[['drop','Price drop','A brief rising signature'],['notification','Notification','Two-note FuelScope signature'],['warning','Warning','Soft attention cue'],['error','Error','Short downward interval'],['startup','Startup','Optional opening chord']]},
+ {name:'Interaction',sounds:[['click','Press','Soft mechanical contact'],['navigation','Navigate','Short movement'],['open','Open panel','Rising texture'],['close','Close panel','Settling texture'],['fuel','Fuel selection','Smooth shift'],['station','Station','Focused contact']]},
+ {name:'Confirmation',sounds:[['search','Search','Resolved chord'],['location','Location','Ascending confirmation'],['save','Save','Warm chime'],['remove','Remove','Descending chime'],['confirmation','Success','Soft resolution']]},
+ {name:'Updates',sounds:[['drop','Price drop','Rising three-note signature'],['notification','Notification','Two-note signature'],['recovery','Collection recovery','Warm return'],['update','App update','Bright double chime'],['warning','Warning','Gentle attention'],['error','Error','Descending interval'],['startup','Startup','Optional welcome']]},
 ] as const;
-const priority:Record<Sound,number>={click:1,pop:2,fuel:3,open:2,close:2,save:4,remove:4,search:4,location:4,confirmation:4,notification:5,drop:5,warning:5,error:6,startup:5};
-let context:AudioContext|null=null,master:GainNode|null=null,filter:BiquadFilterNode|null=null;
+export function soundCategory(kind:Sound){return ['notification','drop','recovery','update'].includes(kind)?'notification':'interaction';}
+const priority:Record<Sound,number>={click:1,pop:2,navigation:2,station:3,fuel:3,open:2,close:2,save:4,remove:4,search:4,location:4,confirmation:4,notification:5,drop:5,recovery:5,update:5,warning:5,error:6,startup:5};
+let context:AudioContext|null=null,master:GainNode|null=null,resuming:Promise<void>|null=null;
 const buffers=new Map<Sound,AudioBuffer>();
-let enabled=false,volume=.25,unlocked=false,startup=false,welcomed=false,pending:Sound|null=null,queued=false,last=-1;
-let active:{source:AudioBufferSourceNode;bus:GainNode;end:number;rank:number;timer:ReturnType<typeof setTimeout>}|null=null;
+let enabled=false,interactions=true,notifications=true,volume=.25,unlocked=false,startup=false,welcomed=false,queued=false,last=-1,generation=0;
+type Request={kind:Sound;preview:boolean;level:number;generation:number};
+let pending:Request|null=null;
+let active:{source:AudioBufferSourceNode;bus:GainNode;end:number;rank:number;preview:boolean;timer:ReturnType<typeof setTimeout>}|null=null;
 function retire(){if(!active||!context)return;const old=active;active=null;clearTimeout(old.timer);const now=context.currentTime;old.bus.gain.cancelScheduledValues(now);old.bus.gain.setTargetAtTime(0,now,.006);try{old.source.stop(now+.035);}catch{/* Already ended. */}setTimeout(()=>{old.source.disconnect();old.bus.disconnect();},55);}
-export function configureSound(on:boolean,level:number,welcome=false){enabled=on;volume=Number.isFinite(level)?Math.max(0,Math.min(1,level)):.25;startup=welcome;if(master&&context)master.gain.setTargetAtTime(on?volume*.55:0,context.currentTime,.02);if(!on){pending=null;retire();}}
-export function unlockSound(){
- unlocked=true;if(!enabled)return;
- try{if(!context){context=new AudioContext();master=context.createGain();master.gain.value=volume*.55;filter=context.createBiquadFilter();filter.type='lowpass';filter.frequency.value=3400;filter.Q.value=.55;master.connect(filter);filter.connect(context.destination);}
- const welcome=()=>{if(enabled&&startup&&!welcomed){welcomed=true;playSound('startup');}};
- if(context.state==='suspended')void context.resume().then(welcome).catch(()=>{});else welcome();
- }catch{/* Sound never blocks the app. */}
+export function configureSound(on:boolean,level:number,welcome=false,interaction=true,notification=true){
+ enabled=on;volume=Number.isFinite(level)?Math.max(0,Math.min(1,level)):.25;startup=welcome;interactions=interaction;notifications=notification;generation++;pending=null;
+ if(!on||!interaction||!notification)retire();else if(active&&!active.preview&&context)active.bus.gain.setTargetAtTime(volume,context.currentTime,.02);
 }
-export function playSound(kind:Sound){if(!enabled||!unlocked||volume===0)return;if(!pending||priority[kind]>priority[pending])pending=kind;if(queued)return;queued=true;queueMicrotask(()=>{queued=false;const next=pending;pending=null;if(next)synthesise(next);});}
-function synthesise(kind:Sound){
- if(!enabled||!context||!master||context.state!=='running')return;
- const now=context.currentTime;if(now-last<.07||active&&active.rank>priority[kind]&&active.end-now>.12)return;
+function ensureAudio(){
+ try{if(!context){context=new AudioContext();master=context.createGain();master.gain.value=.9;
+  const filter=context.createBiquadFilter();filter.type='lowpass';filter.frequency.value=6500;filter.Q.value=.5;
+  const limiter=context.createDynamicsCompressor();limiter.threshold.value=-5;limiter.knee.value=6;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.08;
+  master.connect(filter);filter.connect(limiter);limiter.connect(context.destination);
+ }
+ if(context.state!=='running'&&!resuming){resuming=context.resume().catch(()=>{}).finally(()=>{resuming=null;});}
+ }catch{/* Browsers may deny audio; never block navigation. */}
+}
+export function unlockSound(){unlocked=true;if(!enabled)return;ensureAudio();if(startup&&!welcomed){welcomed=true;playSound('startup');}}
+function allowed(kind:Sound){return enabled&&(soundCategory(kind)==='notification'?notifications:interactions);}
+function enqueue(request:Request){if(!pending||request.preview||!pending.preview&&priority[request.kind]>priority[pending.kind])pending=request;if(queued)return;queued=true;
+ queueMicrotask(async()=>{if(resuming)await resuming;queued=false;const next=pending;pending=null;if(next&&next.generation===generation&&(next.preview||allowed(next.kind)))synthesise(next);});
+}
+export function playSound(kind:Sound){if(!allowed(kind)||!unlocked||volume===0)return;enqueue({kind,preview:false,level:volume,generation});}
+/** Explicit preview is the only way to audition muted/unapplied preferences. */
+export function previewSound(kind:Sound,level:number){if(!Number.isFinite(level)||level<=0)return;unlocked=true;ensureAudio();enqueue({kind,preview:true,level:Math.min(1,level),generation});}
+function synthesise({kind,level,preview}:Request){
+ if(!context||!master||context.state!=='running')return;
+ const now=context.currentTime;if(now-last<.07||!preview&&active&&active.rank>priority[kind]&&active.end-now>.12)return;
  let buffer=buffers.get(kind);if(!buffer){const samples=renderCue(kind,context.sampleRate);buffer=context.createBuffer(1,samples.length,context.sampleRate);buffer.getChannelData(0).set(samples);buffers.set(kind,buffer);}
- retire();last=now;const source=context.createBufferSource(),bus=context.createGain();source.buffer=buffer;bus.gain.value=1;source.connect(bus);bus.connect(master);source.start(now);source.stop(now+buffer.duration+.01);
- const timer=setTimeout(()=>{source.disconnect();bus.disconnect();if(active?.source===source)active=null;},buffer.duration*1000+60);active={source,bus,end:now+buffer.duration,rank:priority[kind],timer};
+ retire();last=now;const source=context.createBufferSource(),bus=context.createGain();source.buffer=buffer;bus.gain.value=level;source.connect(bus);bus.connect(master);source.start(now);source.stop(now+buffer.duration+.01);
+ const timer=setTimeout(()=>{source.disconnect();bus.disconnect();if(active?.source===source)active=null;},buffer.duration*1000+60);active={source,bus,end:now+buffer.duration,rank:priority[kind],preview,timer};
 }
-export function interactionSound(target:EventTarget|null){if(!(target instanceof Element))return;const control=target.closest('button,a,summary');if(!control||control.getAttribute('aria-disabled')==='true'||control.hasAttribute('disabled'))return;const semantic=control.getAttribute('data-sound');playSound(semantic&&semantic in priority?semantic as Sound:control.closest('nav')?'open':'click');}
+export function interactionSound(target:EventTarget|null){if(!(target instanceof Element))return;const control=target.closest('button,a,summary');if(!control||control.closest('[data-sound="none"]')||control.getAttribute('aria-disabled')==='true'||control.hasAttribute('disabled'))return;const semantic=control.getAttribute('data-sound');playSound(semantic&&semantic in priority?semantic as Sound:control.closest('nav')?'navigation':'click');}

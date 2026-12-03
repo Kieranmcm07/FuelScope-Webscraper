@@ -1,35 +1,45 @@
-﻿/** Original FuelScope damped-resonator score. No recordings or third-party sounds. */
-export type Sound='click'|'pop'|'fuel'|'confirmation'|'save'|'remove'|'notification'|'warning'|'error'|'open'|'close'|'search'|'location'|'drop'|'startup';
-type Voice=[frequency:number,end:number,onset:number,decay:number,gain:number];
+/** Original FuelScope contact/chime synthesis. No recordings or external assets. */
+export type Sound='click'|'pop'|'fuel'|'confirmation'|'save'|'remove'|'notification'|'warning'|'error'|'open'|'close'|'search'|'location'|'drop'|'startup'|'navigation'|'station'|'recovery'|'update';
+type Voice=[hz:number,end:number,onset:number,length:number,gain:number];
 const score:Record<Sound,Voice[]>={
- click:[[128,76,0,.075,.7],[430,310,.005,.055,.16]],pop:[[190,150,0,.1,.45],[380,310,.008,.095,.12]],
- open:[[207,277,0,.15,.38],[414,554,.012,.13,.10]],close:[[277,207,0,.13,.36],[415,310,.01,.11,.09]],
- fuel:[[246,293,0,.15,.38],[369,440,.016,.16,.11]],
- confirmation:[[261.63,261.63,0,.17,.30],[392,392,.055,.20,.24]],
- search:[[293.66,293.66,0,.19,.32],[440,440,.045,.21,.20]],location:[[220,293.66,0,.17,.3],[440,440,.07,.23,.23]],
- save:[[329.63,329.63,0,.19,.32],[493.88,493.88,.035,.23,.17]],remove:[[293.66,246.94,0,.14,.33],[196,196,.04,.15,.20]],
- notification:[[293.66,293.66,0,.20,.28],[440,440,.085,.23,.23]],
- drop:[[293.66,293.66,0,.16,.27],[369.99,369.99,.075,.18,.25],[440,440,.15,.23,.23]],
- warning:[[233.08,220,0,.16,.32],[293.66,277.18,.06,.15,.12]],error:[[220,196,0,.14,.3],[174.61,164.81,.07,.17,.22]],
- startup:[[130.81,261.63,0,.28,.23],[392,392,.11,.25,.18],[523.25,523.25,.18,.24,.14]],
+ click:[[720,460,0,.09,.7],[1460,1220,.003,.055,.18]],
+ pop:[[620,780,0,.12,.55],[1240,1560,.008,.08,.14]],
+ navigation:[[640,880,0,.14,.5],[960,1320,.018,.12,.16]],
+ station:[[660,740,0,.12,.48],[1320,1480,.028,.14,.20]],
+ open:[[580,870,0,.18,.5],[1160,1305,.025,.14,.16]],
+ close:[[870,580,0,.15,.5],[1305,1160,.018,.12,.13]],
+ fuel:[[740,830,0,.14,.5],[1110,1245,.02,.14,.18]],
+ confirmation:[[659,659,0,.20,.45],[988,988,.065,.24,.32]],
+ search:[[587,659,0,.19,.44],[880,988,.055,.24,.30]],
+ location:[[523,659,0,.18,.4],[784,988,.065,.24,.3],[1318,1318,.11,.18,.1]],
+ save:[[784,784,0,.22,.42],[1175,1175,.05,.25,.27],[1568,1568,.08,.18,.09]],
+ remove:[[784,659,0,.16,.46],[588,523,.055,.17,.28]],
+ notification:[[740,740,0,.21,.42],[1110,1110,.09,.26,.30],[1480,1480,.13,.18,.08]],
+ drop:[[659,659,0,.18,.4],[830,830,.075,.20,.37],[988,988,.15,.27,.32]],
+ warning:[[698,659,0,.17,.44],[1047,988,.09,.15,.23]],
+ error:[[659,587,0,.16,.43],[494,440,.09,.19,.34]],
+ recovery:[[587,659,0,.18,.4],[880,988,.08,.23,.28],[1175,1318,.14,.20,.1]],
+ update:[[880,880,0,.19,.39],[1175,1175,.09,.24,.29]],
+ startup:[[523,659,0,.24,.35],[988,988,.1,.25,.24],[1318,1318,.18,.24,.15]],
 };
 export function renderCue(kind:Sound,rate:number){
  const voices=score[kind],duration=Math.max(...voices.map(v=>v[2]+v[3]))+.045;
- const data=new Float32Array(Math.ceil(duration*rate));let seed=1729,noiseState=0,peak=0;
- // Modal partials have different decay times. Slight inharmonicity gives a muted,
- // struck-metal body instead of a sustained oscillator beep. Smooth 7ms contact.
+ const data=new Float32Array(Math.ceil(duration*rate));let seed=1729,low=0;
  for(let i=0;i<data.length;i++){
   const t=i/rate;let sample=0;
-  for(const [frequency,end,onset,decay,gain] of voices){const age=t-onset;if(age<0||age>decay)continue;const u=age/decay,attack=1-Math.exp(-age/.005),release=(1-u)**2;
-   const phase=2*Math.PI*(frequency*age+(end-frequency)*age*age/(2*decay));
-   sample+=gain*attack*release*(Math.sin(phase+.12*Math.sin(phase*.5))*.64+Math.sin(phase*1.503)*.19*Math.exp(-u*3)+Math.sin(phase*2.756)*.08*Math.exp(-u*5)+Math.sin(phase*4.07)*.025*Math.exp(-u*8));
+  for(const [hz,end,onset,length,gain] of voices){const age=t-onset;if(age<0||age>length)continue;
+   const u=age/length,attack=1-Math.exp(-age/.0035),release=Math.pow(1-u,1.5);
+   const phase=2*Math.PI*(hz*age+(end-hz)*age*age/(2*length));
+   // Brief FM contact, warm harmonic body and decaying inharmonic metal partial.
+   sample+=gain*attack*release*(.63*Math.sin(phase+.32*Math.sin(phase*2)*Math.exp(-age*65))+.23*Math.sin(phase*2)*Math.exp(-u*2)+.09*Math.sin(phase*3.01)*Math.exp(-u*5));
   }
-  seed=(seed*16807)%2147483647;const n=seed/2147483647*2-1;noiseState+=.15*(n-noiseState);
-  sample+=noiseState*(1-Math.exp(-t/.0015))*Math.exp(-t/.012)*(kind==='click'?.22:.035);
-  data[i]=sample;peak=Math.max(peak,Math.abs(sample));
+  seed=(seed*16807)%2147483647;const noise=seed/2147483647*2-1;low+=.28*(noise-low);
+  sample+=(noise-low)*Math.sin(Math.PI*Math.min(1,t/.032))*Math.exp(-t/.009)*(kind==='click'?.17:.045);
+  data[i]=sample;
  }
- // Subtle early reflection is baked into the cue, avoiding a live feedback graph.
- const delay=Math.round(rate*.023);for(let i=data.length-1;i>=delay;i--)data[i]+=data[i-delay]*.075;
- const scale=.48/Math.max(.48,peak*1.075);for(let i=0;i<data.length;i++)data[i]*=scale*Math.min(1,(data.length-1-i)/(rate*.015));
+ // Short, non-feedback early reflection; normalise after summing all layers.
+ const delay=Math.round(rate*.017);for(let i=data.length-1;i>=delay;i--)data[i]+=data[i-delay]*.1;
+ let peak=0;for(let i=0;i<data.length;i++){data[i]*=Math.min(1,(data.length-1-i)/(rate*.015));peak=Math.max(peak,Math.abs(data[i]));}
+ const target=kind==='click'?.62:.76;for(let i=0;i<data.length;i++)data[i]*=target/Math.max(peak,.001);
  return data;
 }
