@@ -19,7 +19,7 @@ export function subscribeRefresh(listener: () => void) {
   });
 
   return subscribe(listener);
-}ine,now:()=>Date.now(),setInterval,clearInterval});return subscribe(listener);}
+}
 
 /** Reuse unchanged records so polls don't invalidate every memoised row/marker. */
 export function reuseRecords<T extends {id:string}>(previous:T[]|undefined,next:T[]):T[]{
