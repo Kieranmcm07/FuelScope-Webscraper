@@ -10,6 +10,7 @@ import {directionsUrl,cheapestEligible} from './recommendations';
 import {readFilters,stationRequest,ukViewport,type Filters} from './searchState';
 import BottomSheet from './components/BottomSheet';
 import CreatorLink from './components/CreatorLink';
+import {resultRows} from './uiInteractions';
 import {haptic} from './haptics';
 import {useMobileViewport} from './useMobileViewport';
 import Overlay from './components/Overlay';
@@ -291,7 +292,7 @@ export default function App() {
           {data && location && !isSaved && <CheapestNearby data={data} fuel={fuel} litres={fillLitres} onLitres={n=>{setFillLitres(n);if(n>=1&&n<=200){const next={...settings,litres:n};setSettings(next);saveSettings(next);}}} saved={saved} onSave={toggleSaved} onSelect={selectStation} onEmail={openEmail}/>}
           {loading && !data ? <div className="loading-list" role="status" aria-label="Loading stations">{[1,2,3,4].map(n => <div className="skeleton-row" key={n}><span/><div/><span/></div>)}</div>
           : !data && error ? <div className="empty" role="alert"><h2>Couldn’t load stations</h2><p>{error}</p><button className="primary" onClick={() => setReload(n => n+1)}>Try again</button></div>
-          : data?.stations.length ? data.stations.map(s => <StationRow key={s.id} station={s} active={s.id === selected} best={s.price === data.cheapest?.price} saved={saved.includes(s.id)} onSelect={rowSelect} onSave={rowSave} onEmail={rowEmail} demo={!!demo}/>)
+          : data?.stations.length ? resultRows(data.stations,location&&!isSaved?recommendation?.id??null:null).map(s => <StationRow key={s.id} station={s} active={s.id === selected} best={s.price === data.cheapest?.price} saved={saved.includes(s.id)} onSelect={rowSelect} onSave={rowSave} onEmail={rowEmail} demo={!!demo}/>)
           : <div className="empty"><Bookmark size={27}/><h2>{isSaved ? 'No saved stations' : 'No matching stations in this view'}</h2><p>{isSaved ? 'Use the bookmark button to save a station.' : location?'Try a wider radius or another fuel.':'Zoom out or move the map. Closed stations and missing prices are excluded.'}</p>{isSaved && <button className="primary" onClick={() => navigate('search')}>Find fuel</button>}</div>}
           {data?.listing_limited && <p className="comparison-notes">Showing the 80 lowest-priced results in this map view. Zoom in to explore all stations.</p>}
           {data && <div className="comparison-notes">{isSaved ? 'Saved stations across the UK. Radius is not applied.' : location?`Within ${radius} miles of your search area.`:'Results within the visible map area.'} {location?'Distances are straight-line.':'No location or distances assumed.'}<br/>{data.scope.excluded_closed} closed · {data.scope.excluded_without_price} without a usable {fuelName[fuel].toLowerCase()} price. <button onClick={() => setModal('sources')}>How we compare</button></div>}

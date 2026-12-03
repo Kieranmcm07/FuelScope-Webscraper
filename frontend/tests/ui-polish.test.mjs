@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {scrollSettingsSection,resultRows,exitOnce,PANEL_EXIT_MS} from '../src/uiInteractions.ts';
+import {supportsHaptics} from '../src/haptics.ts';
+
+test('Settings navigation scrolls and focuses its section without touching URL/history',()=>{
+  const events=[],heading={tabIndex:0,focus:options=>events.push(['focus',options])};
+  const root={querySelector:selector=>{assert.equal(selector,'#settings-audio');return {scrollIntoView:options=>events.push(['scroll',options]),querySelector:()=>heading};}};
+  assert.equal(scrollSettingsSection(root,'audio',false),true);
+  assert.deepEqual(events,[['scroll',{behavior:'smooth',block:'start'}],['focus',{preventScroll:true}]]);assert.equal(heading.tabIndex,-1);
+  events.length=0;scrollSettingsSection(root,'audio',true);assert.equal(events[0][1].behavior,'instant');
+  assert.equal(scrollSettingsSection({querySelector:()=>null},'missing',false),false);
+});
+
+test('only the featured station is omitted from rows; tied stations, order and source results stay intact',()=>{
+  const rows=[{id:'a',price:140},{id:'b',price:140},{id:'c',price:145}];
+  assert.deepEqual(resultRows(rows,'a'),[rows[1],rows[2]]);assert.equal(rows.length,3);
+  assert.equal(resultRows(rows,null),rows);assert.deepEqual(resultRows(rows,'missing'),rows);
+  assert.deepEqual(resultRows([rows[0]],'a'),[]);
+});
+
+test('overlay exits complete once, clear timers on unmount and close immediately with reduced motion',()=>{
+  let done=0,next=0;const timers=new Map();const schedule=(fn,ms)=>{assert.equal(ms,PANEL_EXIT_MS);timers.set(++next,fn);return next;};const cancel=id=>timers.delete(id);
+  const exit=exitOnce(()=>done++,PANEL_EXIT_MS,schedule,cancel);exit.start();exit.start();assert.equal(timers.size,1);assert.equal(done,0);
+  timers.values().next().value();assert.equal(done,1);exit.dispose();assert.equal(timers.size,0);
+  const discarded=exitOnce(()=>done++,PANEL_EXIT_MS,schedule,cancel);discarded.start();const stale=timers.values().next().value;discarded.dispose();stale();assert.equal(done,1);
+  const immediate=exitOnce(()=>done++,0,schedule,cancel);immediate.start();immediate.start();assert.equal(done,2);
+});
+
+test('haptic capability needs actual touch support and vibration, independent of screen width',()=>{
+  assert.equal(supportsHaptics({maxTouchPoints:0,vibrate(){}}),false);
+  assert.equal(supportsHaptics({maxTouchPoints:5}),false);
+  assert.equal(supportsHaptics({maxTouchPoints:1,vibrate(){}}),true);
+  assert.equal(supportsHaptics({}),false);
+});
+
+test('Settings and milestones render accessible controls; unsupported Touch does not render',async()=>{
+  // Server rendering checks markup only, not browser layout or physical devices.
+  const {createServer}=await import('vite');
+  const server=await createServer({configFile:false,envFile:false,root:fileURLToPath(new URL('..',import.meta.url)),esbuild:{jsx:'automatic'},optimizeDeps:{noDiscovery:true,entries:[]},server:{middlewareMode:true,hmr:false,watch:null}});
+  try{
+    const {renderToStaticMarkup}=await import('react-dom/server'),{createElement}=await import('react');
+    const {default:Settings}=await server.ssrLoadModule('/src/components/SettingsPanel.tsx');
+    const {defaults}=await server.ssrLoadModule('/src/settings.ts');
+    const html=renderToStaticMarkup(createElement(Settings,{settings:defaults,onChange(){}}));
+    assert.doesNotMatch(html,/href="#settings-/);assert.match(html,/type="button" aria-controls="settings-appearance" aria-current="location"/);
+    assert.doesNotMatch(html,/id="settings-haptics"|aria-controls="settings-haptics"/);assert.match(html,/id="settings-audio"/);
+    const {default:Disclosure}=await server.ssrLoadModule('/src/components/Disclosure.tsx');
+    const disclosure=renderToStaticMarkup(createElement(Disclosure,{title:'Savings Milestones'},createElement('button',null,'Child action')));
+    assert.match(disclosure,/aria-expanded="false"/);assert.match(disclosure,/aria-hidden="true" inert=""/);assert.match(disclosure,/disclosure-chevron/);
+    const {default:Overlay}=await server.ssrLoadModule('/src/components/Overlay.tsx');
+    const overlay=renderToStaticMarkup(createElement(Overlay,{title:'Settings',onClose(){}},'Content'));
+    assert.match(overlay,/<dialog[^>]*aria-labelledby=/);assert.match(overlay,/aria-label="Close panel"/);
+  }finally{await server.close();}
+});
+
+test('shared motion respects reduced motion and exit CSS matches the controller duration',()=>{
+  const css=readFileSync(new URL('../src/motion.css',import.meta.url),'utf8');
+  assert.ok(css.includes(`--exit-time:${PANEL_EXIT_MS}ms`));assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+  assert.match(css,/\.disclosure\[data-open=true\]>\.disclosure-body\{grid-template-rows:1fr/);
+  assert.match(css,/@media\(hover:hover\) and \(pointer:fine\)/);assert.doesNotMatch(css,/animation:[^;}]*infinite/);
+});
+
+test('PWA icons have correct local PNG dimensions and a separate maskable asset',()=>{
+  const manifest=JSON.parse(readFileSync(new URL('../public/assets/manifest.webmanifest',import.meta.url),'utf8'));
+  assert.equal(manifest.icons.find(i=>i.purpose==='maskable').src,'/assets/app-maskable-512.png');
+  for(const [name,size] of [['app-192',192],['app-512',512],['app-maskable-512',512],['apple-touch-icon',180],['favicon-16',16],['favicon-32',32]]){
+    const image=readFileSync(new URL(`../public/assets/${name}.png`,import.meta.url));assert.equal(image.subarray(1,4).toString(),'PNG');assert.equal(image.readUInt32BE(16),size);assert.equal(image.readUInt32BE(20),size);
+  }
+});

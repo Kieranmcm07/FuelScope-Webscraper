@@ -1,13 +1,18 @@
-import {useState} from 'react';
+import {useRef,useState} from 'react';
 import { Volume2 } from 'lucide-react';
 import { appearanceOptions, type Appearance, type UserSettings } from '../settings';
 import { configureSound, previewSound, soundGroups } from '../sounds';
+import {supportsHaptics} from '../haptics';
+import {scrollSettingsSection} from '../uiInteractions';
 import type { MapStyle } from '../mapStyles';
 
 export default function SettingsPanel({settings,onChange}:{settings:UserSettings;onChange:(s:UserSettings)=>void}) {
+  const root=useRef<HTMLDivElement>(null),[active,setActive]=useState('appearance');
+  const touch=supportsHaptics();
+  const sections=[['appearance','Appearance'],['map','Map'],['audio','Sounds'],...(touch?[['haptics','Touch']]:[]),['fill','Estimates']];
   const [audio,setAudio]=useState(()=>({sound:settings.sound,interactionSounds:settings.interactionSounds,notificationSounds:settings.notificationSounds,startupSound:settings.startupSound,volume:settings.volume}));
   const dirty=Object.entries(audio).some(([key,value])=>settings[key as keyof typeof audio]!==value);
-  return <div className="settings-panel"><nav className="settings-jumps" aria-label="Settings sections"><a href="#settings-appearance">Appearance</a><a href="#settings-map">Map</a><a href="#settings-audio">Sounds</a><a href="#settings-haptics">Touch</a><a href="#settings-fill">Estimates</a></nav>
+  return <div ref={root} className="settings-panel"><nav className="settings-jumps" aria-label="Settings sections">{sections.map(([id,label])=><button key={id} type="button" aria-controls={`settings-${id}`} aria-current={active===id?'location':undefined} onClick={()=>{if(root.current&&scrollSettingsSection(root.current,id,matchMedia('(prefers-reduced-motion: reduce)').matches))setActive(id);}}>{label}</button>)}</nav>
     <fieldset id="settings-appearance"><legend>Appearance</legend><div className="appearance-options">{Object.entries(appearanceOptions).map(([key,label])=><label key={key} className={settings.appearance===key?'chosen':''}><input type="radio" name="appearance" value={key} checked={settings.appearance===key} onChange={()=>onChange({...settings,appearance:key as Appearance})}/><span className={`theme-preview swatch-${key}`} aria-hidden="true"><i/><b/><em/></span>{label}</label>)}</div></fieldset>
     <fieldset id="settings-map"><legend>Map style</legend><p>Choose independently of the website theme.</p><select aria-label="Map style" value={settings.mapStyle} onChange={e=>onChange({...settings,mapStyle:e.target.value as MapStyle})}><option value="auto">Follow website theme</option><option value="light">Clean light streets</option><option value="dark">Modern dark streets</option><option value="amoled">High contrast / AMOLED</option><option value="street">Standard OpenStreetMap</option></select><p className="small">OpenFreeMap needs no key or billing account. Standard streets are used if vector rendering fails.</p></fieldset>
     <fieldset id="settings-audio" data-sound="none"><legend>Sound effects</legend><p>Everyday feedback is softer than alerts. Preview your changes, then apply. Sounds are optional; device media volume still applies.</p>
@@ -19,7 +24,7 @@ export default function SettingsPanel({settings,onChange}:{settings:UserSettings
     <div className="audio-actions"><button className="secondary" onClick={()=>previewSound('save',audio.volume)} disabled={audio.volume===0}><Volume2 size={17}/>Preview sound</button><button className="primary" disabled={!dirty} onClick={()=>{configureSound(audio.sound,audio.volume,audio.startupSound,audio.interactionSounds,audio.notificationSounds);onChange({...settings,...audio});}}>Apply sounds</button></div>
     <p className="small" role="status">{dirty?'Sound changes not yet applied.':'Sound preferences saved.'} Preview plays only when you press it, even with sounds muted.</p>
     <details className="sound-auditions"><summary>Preview every sound</summary><div className="sound-library">{soundGroups.map(group=><section key={group.name}><h3>{group.name}</h3><div className="sound-preview-grid">{group.sounds.map(([id,name,description])=><button key={id} className="sound-preview" disabled={audio.volume===0} onClick={()=>previewSound(id,audio.volume)}><Volume2 size={17}/><span><strong>{name}</strong><small>{description}</small></span></button>)}</div></section>)}</div></details></fieldset>
-    <fieldset id="settings-haptics"><legend>Touch feedback</legend><label className="toggle-setting"><span>Gentle haptics<small>Short vibration when saving a station or vehicle, recording a refuel or completing a quiz. Supported devices only; off by default.</small></span><input type="checkbox" checked={settings.haptics} onChange={e=>onChange({...settings,haptics:e.target.checked})}/></label></fieldset>
+    {touch&&<fieldset id="settings-haptics"><legend>Touch feedback</legend><label className="toggle-setting"><span>Gentle haptics<small>Short vibration when saving a station or vehicle, recording a refuel or completing a quiz. Supported devices only; off by default.</small></span><input type="checkbox" checked={settings.haptics} onChange={e=>onChange({...settings,haptics:e.target.checked})}/></label></fieldset>}
     <fieldset id="settings-fill"><legend>Fill-up estimates</legend><label className="fill-setting">Default fill amount <input type="number" min="1" max="200" value={settings.litres} onChange={e=>{const n=Number(e.target.value);if(n>=1&&n<=200)onChange({...settings,litres:n});}}/> litres</label><p>Used for Cheapest Nearby estimates. Travel costs are excluded.</p></fieldset>
     <p className="small">Preferences stay in this browser. Your operating system’s reduced-motion setting is respected.</p>
   </div>;

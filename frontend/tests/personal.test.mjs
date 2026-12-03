@@ -75,7 +75,7 @@ test('local profiles, refuels and frozen quizzes survive reload without persisti
 test('haptics are opt-in, persist without changing audio preferences and silently handle unsupported browsers',()=>{
   const storage=globalThis.localStorage,descriptor=Object.getOwnPropertyDescriptor(globalThis,'navigator');let value=null,calls=[];
   globalThis.localStorage={getItem:()=>value,setItem:(_,v)=>{value=v;}};
-  Object.defineProperty(globalThis,'navigator',{value:{vibrate:n=>calls.push(n),userActivation:{isActive:true}},configurable:true});
+  Object.defineProperty(globalThis,'navigator',{value:{maxTouchPoints:1,vibrate:n=>calls.push(n),userActivation:{isActive:true}},configurable:true});
   try{
     assert.equal(readSettings().haptics,false);haptic();assert.deepEqual(calls,[]);
     saveSettings({...readSettings(),volume:.17,sound:false,haptics:true});haptic();haptic();assert.deepEqual(calls,[10]);assert.equal(readSettings().volume,.17);assert.equal(readSettings().sound,false);

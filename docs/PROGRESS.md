@@ -1,3 +1,51 @@
+# Premium interaction and bug fixes - 3 December 2026
+
+- Settings category links previously changed the URL fragment, creating browser
+  history entries that conflicted with the panel history/popstate handler. Replaced
+  them with typed buttons that scroll within Settings and focus the section legend,
+  respecting reduced motion. No URL/history mutation. Sticky categories have an
+  animated active underline. Close, Escape, backdrop and Back remain intentional.
+- The featured Cheapest Nearby station is excluded only from the following list
+  rows while its full card is rendered. Counts, original result arrays, tied stations,
+  sort order, map markers and all recommendation actions remain available. Saved and
+  nationwide results retain the full list. No prices or backend responses changed.
+- Savings Milestones now uses a reusable accessible Disclosure: icon, title and
+  right-aligned rotating chevron; grid expansion/collapse and inert closed content.
+  Other native disclosures progressively animate where details-content is supported.
+- Touch settings and navigation are hidden without maxTouchPoints > 0 and a vibration
+  function. The playback guard uses the same test. Preferences are preserved, remain
+  off by default, and no vibration occurs during passive gestures.
+- Shared motion.css defines 180-260ms panel, page, control, icon and price transitions.
+  All overlays use guarded 200ms exits with cleanup, reduced-motion instant close,
+  unique heading IDs and inert exiting content. Dragging from inside to the backdrop
+  does not dismiss a dialog. Email confirmation close uses the same exit controller;
+  its verification/unsubscribe request logic and tokens are untouched.
+- Vehicle/refuel delete confirmations now use themed native-dialog overlays instead
+  of browser confirm boxes. Confirmation actions run after their exit completes.
+- Theme keys, labels and migration preserved. More distinct graphite/navy, emerald,
+  warm sunset, aurora and arctic surfaces with restrained gradients and previews.
+  AMOLED retains pure-black main/dialog surfaces. Updated the pre-paint theme colours
+  to avoid a mismatched initial paint. No new themes or architecture.
+- Original fuel-pump/location-pin icon: SVG, 16/32px PNG favicons, 192/512px application
+  PNGs, opaque 180px Apple icon and separate safe-area 512px maskable icon. Reproducible
+  generator: frontend/scripts/generate-icons.ps1 (built-in Windows System.Drawing).
+  No third-party artwork, font, remote image service or runtime dependency.
+- Validation: all 82 frontend tests passed; TypeScript and Vite production build
+  passed. New coverage: category scrolling/markup, overlay exit timing/cleanup,
+  duplicate-row presentation, disclosure accessibility, haptic detection, motion
+  constraints and PNG/manifest sizes. Existing palette contrast, preference, map,
+  notification, refresh, sound and responsive geometry tests passed. No test errors.
+- Reviewed the generated 192px icon image. Browser inventory had no apps/browsers,
+  so actual browser layouts, gestures, focus restoration and physical haptics remain
+  manual checks. Server-rendered component checks are not browser interaction tests.
+  Existing >500kB vector-map chunk warning remains. Native select menus stay native;
+  browsers without details-content support retain instant native disclosure fallback.
+- Optional extra themes, further bottom-sheet retuning and continuous decorative
+  animations were not added. The existing sheet/map/creator animation remain intact.
+  Existing sound levels unchanged. No backend, database, API collection, CSP,
+  Search Console ownership file, credentials or Oracle changes. No push/deployment.
+  Frontend-only Cloudflare Pages release; Oracle update not required.
+
 # Smart Savings and personal features - 3 December 2026
 
 - Calculator now has optional Smart Savings alongside the preserved Quick estimate.

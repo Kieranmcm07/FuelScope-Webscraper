@@ -1,0 +1,73 @@
+/* Shared interaction timing. Map panes and marker transforms remain Leaflet-owned. */
+:root{--ease-out:cubic-bezier(.2,.8,.2,1);--ease-in:cubic-bezier(.4,0,1,1);--enter-time:260ms;--exit-time:200ms;--motion:180ms var(--ease-out)}
+.settings-jumps{position:sticky;top:-22px;z-index:3;display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;background:var(--surface);padding:8px 0;isolation:isolate}
+.settings-jumps button{position:relative;flex:1 0 auto;min-height:44px;padding:8px 12px;border-radius:8px;color:var(--muted);font-size:12px;transition:background var(--motion),color var(--motion)}
+.settings-jumps button[aria-current]{background:var(--blue-soft);color:var(--blue)}
+.settings-jumps button:after{content:"";position:absolute;bottom:4px;left:12px;right:12px;height:2px;border-radius:2px;background:var(--blue);transform:scaleX(0);transition:transform var(--motion)}
+.settings-jumps button[aria-current]:after{transform:scaleX(1)}
+.settings-panel fieldset{scroll-margin-top:65px}.settings-panel legend:focus-visible{outline:2px solid var(--blue);outline-offset:5px;border-radius:2px}
+.disclosure-heading{display:flex;align-items:center;gap:10px;width:100%;padding:12px 0;min-height:48px;font-weight:600;text-align:left;color:var(--text)}
+.disclosure-heading>svg{flex-shrink:0;color:var(--blue)}.disclosure-heading>span{flex:1;min-width:0}.disclosure-chevron{transition:transform var(--motion)}
+.disclosure[data-open=true] .disclosure-chevron{transform:rotate(180deg)}
+.disclosure-body{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows 220ms var(--ease-out),opacity 180ms ease}
+.disclosure[data-open=true]>.disclosure-body{grid-template-rows:1fr;opacity:1}.disclosure-body>div{overflow:hidden;min-height:0}.disclosure-content{padding:8px 0 16px}
+.personal-details>summary svg{display:inline-block;vertical-align:middle}.personal-details>summary{line-height:1.5}
+.overlay-inner{background:var(--panel-glow),var(--surface)}
+.cheapest-card,.garage-profile,.savings-result{background-image:var(--card-wash)}
+.theme-preview{border:1px solid color-mix(in srgb,var(--line),transparent 20%);overflow:hidden}
+.theme-preview.swatch-light{background:linear-gradient(140deg,#fff,#dce5ef)}.theme-preview.swatch-dark{background:linear-gradient(145deg,#101720,#263a51)}
+.theme-preview.swatch-amoled{background:#000}.theme-preview.swatch-forest{background:linear-gradient(145deg,#071e19,#235544)}
+.theme-preview.swatch-aurora{background:linear-gradient(135deg,#10283b,#302840 65%,#1b474d)}.theme-preview.swatch-sunset{background:linear-gradient(135deg,#321c22,#6b4230)}.theme-preview.swatch-arctic{background:linear-gradient(135deg,#fff,#ccebf1)}
+.swatch-forest i{background:#8edac2}.swatch-aurora i{background:#a9bfff}.swatch-sunset i{background:#f2b77b}.swatch-dark i{background:#94c4ff}
+.appearance-options label.chosen{box-shadow:inset 0 0 0 1px var(--blue)}
+
+@media(prefers-reduced-motion:no-preference){
+ .overlay[open]{animation:scope-panel-in var(--enter-time) var(--ease-out) both}
+ .overlay.overlay-closing[open]{animation:scope-panel-out var(--exit-time) var(--ease-in) both;pointer-events:none}
+ .overlay::backdrop{animation:scope-backdrop-in var(--enter-time) ease-out both}.overlay.overlay-closing::backdrop{animation:scope-backdrop-out var(--exit-time) ease-in both}
+ .overlay-content.slide-forward{animation:scope-forward 220ms var(--ease-out) both}.overlay-content.slide-back{animation:scope-back 220ms var(--ease-out) both}
+ .notification-tab-content,.personal-panel,.email-state,.search-results{animation:scope-content-in 180ms var(--ease-out) both}
+ .email-action{animation:scope-email-in var(--enter-time) var(--ease-out) both}.email-action.is-closing{animation:scope-email-out var(--exit-time) var(--ease-in) both;pointer-events:none}
+ .primary,.secondary,.icon-button,.more-menu button,.personal-tabs button,.disclosure-heading{transition:transform var(--motion),background-color var(--motion),border-color var(--motion),color var(--motion)}
+ .primary:active:not(:disabled),.secondary:active:not(:disabled),.more-menu button:active{transform:scale(.98)}
+ .icon-button:active:not(:disabled){transform:scale(.94)}
+ .fuel-switch button.active{animation:scope-content-in 180ms var(--ease-out)}
+ .notification-count{animation:scope-badge 220ms var(--ease-out)}
+ .saved>svg,.save-button[aria-pressed=true]>svg{animation:scope-bookmark 240ms var(--ease-out)}
+ .disclosure[data-open=true] .lucide-award{animation:scope-bookmark 260ms var(--ease-out)}
+ .panel-loading{animation:scope-content-in 180ms ease-out}
+ .led-digit{animation:scope-digit 260ms ease-out}.board-starting .led-digit{animation:scope-digit 300ms ease-out}
+ @supports(interpolate-size:allow-keywords){
+  details:not(.email-expanded){interpolate-size:allow-keywords}
+  details:not(.email-expanded)::details-content{height:0;opacity:0;overflow:clip;transition:height 220ms var(--ease-out),opacity 180ms ease,content-visibility 220ms;transition-behavior:allow-discrete}
+  details[open]:not(.email-expanded)::details-content{height:auto;opacity:1}
+ }
+ @media(hover:hover) and (pointer:fine){
+  .primary:hover:not(:disabled),.secondary:hover:not(:disabled){transform:translateY(-1px)}
+  .icon-button svg,.more-menu button>svg,.recommendation-actions a svg,.row-directions svg,.locate-button svg,.mobile-nav svg{transition:transform 220ms var(--ease-out)}
+  .icon-button:hover .lucide-settings{transform:rotate(35deg)}
+  .notification-button:hover .lucide-bell{animation:scope-bell 280ms ease-in-out}
+  .locate-button:hover svg{transform:scale(1.12)}
+  .row-directions:hover svg,.recommendation-actions a:hover svg{transform:translate(2px,-2px)}
+  .more-menu button:hover .lucide-car-front{animation:scope-bookmark 240ms var(--ease-out)}
+  .icon-button:hover .lucide-x{transform:rotate(90deg)}
+  .more-menu button:hover .lucide-fuel{transform:translateY(-2px)}
+  .more-menu button:hover .lucide-calculator{transform:scale(.92)}
+  .appearance-options label:hover .theme-preview{transform:translateY(-1px)}
+ }
+ @media(max-width:767px){.overlay[open]{animation-name:scope-sheet-in}.overlay.overlay-closing[open]{animation-name:scope-sheet-out}}
+}
+@keyframes scope-panel-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes scope-panel-out{to{opacity:0;transform:translateY(6px) scale(.99)}}
+@keyframes scope-sheet-in{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@keyframes scope-sheet-out{to{opacity:0;transform:translateY(18px)}}
+@keyframes scope-backdrop-in{from{opacity:0}to{opacity:1}}@keyframes scope-backdrop-out{to{opacity:0}}
+@keyframes scope-forward{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:none}}
+@keyframes scope-back{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+@keyframes scope-content-in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+@keyframes scope-badge{from{opacity:.5;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+@keyframes scope-bookmark{50%{transform:translateY(-2px) scale(1.08)}}@keyframes scope-bell{25%{transform:rotate(9deg)}75%{transform:rotate(-7deg)}}
+@keyframes scope-digit{from{opacity:.35}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.disclosure-body,.disclosure-chevron,.settings-jumps button,.settings-jumps button:after{transition:none!important}.overlay,.overlay::backdrop,.overlay-content,.email-action{animation:none!important}}
+
+@keyframes scope-email-in{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}@keyframes scope-email-out{to{opacity:0;translate:0 6px}}
