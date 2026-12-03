@@ -9,6 +9,7 @@ import StationMap from './components/StationMap';
 import {directionsUrl} from './recommendations';
 import {readFilters,stationRequest,ukViewport,type Filters} from './searchState';
 import BottomSheet from './components/BottomSheet';
+import CreatorLink from './components/CreatorLink';
 import {useMobileViewport} from './useMobileViewport';
 import Overlay from './components/Overlay';
 import RetailerLogo from './components/RetailerLogo';
@@ -260,7 +261,7 @@ export default function App() {
     <header className="app-header">
       <a className="brand" href="#" onClick={e => { e.preventDefault(); navigate('search'); }} aria-label="FuelScope search"><span className="brand-icon"><FuelIcon size={21}/></span>FuelScope</a>
       <nav className="desktop-nav" aria-label="Main navigation"><button className={view === 'search' && !modal ? 'active' : ''} onClick={() => navigate('search')}><Search size={17}/> Find fuel</button><button className={isSaved && !modal ? 'active' : ''} onClick={() => navigate('saved')}><Bookmark size={17}/> Saved{saved.length ? ` (${saved.length})` : ''}</button><button onClick={() => setModal('more')} className={modal ? 'active' : ''}><MoreHorizontal size={19}/> More</button></nav>
-      <div className="header-tools"><span className="free-note">Free. No ads.</span><button className="icon-button notification-button" aria-label={`Notifications${notices.some(n=>!n.read)?', unread activity':''}`} title="Notifications" onClick={()=>setModal('notifications')}><Bell size={20}/>{notices.some(n=>!n.read)&&<span className="notification-count">{notices.filter(n=>!n.read).length}</span>}</button><button className="icon-button" aria-label="Settings" title="Settings" onClick={()=>setModal('settings')}><Settings size={20}/></button></div>
+      <div className="header-tools"><CreatorLink/><button className="icon-button notification-button" aria-label={`Notifications${notices.some(n=>!n.read)?', unread activity':''}`} title="Notifications" onClick={()=>setModal('notifications')}><Bell size={20}/>{notices.some(n=>!n.read)&&<span className="notification-count">{notices.filter(n=>!n.read).length}</span>}</button><button className="icon-button" aria-label="Settings" title="Settings" onClick={()=>setModal('settings')}><Settings size={20}/></button></div>
     </header>
     <main className="search-workspace">
       <section className="search-controls" aria-label="Search and filters">
