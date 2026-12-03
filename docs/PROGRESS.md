@@ -1,3 +1,42 @@
+# Smart Savings and personal features - 3 December 2026
+
+- Calculator now has optional Smart Savings alongside the preserved Quick estimate.
+  Named comparison defaults to the nearest loaded eligible station when distances
+  exist. UK imperial MPG, total extra driving miles or explicitly labelled straight-line
+  round-trip proxies produce gross/net estimates, fuel consumption and break-even
+  distance/refill quantities. Existing-journey detours require entered extra mileage.
+  Best Value is an optional ordering inside Smart Savings, not a new backend sort.
+- More > My Garage stores one editable/deletable vehicle locally. Its MPG and refill
+  prefill both calculators. An explicit button applies its fuel to search; comparisons
+  otherwise retain the active search fuel and explain a vehicle-fuel mismatch.
+- More > Savings Tracker records only explicitly confirmed completed visits. Includes
+  actual paid price/litres, a named alternative, travel fuel cost, source timestamps,
+  corrections/deletion, net totals, monthly totals, biggest estimate and five milestones.
+  Duplicate same-station/fuel/day entries are rejected; edit that day's entry instead.
+  Estimates can be negative. A progress gauge and reduced-motion-aware icon entrances
+  are included without new popups or background sounds.
+- More > Fuel Price Quiz uses only /statistics/uk on explicit Start. Requires a live,
+  successful collection within 15 minutes, freezes the displayed one-decimal average
+  and collection timestamp, persists the first start/answer per UK day and fuel, and
+  tracks guessing error. Never creates a quiz from demo/missing/stale figures.
+- Optional haptics in Settings > Touch, default off, with capability/error handling and
+  duplicate pulse suppression. Only saving, recording and quiz completion trigger it.
+  Existing sound defaults, volume, palette and notification deduplication are unchanged.
+- About car headlights respond to tap or keyboard, retaining existing animation,
+  visibility pausing and reduced-motion support. About privacy text includes the new
+  local records. No coordinates are stored by these features.
+- New secondary panels are lazy loaded and use scoped CSS with single-column phone
+  forms, bounded selects, wrapping actions, existing theme tokens and overlay Back.
+- Validation: all 75 frontend tests passed (10 new tests), TypeScript compilation and
+  production build passed; git whitespace check passed after removing one trailing space.
+  Existing >500kB vector-map chunk warning remains. Existing responsive geometry tests
+  pass; no connected browser was available for rendered mobile/desktop screenshots,
+  click-through checks or physical-device haptic testing. These remain manual checks.
+- No backend, credentials, database, email, CSP, collection, map or deployment changes.
+  No new dependencies. No push/deploy. Frontend release only; Oracle update not needed.
+- Guide and calculation assumptions: docs/PERSONAL_FEATURES.md. Optional milestone
+  sounds and additional friendly messages were omitted to keep feedback unobtrusive.
+
 # Final comfort refinements - 3 December 2026
 
 - Softened the existing sound palette rather than replacing it: everyday cue lengths

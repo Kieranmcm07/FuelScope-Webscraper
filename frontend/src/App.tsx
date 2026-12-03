@@ -1,5 +1,5 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownUp, Bookmark, Calculator as CalculatorIcon, ChevronRight, Database, Fuel as FuelIcon, LocateFixed, MapPin, MoreHorizontal, Search, TrendingDown, X, Settings, Bell, Info, Navigation, Mail } from 'lucide-react';
+import { ArrowDownUp, Bookmark, Calculator as CalculatorIcon, ChevronRight, Database, Fuel as FuelIcon, LocateFixed, MapPin, MoreHorizontal, Search, TrendingDown, X, Settings, Bell, Info, Navigation, Mail, CarFront, Receipt, Gauge } from 'lucide-react';
 import {usePanelNavigation} from './usePanelNavigation';
 import Toast from './components/Toast';
 import {subscribeRefresh,reuseRecords,olderSnapshot,compatibleViewport} from './refresh';
@@ -10,11 +10,15 @@ import {directionsUrl,cheapestEligible} from './recommendations';
 import {readFilters,stationRequest,ukViewport,type Filters} from './searchState';
 import BottomSheet from './components/BottomSheet';
 import CreatorLink from './components/CreatorLink';
+import {haptic} from './haptics';
 import {useMobileViewport} from './useMobileViewport';
 import Overlay from './components/Overlay';
 import RetailerLogo from './components/RetailerLogo';
 const StationDetails=lazy(()=>import('./components/StationDetails'));
 const Calculator=lazy(()=>import('./components/Calculator'));
+const MyGarage=lazy(()=>import('./components/MyGarage'));
+const SavingsTracker=lazy(()=>import('./components/SavingsTracker'));
+const FuelQuiz=lazy(()=>import('./components/FuelQuiz'));
 const Sources=lazy(()=>import('./components/Sources'));
 import UKPriceBoard from './components/UKPriceBoard';
 import CheapestNearby from './components/CheapestNearby';
@@ -28,7 +32,7 @@ import { alertTransition, readAlerts, readNotices, consolidateNotices, type Noti
 import { deviceArea, readArea, rememberArea } from './preferences';
 import { api, dateTime, formatPrice, fuelName, licenceUrl, type Fuel, type Location, type Results, type Station, type Status, type Viewport } from './types';
 const PriceChart = lazy(() => import('./components/PriceChart'));
-type Modal = 'details' | 'history' | 'calculator' | 'sources' | 'more' | 'settings' | 'notifications' | 'about' | 'ukprices' | 'email' | null;
+type Modal = 'details' | 'history' | 'calculator' | 'sources' | 'more' | 'settings' | 'notifications' | 'about' | 'ukprices' | 'email' | 'garage' | 'tracker' | 'quiz' | null;
 const noStations: Station[] = [];
 function getSaved(): string[] {
   try { const v: unknown = JSON.parse(localStorage.getItem('fuelscope-favourites') || '[]'); return Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string').slice(0,100) : []; } catch { return []; }
@@ -36,6 +40,7 @@ function getSaved(): string[] {
 
 export default function App() {
   useMobileViewport();
+  const [calculatorSmart,setCalculatorSmart]=useState(false);
   const [view, setView] = useState<'search' | 'saved'>('search');
   const panels=usePanelNavigation<Exclude<Modal,null>>();
   const modal=panels.panel,setModal=panels.open;
@@ -232,7 +237,7 @@ export default function App() {
     setSaved(next);
     if(saved.includes(id))setAlerts(prev=>prev.filter(a=>a.stationId!==id));
     notify(saved.includes(id)?'Station removed':'Station saved',saved.includes(id)?'Removed from saved stations and local price alerts. Email rules are separate; use their unsubscribe link.':'Find it in Saved. Open station details to add a price alert.');
-    playSound(saved.includes(id)?'remove':'save');
+    playSound(saved.includes(id)?'remove':'save');if(!saved.includes(id))haptic();
     try { localStorage.setItem('fuelscope-favourites', JSON.stringify(next)); setStorageError(''); }
     catch { setStorageError('Saved stations will last for this session only because browser storage is unavailable.'); }
   }
@@ -253,7 +258,7 @@ export default function App() {
   function navigate(next: 'search' | 'saved') { setView(next); setModal(null); }
   const recommendation=useMemo(()=>cheapestEligible(data?.stations??[])?.station??null,[data?.stations]);
   const sheetTitle = isSaved ? `Saved stations${data ? ` (${data.count})` : ''}` : data ? `${data.count} ${location?'nearby stations':'stations in map view'}` : location?'Nearby stations':'Explore UK stations';
-  const modalTitle = { details: 'Station details', history: 'Price history', calculator: 'Fuel calculator', sources: 'Data & sources', more: 'More', settings:'Settings',notifications:'Notifications',about:'About FuelScope',ukprices:'UK Fuel Prices',email:'Email price alerts' };
+  const modalTitle = { details: 'Station details', history: 'Price history', calculator: 'Fuel calculator', sources: 'Data & sources', more: 'More', settings:'Settings',notifications:'Notifications',about:'About FuelScope',ukprices:'UK Fuel Prices',email:'Email price alerts',garage:'My Garage',tracker:'Savings Tracker',quiz:'Fuel Price Quiz' };
   const unavailable = !status?.last_success && status && !demo;
   const staleSnapshot=status?.stale || (!!status?.last_success && Date.now()-new Date(status.last_success).getTime()>15*60*1000 && !demo);
 
@@ -300,14 +305,17 @@ export default function App() {
       {toast&&<Toast key={toast.id} notice={toast} onDismiss={()=>setToast(null)} inline/>}
       <Suspense fallback={<div className="panel-loading" role="status">Loading?</div>}>{modal === 'settings' && <SettingsPanel settings={settings} onChange={updateSettings}/>}
       {modal === 'about' && <About/>}
+      {modal === 'garage' && <MyGarage onCalculator={()=>setModal('calculator')} onFuel={setFuel}/>}
+      {modal === 'tracker' && <SavingsTracker onCalculator={()=>{setCalculatorSmart(true);setModal('calculator');}}/>}
+      {modal === 'quiz' && <FuelQuiz initialFuel={fuel}/>}
       {modal === 'ukprices' && <UKPriceBoard/>}
       {modal === 'email' && emailTarget && <EmailAlerts stations={[emailTarget]} area={location} initialStation={emailTarget} initialFuel={emailTarget.fuel} initialRadius={radius} expanded/>}
       {modal === 'notifications' && <NotificationsPanel onReadOne={id=>setNotices(prev=>prev.map(n=>n.id===id?{...n,read:true}:n))} area={location} onDismiss={id=>setNotices(prev=>prev.filter(n=>n.id!==id))} onOpen={n=>{setNotices(prev=>prev.map(p=>p.id===n.id?{...p,read:true}:p));if(n.action==='reload'){window.location.reload();return;}if(n.action==='sources'){setModal('sources');return;}if(n.stationId){const f=n.fuel||fuel;setFuel(f);void api<Results>('/stations?'+new URLSearchParams({ids:n.stationId,fuel:f})).then(r=>{if(r.stations[0])selectStation(r.stations[0].id,r.stations[0]);else notify('Station unavailable','No eligible price is currently available for that station.');}).catch(()=>notify('Station unavailable','Please try again later.',true,'error'));}}} notices={notices} alerts={alerts} stations={savedOptions} demo={!!demo} onSave={addAlert} onClear={()=>setNotices([])} onRead={()=>setNotices(prev=>prev.map(n=>({...n,read:true})))}  onPause={id=>setAlerts(prev=>prev.map(a=>a.id===id?{...a,paused:!a.paused}:a))} onRemove={id=>setAlerts(prev=>prev.filter(a=>a.id!==id))}/>}
       {modal === 'details' && <><StationDetails station={station} saved={!!station && saved.includes(station.id)} onSave={() => station && toggleSaved(station.id)} demo={!!demo}/>{station && saved.includes(station.id) && !demo && <AlertEditor station={station} fuel={fuel} onAdd={addAlert}/>}{station&&!demo&&<button className="secondary full-button" onClick={()=>openEmail(station)}><Mail size={17}/>Email alerts for this station</button>}<p className="detail-alert-hint">{station && !saved.includes(station.id) && !demo ? 'Save this station to set a local price alert.' : ''}</p>{station && <button className="secondary full-button" onClick={() => setModal('history')}><TrendingDown size={18}/> View price history</button>}</>}
       {modal === 'history' && <><label className="station-selector">Station<select aria-label="Station for price history" value={historyStation?.id || ''} onChange={e => setSelected(e.target.value)}>{!data?.stations.length && <option value="">Search for stations first</option>}{data?.stations.map(s => <option key={s.id} value={s.id}>{s.name} · {formatPrice(s.price)}p</option>)}</select></label><Suspense fallback={<div className="empty">Loading chart…</div>}><PriceChart station={historyStation} fuel={fuel} demo={!!demo}/></Suspense></>}
-      {modal === 'calculator' && <Calculator data={data}/>}
+      {modal === 'calculator' && <Calculator initialSmart={calculatorSmart} data={data} fuel={fuel} onGarage={()=>setModal('garage')}/>}
       {modal === 'sources' && <><Sources demo={!!demo} status={status}/>{(connectionError || error) && <p className="data-warning">Latest browser request: {connectionError || error}</p>}</>}
-      {modal === 'more' && <div className="more-menu"><button onClick={()=>setModal('ukprices')}><FuelIcon/><span>UK Fuel Prices<small>National averages and recorded lows</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('settings')}><Settings/><span>Settings<small>Appearance, maps and sounds</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('notifications')}><Bell/><span>Notifications<small>Saved-station price alerts and activity</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('about')}><Info/><span>About FuelScope<small>Privacy, feedback and the project</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('history')}><TrendingDown/><span>Price history<small>See collected prices over time</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('calculator')}><CalculatorIcon/><span>Fuel calculator<small>Compare fill-up costs and detours</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('sources')}><Database/><span>Data & sources<small>Freshness, licences and reporting</small></span><ChevronRight size={18}/></button><p>Free to use. No advertisements, subscriptions or sponsored rankings.</p></div>}
+      {modal === 'more' && <div className="more-menu"><button onClick={()=>setModal('garage')}><CarFront/><span>My Garage<small>Your vehicle and calculator defaults</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('tracker')}><Receipt/><span>Savings Tracker<small>Manually recorded refuels and estimates</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('quiz')}><Gauge/><span>Fuel Price Quiz<small>A daily guess at the UK average</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('ukprices')}><FuelIcon/><span>UK Fuel Prices<small>National averages and recorded lows</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('settings')}><Settings/><span>Settings<small>Appearance, maps and sounds</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('notifications')}><Bell/><span>Notifications<small>Saved-station price alerts and activity</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('about')}><Info/><span>About FuelScope<small>Privacy, feedback and the project</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('history')}><TrendingDown/><span>Price history<small>See collected prices over time</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('calculator')}><CalculatorIcon/><span>Fuel calculator<small>Quick estimates and Smart Savings</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('sources')}><Database/><span>Data & sources<small>Freshness, licences and reporting</small></span><ChevronRight size={18}/></button><p>Free to use. No advertisements, subscriptions or sponsored rankings.</p></div>}
     </Suspense></Overlay>}
   </div>;
 }

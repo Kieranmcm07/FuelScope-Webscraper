@@ -1,0 +1,35 @@
+/* Secondary personal features only: the map, navigation and existing themes are unchanged. */
+.personal-panel{display:grid;gap:18px;min-width:0;color:var(--text)}
+.personal-panel p{margin:0;line-height:1.6}.personal-panel small{color:var(--muted);line-height:1.5}
+.personal-panel h2,.personal-panel h3{margin:0;font-size:1.15rem}
+.personal-tabs{display:flex;gap:4px;padding:4px;margin-bottom:20px;background:var(--subtle);border-radius:12px}
+.personal-tabs button{flex:1;min-height:44px;padding:8px;border-radius:9px;color:var(--muted)}
+.personal-tabs button[aria-pressed=true]{color:var(--blue);background:var(--blue-soft)}
+.personal-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.personal-fields label,.personal-label{display:grid;gap:7px;min-width:0;font-size:.85rem;font-weight:600}
+.personal-label{margin-bottom:16px}.personal-fields input,.personal-fields select,.personal-label input,.personal-label select{width:100%;min-width:0;max-width:100%;min-height:46px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px}
+.personal-wide{grid-column:1/-1}.personal-fields small{font-weight:400}
+.personal-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.personal-actions a{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.personal-actions button,.personal-actions a,.personal-panel>button,.personal-panel form>.primary{min-height:44px;white-space:normal}
+.personal-station,.garage-profile{display:flex;align-items:center;gap:14px;padding:18px 0;min-width:0}
+.personal-station>div{flex:1;min-width:0}.personal-station strong{overflow-wrap:anywhere}.personal-station small{display:block;font-weight:400}
+.personal-station>strong{font-size:1.4rem;text-align:right;flex-shrink:0}.personal-station>strong small{font-size:.75rem}
+.garage-profile>svg{flex-shrink:0;color:var(--blue)}.garage-profile h2{overflow-wrap:anywhere}
+.savings-result{display:grid;gap:7px;padding:20px;border-radius:14px;background:var(--blue-soft);color:var(--text)}
+.savings-result>strong{font-size:2.2rem;line-height:1.2;font-variant-numeric:tabular-nums}.savings-result>span{font-size:.9rem;line-height:1.5}
+.personal-details{border-top:1px solid var(--line);padding-top:16px;min-width:0}.personal-details summary,.refuel-history summary{cursor:pointer;min-height:44px;line-height:1.5;padding:8px 0;font-weight:600}.personal-details summary svg{vertical-align:middle;margin-right:6px}
+.personal-details p{font-size:.82rem;color:var(--muted);margin:10px 0}.personal-details form{margin-top:12px}
+.personal-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:12px 0}
+.personal-metrics dt{font-size:.8rem;color:var(--muted);margin-bottom:5px}.personal-metrics dd{margin:0;font-size:1.15rem;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.personal-check{display:flex;gap:10px;align-items:center;font-size:.85rem;line-height:1.5;margin:16px 0}.personal-check input{width:20px;height:20px;flex-shrink:0}
+.personal-empty{padding:24px 0;display:grid;gap:10px;color:var(--muted)}
+.refuel-history article{padding:18px 0;border-bottom:1px solid var(--line);min-width:0}.refuel-history p{font-size:.85rem;color:var(--muted)}
+.refuel-title{display:flex;justify-content:space-between;gap:12px}.refuel-title>div{min-width:0}.refuel-title strong{overflow-wrap:anywhere}.refuel-title>strong{flex-shrink:0;text-align:right}.refuel-title small{display:block;font-size:.75rem;font-weight:400;margin:5px 0}
+.savings-milestones{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}.savings-milestones>span{display:grid;gap:5px;color:var(--muted);padding:10px;border:1px solid var(--line);border-radius:10px;font-size:.85rem}.savings-milestones .earned{color:var(--blue);background:var(--blue-soft)}
+.savings-gauge{display:grid;gap:8px;margin-top:16px;font-size:.85rem}.savings-gauge progress{width:100%;height:8px;accent-color:var(--blue)}
+.quiz-intro{display:grid;gap:10px}.quiz-intro>svg{color:var(--blue)}.quiz-result{padding:18px 0;border-top:1px solid var(--line)}
+@media(max-width:430px){.personal-fields{grid-template-columns:minmax(0,1fr);gap:14px}.personal-wide{grid-column:auto}.personal-panel{gap:16px}.personal-metrics{gap:16px 10px}.personal-metrics dd{font-size:1.05rem}.personal-actions>.primary,.personal-actions>.secondary{flex:1 1 140px}.savings-result{padding:16px}.personal-station{gap:10px}.personal-panel .calc-note{align-items:flex-start}}
+@media(prefers-reduced-motion:no-preference){.quiz-result,.savings-result{animation:personal-reveal .18s ease-out}.personal-tabs button{transition:background .16s,color .16s}.savings-milestones .earned svg{animation:personal-reveal .25s ease-out}@keyframes personal-reveal{from{opacity:.4;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}}
+
+.scene-tap{display:block;width:100%;border:0;background:transparent;padding:0;color:inherit;border-radius:8px}.scene-tap>svg{display:block;width:100%;height:auto}.scene-beam{opacity:.15}
+@media(prefers-reduced-motion:no-preference){.scene-beam{animation:personal-headlight .7s ease-in-out}@keyframes personal-headlight{0%,100%{opacity:0}40%{opacity:.3}}}

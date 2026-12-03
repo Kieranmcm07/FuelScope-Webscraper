@@ -2,9 +2,12 @@
 
 export default function RefuellingScene(){
  const ref=useRef<HTMLElement>(null),id=useId().replaceAll(':','');
+ const [flash,setFlash]=useState(false),flashTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ useEffect(()=>()=>clearTimeout(flashTimer.current),[]);
  const [visible,setVisible]=useState(false),[awake,setAwake]=useState(!document.hidden);
  useEffect(()=>{const update=()=>setAwake(!document.hidden);document.addEventListener('visibilitychange',update);const observer=new IntersectionObserver(([entry])=>setVisible(entry.isIntersecting),{threshold:.15});if(ref.current)observer.observe(ref.current);return()=>{observer.disconnect();document.removeEventListener('visibilitychange',update);};},[]);
  return <figure ref={ref} className={`refuelling-scene ${visible&&awake?'scene-running':''}`}>
+ <button type="button" className="scene-tap" aria-label="Light up the car headlights" title="Tap the car to light its headlights" data-sound="none" onClick={()=>{if(flash)return;setFlash(true);flashTimer.current=setTimeout(()=>setFlash(false),700);}}>
  <svg viewBox="0 0 720 290" role="img" aria-labelledby={`${id}-title`}><title id={`${id}-title`}>An original FuelScope sports saloon connected to a fuel pump</title>
  <defs>
   <linearGradient id={`${id}-paint`} x1="0" y1="0" x2="0" y2="1"><stop stopColor="var(--car-highlight)"/><stop offset=".45" stopColor="var(--car-paint)"/><stop offset="1" stopColor="var(--car-shadow)"/></linearGradient>
@@ -35,7 +38,8 @@ export default function RefuellingScene(){
  <g clipPath={`url(#${id}-bodyclip)`}><path d="M180 102L260 102L340 215L260 215Z" fill="#fff" opacity=".09" className="scene-reflection"/></g>
  {[177,469].map(x=><g key={x}><circle cx={x} cy="207" r="32" fill="#070c12"/><circle cx={x} cy="207" r="24" fill="#35414c" stroke="#8794a0" strokeWidth="2"/>{[0,72,144,216,288].map(angle=><path key={angle} d={`M${x-3} 204L${x-7} 187L${x-1} 185L${x+3} 205Z`} fill="#b6c1ca" transform={`rotate(${angle} ${x} 207)`}/>)}<circle cx={x} cy="207" r="7" fill="#14212d" stroke="#7f8e9b"/></g>)}
  <rect x="528" y="158" width="17" height="10" rx="3" fill="var(--car-shadow)"/><path d="M544 163L552 167L552 179" fill="none" stroke="#252f39" strokeWidth="7" strokeLinecap="round"/>
- </svg>
+ {flash&&<ellipse className="scene-beam" cx="80" cy="188" rx="58" ry="12" fill="var(--blue)" aria-hidden="true"/>}
+ </svg></button>
  <figcaption><span className="scene-eyebrow">A better stop along the way</span><strong>Less searching. More road ahead.</strong><span>Independent fuel comparisons. Always free.</span></figcaption>
  </figure>;
 }

@@ -1,12 +1,20 @@
 import { useState } from 'react';
 import { Calculator as CalculatorIcon, Info } from 'lucide-react';
-import { money, type Results } from '../types';
+import { money, type Fuel, type Results } from '../types';
 
-export default function Calculator({ data }: { data: Results | null }) {
-  const [litres, setLitres] = useState('50');
+import SmartSavings from './SmartSavings';
+import {readVehicle} from '../personalData';
+
+export default function Calculator({data,fuel,onGarage,initialSmart=false}:{data:Results|null;fuel:Fuel;onGarage:()=>void;initialSmart?:boolean}) {
+  const [tab,setTab]=useState<'quick'|'smart'>(initialSmart?'smart':'quick');
+  return <><div className="personal-tabs" aria-label="Calculator mode"><button aria-pressed={tab==='quick'} onClick={()=>setTab('quick')}>Quick estimate</button><button aria-pressed={tab==='smart'} onClick={()=>setTab('smart')}>Smart Savings</button></div>{tab==='smart'?<SmartSavings data={data} fuel={fuel} onGarage={onGarage}/>:<QuickCalculator data={data}/>}</>;
+}
+function QuickCalculator({ data }: { data: Results | null }) {
+  const [vehicle]=useState(readVehicle);
+  const [litres, setLitres] = useState(String(vehicle?.refill??50));
   const [baseline, setBaseline] = useState('');
   const [miles, setMiles] = useState('0');
-  const [mpg, setMpg] = useState('40');
+  const [mpg, setMpg] = useState(String(vehicle?.mpg??40));
   const amount = Number(litres), consumption = Number(mpg), detour = Number(miles);
   const compare = baseline === '' ? data?.average ?? 0 : Number(baseline);
   const cheapest = data?.cheapest;

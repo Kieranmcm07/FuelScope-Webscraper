@@ -6,6 +6,7 @@ import './styles.css';
 import './themes.css';
 import './premium.css';
 import './mobile.css';
+import './personal.css';
 
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
   state = { failed: false };
