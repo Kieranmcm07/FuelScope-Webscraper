@@ -32,7 +32,7 @@ test('map camera no-op, stable marker keys, converging fractional zoom and v6 mi
  const view={lat:55,lng:-3,zoom:6};assert.equal(cameraChanged(view,{...view}),false);assert.equal(cameraChanged(view,{...view,zoom:6.1}),true);
  const group={id:'mutable',station:null,members:[{id:'a'},{id:'b'}]};assert.equal(markerKey(group),markerKey({...group,id:'other',members:[...group.members].reverse()}));
  let zoom=6;for(let i=0;i<60;i++){const next=zoomStep(zoom,7,16);assert.ok(next>=zoom&&next<=7);zoom=next;}assert.equal(zoom,7);
- assert.equal(missingMapImage('wood-pattern').data.some(Boolean),false);assert.equal(missingMapImage('circle-11').data.some(Boolean),true);assert.equal(missingMapImage('unrecognised-important-icon'),null);
+ assert.equal(missingMapImage('wood-pattern').data.some(Boolean),true);assert.equal(missingMapImage('circle-11').data.some(Boolean),true);assert.equal(missingMapImage('unrecognised-important-icon'),null);
 });
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';

@@ -10,7 +10,7 @@ export default function Overlay({ title, onClose, onBack, direction='forward', c
   useEffect(() => { const el = dialog.current; el?.showModal(); return () => el?.close(); }, []);
   useEffect(()=>{heading.current?.focus();},[title]);
   return <dialog ref={dialog} className={`overlay ${closing?'overlay-closing':''}`} aria-labelledby="overlay-title" onCancel={e=>{e.preventDefault();requestClose();}} onClick={e => { if (e.target === e.currentTarget) requestClose(); }}>
-    <div className="overlay-inner"><header className="overlay-heading">{onBack&&<button className="icon-button" onClick={onBack} aria-label="Back to previous panel"><ArrowLeft size={20}/></button>}<h1 id="overlay-title" tabIndex={-1} ref={heading}>{title}</h1><button className="icon-button" onClick={requestClose} aria-label="Close panel"><X size={20}/></button></header>
+    <div className="overlay-inner"><header className="overlay-heading"><button className={`icon-button ${onBack?'':'mobile-panel-back'}`} onClick={onBack??requestClose} aria-label={onBack?'Back to previous panel':'Back to map'}><ArrowLeft size={20}/></button><h1 id="overlay-title" tabIndex={-1} ref={heading}>{title}</h1><button className="icon-button" onClick={requestClose} aria-label="Close panel"><X size={20}/></button></header>
       <div key={title} className={`overlay-content slide-${direction}`}>{children}</div>
     </div>
   </dialog>;

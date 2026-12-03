@@ -2,7 +2,7 @@
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type L from 'leaflet';
-import {cameraChanged,missingMapImage,type Camera} from './mapPerformance';
+import {cameraChanged,installMissingImages,type Camera} from './mapPerformance';
 setWorkerUrl(workerUrl);
 // Fixed viewport: never apply a second CSS zoom transform to the vector canvas.
 // Leaflet remains the sole input/marker controller; GL draws only streets.
@@ -15,7 +15,7 @@ export function addVectorMap(map:L.Map,url:string,amoled:boolean,onFailure:()=>v
  const sync=()=>{if(disposed)return;const c=map.getCenter(),next={lat:c.lat,lng:c.lng,zoom:map.getZoom()-1};if(cameraChanged(lastCamera,next)){lastCamera=next;gl.jumpTo({center:[c.lng,c.lat],zoom:next.zoom});}};
  const resize=()=>{if(disposed)return;const size=map.getSize();if(size.x!==width||size.y!==height){width=size.x;height=size.y;gl.resize();}sync();};
  map.on('move zoom',sync);map.on('resize',resize);
- gl.setMissingStyleImageResolver(id=>{if(gl.hasImage(id))return;const image=missingMapImage(id);if(image)gl.addImage(id,image);});
+ installMissingImages(gl);
  const failed=()=>{if(!disposed)onFailure();};
  gl.on('webglcontextlost',failed);gl.on('error',()=>{if(!loaded)failed();});
  const timeout=setTimeout(failed,15000);

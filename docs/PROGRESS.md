@@ -1,3 +1,57 @@
+# Mobile refinement - 3 December 2026
+
+## Implemented
+
+- Isolated mobile styles in `frontend/src/mobile.css`; desktop layout and theme
+  tokens retained. Phone portrait and short, coarse-pointer landscape layouts use
+  safe-area padding, dynamic viewport sizing, larger targets and a compact bottom nav.
+- Results sheet now has collapsed, half and expanded positions, a count/lowest-price
+  summary, pointer capture, separate content scrolling, keyboard controls and two
+  explicit expand/collapse buttons. A locally stored position is restored safely.
+  Opening Saved or choosing a new area reveals a collapsed list. Offline/unavailable/
+  delayed status remains visible in the compact header. Dragging changes transforms
+  in animation frames, not application state or map dimensions on every pointer move.
+- Search, fuel and radius controls have consistent 44-48px targets. VisualViewport
+  listeners keep search suggestions/dialogs usable with the keyboard; choosing a
+  result blurs the search input. Keyboard handling doesn't explicitly resize the map.
+- Cheapest Nearby prioritises logo/name/price, straight-line distance and directions.
+  Fill estimates, savings, original timestamps, hours, ties, save and email actions
+  remain available under the mobile disclosure; desktop content remains expanded.
+- Station rows wrap names, keep prices separate and use non-overlapping 44px actions.
+  Notification, email, calculator, settings and details layouts have mobile spacing,
+  natural scrolling and a visible back control. Existing sounds/animation/theme logic
+  and reduced-motion handling retained.
+- Compact 124x44 mobile map markers keep their Leaflet anchor/dimensions aligned;
+  desktop markers retain 140x48 dimensions. Marker instances are reused. Explicit
+  fit/select actions account for search controls and current sheet occlusion. Moving
+  the sheet never changes the map camera or requests data. Attribution stays visible.
+- Confirmed installed MapLibre **6.20.0** uses `setMissingStyleImageResolver`, as
+  required by the [official migration guide](https://maplibre.org/maplibre-gl-js/docs/guides/v5-to-v6-migration-guide/#styleimagemissing).
+  Replaced the transparent wood-pattern fallback with a small original woodland
+  texture; a tested shared resolver registers known images and leaves unknown missing
+  images observable. No warnings/security controls are globally suppressed.
+
+## Verification and limitations
+
+- All **54 frontend tests passed**, including 7 new mobile/resolver tests. Existing
+  fuel-switch races, notification deduplication, refresh recovery, saved-station
+  startup, themes, sound preferences, image assets, CSP and service-worker checks pass.
+- TypeScript and Vite production build passed. Existing lazy MapLibre chunk-size
+  warning remains. No dependencies added.
+- Geometry tests cover 320, 360, 375, 390, 412, 430 and tablet dimensions, both
+  orientations, storage failure, three snaps, camera insets and keyboard/pinch cases.
+  These are logic tests, **not rendered layout or device tests**.
+- No browser surface was available in this session. Desktop/mobile screenshots,
+  touch/pinch feel, actual keyboard/safe-area behaviour, live tile console output and
+  notification/email form interaction remain manual verification before release.
+  No live email, production server or upstream Fuel Finder request was used for testing.
+- Backend, data, credentials, collector, deployment scripts, headers, service worker
+  and Google verification file are unchanged. **No Oracle/backend update required.**
+  Deploy only the frontend through the existing Cloudflare Pages workflow after
+  review/approval. No commits, pushes or deployments were performed.
+
+---
+
 # FuelScope automotive interface release - 3 December 2026
 
 ## Completed
