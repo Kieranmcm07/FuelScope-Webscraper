@@ -1,34 +1,30 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import {configureSound,unlockSound,playSound} from '../src/sounds.ts';
-
-test('original audio is interaction-gated, layered, coalesced and bounded across rapid actions',async()=>{
- let created=0,clock=1;const oscillators=[],sources=[],ramps=[];
- const param=()=>({value:0,setValueAtTime(v,t){this.initial??=v;},exponentialRampToValueAtTime(){},setTargetAtTime(v,t,c){ramps.push([v,t,c]);},cancelScheduledValues(){}});
- const node=(extra={})=>({connect(){},disconnect(){},...extra});
- const source=(extra={})=>{const result=node({stops:[],start(){},stop(t){this.stops.push(t);},...extra});sources.push(result);return result;};
- globalThis.AudioContext=class{
-  state='running';destination={};sampleRate=48000;
-  constructor(){created++;}get currentTime(){return clock;}
-  createOscillator(){const result=source({frequency:param()});oscillators.push(result);return result;}
-  createGain(){return node({gain:param()});}createDelay(){return node({delayTime:param()});}
-  createStereoPanner(){return node({pan:param()});}createBiquadFilter(){return node({frequency:param(),Q:param()});}
-  createBuffer(_,length){return {getChannelData:()=>new Float32Array(length)};}
-  createBufferSource(){return source();}
+import {configureSound,unlockSound,playSound,soundGroups} from '../src/sounds.ts';
+import {renderCue} from '../src/soundPalette.ts';
+test('all original cues are short, finite, distinct and fade to silence without clipping',()=>{
+ const fingerprints=new Set();for(const kind of [...soundGroups.flatMap(g=>g.sounds.map(s=>s[0])),'confirmation','pop']){
+  const samples=renderCue(kind,48000);assert.ok(samples.length/48000<.5);assert.equal(samples[0],0);assert.ok(Math.abs(samples.at(-1))<.000001);assert.ok(samples.every(v=>Number.isFinite(v)&&Math.abs(v)<=.5));
+  fingerprints.add(samples.length+':'+Array.from(samples.subarray(100,120)).join(','));
+ }assert.equal(fingerprints.size,15);
+});
+test('sound remains opt-in, reuses context/buffers, coalesces bubbled cues and bounds overlap',async()=>{
+ let count=0,time=1;const sources=[],buffers=[],fades=[];
+ const node=extra=>({connect(){},disconnect(){},...extra});
+ const param=()=>({value:0,cancelScheduledValues(){},setTargetAtTime(value,at,smoothing){fades.push([value,at,smoothing]);}});
+ globalThis.AudioContext=class{state='running';sampleRate=48000;destination={};constructor(){count++;}get currentTime(){return time;}
+ createGain(){return node({gain:param()});}createBiquadFilter(){return node({frequency:param(),Q:param()});}
+ createBuffer(_,length,rate){const samples=new Float32Array(length);const buffer={duration:length/rate,getChannelData:()=>samples};buffers.push(buffer);return buffer;}
+ createBufferSource(){const source=node({buffer:null,stops:[],start(){},stop(at){this.stops.push(at);}});sources.push(source);return source;}
  };
- configureSound(false,.2);playSound('click');await Promise.resolve();assert.equal(created,0);
- configureSound(true,.2);playSound('search');await Promise.resolve();assert.equal(created,0,'Enabling cannot bypass a user gesture');
- unlockSound();playSound('click');playSound('confirmation');playSound('click');await Promise.resolve();
- assert.equal(created,1);assert.equal(oscillators[0].frequency.initial,440,'The semantic confirmation wins over bubbled clicks');
- assert.ok(oscillators.some(o=>o.frequency.initial>1500),'Harmonic layers are present');
- assert.ok(sources.length>oscillators.length,'Filtered transient is present');assert.ok(sources.every(s=>s.stops.length===1),'Every source has a bounded lifetime');
- const count=sources.length;clock+=.01;playSound('error');await Promise.resolve();assert.equal(sources.length,count,'A rapid second event cannot pile up');
- clock+=.10;playSound('click');await Promise.resolve();assert.equal(sources.length,count,'A low-priority cue cannot interrupt a reward');
- clock+=.7;playSound('fuel');await Promise.resolve();assert.ok(sources.length>count);assert.ok(ramps.some(r=>r[0]===0&&r[2]===.008),'Replacing a cue fades its previous bus');
- unlockSound();assert.equal(created,1,'The audio context is reused');
- configureSound(false,.2);const muted=sources.length;playSound('notification');await Promise.resolve();assert.equal(sources.length,muted);
- clock+=1;configureSound(true,.2,true);await Promise.resolve();assert.equal(sources.length,muted,'Startup remains interaction-gated');
- unlockSound();await Promise.resolve();assert.equal(oscillators.at(-12).frequency.initial,146.83,'Optional welcome uses its own signature');
- const welcomed=sources.length;clock+=1;unlockSound();await Promise.resolve();assert.equal(sources.length,welcomed,'Welcome plays only once');
- configureSound(false,.2);
+ configureSound(false,.2);playSound('click');await Promise.resolve();assert.equal(count,0);
+ configureSound(true,.2);playSound('search');await Promise.resolve();assert.equal(count,0);
+ unlockSound();playSound('click');playSound('confirmation');playSound('click');await Promise.resolve();assert.equal(count,1);assert.equal(sources.length,1);assert.equal(sources[0].buffer.duration,renderCue('confirmation',48000).length/48000);
+ time+=.01;playSound('error');await Promise.resolve();assert.equal(sources.length,1);
+ time+=.10;playSound('click');await Promise.resolve();assert.equal(sources.length,1);
+ time+=.7;playSound('fuel');await Promise.resolve();assert.equal(sources.length,2);assert.ok(fades.some(f=>f[0]===0));assert.ok(sources.every(s=>s.stops.length));
+ time+=.7;playSound('fuel');await Promise.resolve();assert.equal(buffers.length,2,'Same cue reuses its generated buffer');
+ configureSound(false,.2);playSound('notification');await Promise.resolve();assert.equal(sources.length,3);
+ time+=1;configureSound(true,.2,true);await Promise.resolve();assert.equal(sources.length,3);unlockSound();await Promise.resolve();assert.equal(sources.length,4);
+ time+=1;unlockSound();await Promise.resolve();assert.equal(count,1);assert.equal(sources.length,4);configureSound(false,.2);
 });

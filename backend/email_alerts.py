@@ -19,7 +19,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, model_validator
 from .models import Fuel
 from .worker_lock import WorkerLock
-from .email_templates import render_email
+from .email_templates import render_email, format_email_body
 
 log = logging.getLogger('fuelscope.email')
 DAY = 86400
@@ -267,7 +267,7 @@ class EmailAlerts:
             body=row['body']+'\nSource: UK Government Fuel Finder. Open Government Licence v3.0.\nhttps://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/\nCheck the forecourt price before filling up.\nReport a discrepancy: https://www.fuel-finder.service.gov.uk/motorist/price-report\n'
         body+='\nUnsubscribe and delete this subscription:\n'+unsubscribe+'\n\nFuelScope is independent, free and advertisement-free. No tracking pixels.\n'
         try:
-            result=await self.delivery.send(row['email'],row['subject'],body,row['id'])
+            result=await self.delivery.send(row['email'],row['subject'],format_email_body(body),row['id'])
         except (httpx.HTTPError, ValueError):
             result='uncertain'
         with self.db.connect() as conn:

@@ -1,3 +1,104 @@
+# FuelScope automotive interface release - 3 December 2026
+
+## Completed
+
+- Identified and removed movement-time MapLibre resize calls, redundant camera jumps,
+  whole-layer marker clearing, per-row Intl formatter creation and avoidable station
+  renders. Reused marker instances by station/member identity, updating only changed
+  position, presentation and selection. Cluster work waits until movement settles.
+- Added fractional wheel/button zoom using Leaflet's public camera API. GL follows the
+  same camera without CSS canvas zoom transforms. Native touch zoom, UK constraints,
+  attribution, OSM fallback and the installed MapLibre v6 resolver API remain. Only
+  known missing circle/wood assets are resolved; unknown warnings are not suppressed.
+- Reused unchanged station/cluster records and memoised list rows/map/recommendation
+  calculations. Skipped repeat area-history parsing and saved-watch writes on unchanged
+  snapshots. Lazy-loaded secondary panels. Mobile sheet drag updates a transform in
+  animation frames, committing React/layout state only at snap points.
+- One shared 60-second visible/online refresh clock now handles tab visibility and
+  connectivity recovery. Removed the board's separate interval. Search and selected
+  off-list details refresh from cached backend APIs; out-of-order/older responses are
+  rejected. Prior viewport results stay visible with an updating label during panning;
+  fuel and area changes cannot reuse incompatible prices. Selected station/map/search
+  state survives polling. Only one UK board is mounted when its overlay is open.
+- Notifications now default to Activity with separate Price alerts and Email alerts
+  sections, compact rows, filters, unread/read/dismiss actions and a clear-history
+  confirmation. Removed the public test button and promotional empty-state copy.
+  Existing persistent event deduplication and independent comparison histories remain.
+- Replaced duplicate toast timers with one tested lifetime controller: 3/4/5.5/7.5-second
+  defaults, hover/focus/hidden-page pause, single exit and cleanup. Low-accuracy location
+  is still rejected; its concise inline message dismisses automatically and never
+  enters notification history. Offline/stale data remains in the persistent status area.
+- Refined header/search, prices, station actions, saved rows, details, calculator,
+  recommendations, notifications, settings and email surfaces. Fixed overlapping row
+  save/email controls. Fill estimates are a compact disclosure. Seven flat, restrained
+  palettes plus System are defined in themes.css; legacy preference keys migrate safely.
+  External self-hosted pre-paint bootstrap applies the theme without weakening CSP.
+- UK sign stays amber, with a finite low-intensity segment power-on sequence and keyed
+  affected-digit transitions. No invented digits or continuous blinking. Actual prices
+  remain the accessible text; partial-history labels and source timestamps are intact.
+- Original audio now uses cached, locally synthesised damped resonators, short filtered
+  contact noise, smooth envelopes and subtle early reflection. No external assets or
+  audio services. Semantic arbitration, mute/volume, interaction-gated startup, context
+  reuse and fading replacement remain. Settings includes a warning preview as well.
+- Email interface uses plain labels and constrained confirmation icons/wordmark. HTML
+  templates highlight exact prices and familiar fuel names; both HTML and plain text
+  format collection/retailer timestamps in Europe/London, with seconds and GMT/BST.
+  Added first-party tzdata for Windows/minimal Linux timezone availability. Existing
+  subscriptions, tokens, consent, expiry, 90-email budget, outbox and delivery behavior
+  remain unchanged. No real emails sent in this session.
+
+## Retailer artwork blocker
+
+All 12 existing locally credited assets remain. BP Helios, Shell Pecten and current
+Morrisons artwork were researched using official sources but suitable redistribution
+permission was not established. No invented/reconstructed or remotely hotlinked logos
+were added. The Shell wordmark and honest BP/Morrisons badges remain. Exact sources,
+restrictions and the action needed are in public/assets/brands/README.md.
+
+## Verification and limits
+
+- 47 frontend tests passed, including refresh recovery/coalescing, stale result rejection,
+  independent notification histories, toast timing/cleanup, stable marker identity,
+  fractional zoom convergence, known missing-image data, theme migration/bootstrap,
+  numerical 4.5:1 contrast for text/muted/accent on main surfaces, and audio generation/
+  scheduling/cache tests. Existing branding, direction, estimate, PWA and API tests pass.
+- 48 backend tests passed, including mocked email verification/unsubscribe/delivery,
+  original precision, GMT/BST transition boundaries, rate limits, history and deployment
+  rollback checks. TypeScript and the Vite production build pass.
+- Existing lazy MapLibre chunk-size warning and Starlette TestClient deprecation remain.
+- No connected browser/apps were available. No FPS, scrolling/zoom performance, real
+  marker alignment, touch gestures, visual animation, console/network browser traces,
+  audio listening or actual email client rendering claims are made. Pure logic and
+  generated audio-buffer tests do not substitute for those checks.
+- Required manual widths: 390, 768, 1280 and 1920 pixels. Check all themes, notification
+  sections, long station names, keyboard focus, mobile sheet scrolling at all three
+  heights, live WebGL zoom/pan/theme swaps, raster fallback and reduced motion.
+- The user reported successful production email verification/automatic alerts and
+  Google security review clearance on 3 December; these were not re-tested live here.
+- No production access, real emails, upstream collection, commit, push or deployment.
+  Filename-level Git review found no tracked credentials, databases, logs, private keys
+  or local tools. .env contents were not inspected. Google verification and CSP are
+  unchanged. All modified/new files are part of the local release.
+
+## Release steps
+
+No new environment variables. Keep production secrets, sender settings and subscription
+storage unchanged. Oracle update **is required** for the email format/tzdata changes.
+After review and an explicitly authorised Git push, Pages uses the existing frontend
+GitHub build integration. On Oracle, from the existing repository checkout:
+
+```bash
+git pull --ff-only
+sudo python3 scripts/update_oracle.py
+curl --fail --silent --show-error https://132.145.21.179/api/status
+```
+
+Use the exact rollback command printed by the update script. See ORACLE.md. Do not
+recreate the volume or infrastructure. For local Windows use, update the venv once
+with `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`, then use start.bat.
+
+---
+
 # FuelScope premium experience update - 2 December 2026
 
 ## Completed in this session

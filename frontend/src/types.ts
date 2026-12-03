@@ -38,8 +38,10 @@ export async function api<T>(path: string, signal?: AbortSignal, body?: unknown)
     clearTimeout(timeout);signal?.removeEventListener('abort',abort);
   }
 }
-export const money = (n: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(n);
+const currencyFormat=new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'});
+const ukDateFormat=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'});
+export const money=(n:number)=>currencyFormat.format(n);
 // Do not round official prices to one decimal; derived averages may be rounded separately.
 export const formatPrice = (n: number) => Number.isInteger(n) ? n.toFixed(1) : String(n);
-export const dateTime = (s: string | null) => s ? new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : 'Not yet available';
+export const dateTime=(s:string|null)=>s&&Number.isFinite(Date.parse(s))?ukDateFormat.format(new Date(s)):'Not yet available';
 export const stalePrice = (s: string) => Date.now() - new Date(s).getTime() > 86400000;

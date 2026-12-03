@@ -1,5 +1,6 @@
 import type { MapStyle } from './mapStyles';
-export const appearanceOptions = { system:'System default', light:'Classic Light', dark:'Midnight', amoled:'AMOLED Black', forest:'Emerald', arctic:'Arctic', sunset:'Sunset', aurora:'Aurora' } as const;
+export const appearanceOptions = { system:'System default', light:'Classic Light', dark:'Graphite', amoled:'AMOLED Black', forest:'British Racing Green', arctic:'Arctic', sunset:'Ember', aurora:'Aurora' } as const;
+export const themeAliases:Record<string,string>={purple:'aurora',graphite:'dark',midnight:'dark',emerald:'forest','racing-green':'forest',ember:'sunset'};
 export type Appearance = keyof typeof appearanceOptions;
 export type UserSettings = { appearance:Appearance; mapStyle:MapStyle; sound:boolean; startupSound:boolean; volume:number; litres:number };
 export const defaults:UserSettings = {appearance:'system',mapStyle:'auto',sound:false,startupSound:false,volume:.25,litres:50};
@@ -11,7 +12,8 @@ export function readSettings(store?:Store):UserSettings {
       const old=target.getItem('fuelscope-color-mode');
       return {...defaults,appearance:old==='dark'||old==='light'?old:'system'};
     }
-    return {appearance:raw.appearance==='purple'?'aurora':Object.hasOwn(appearanceOptions,raw.appearance)?raw.appearance:'system',mapStyle:['auto','street','light','dark','amoled'].includes(raw.mapStyle)?raw.mapStyle:'auto',sound:raw.sound===true,startupSound:raw.startupSound===true,volume:Number.isFinite(raw.volume)?Math.max(0,Math.min(1,raw.volume)):.25,litres:Number.isFinite(raw.litres)&&raw.litres>=1&&raw.litres<=200?raw.litres:50};
+    const appearance=themeAliases[raw.appearance]??raw.appearance;
+    return {appearance:Object.hasOwn(appearanceOptions,appearance)?appearance as Appearance:'system',mapStyle:['auto','street','light','dark','amoled'].includes(raw.mapStyle)?raw.mapStyle:'auto',sound:raw.sound===true,startupSound:raw.startupSound===true,volume:Number.isFinite(raw.volume)?Math.max(0,Math.min(1,raw.volume)):.25,litres:Number.isFinite(raw.litres)&&raw.litres>=1&&raw.litres<=200?raw.litres:50};
   } catch {return {...defaults};}
 }
 export function saveSettings(settings:UserSettings,store?:Store) {

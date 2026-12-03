@@ -3,7 +3,6 @@
 @tailwind utilities;
 
 :root { font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #192838; background: #f4f6f8; font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; --bg:#f4f6f8; --surface:#fff; --subtle:#f1f4f8; --text:#192838; --muted:#5f6e7d; --line:#e3e8ee; --blue:#1864d5; --blue-soft:#edf4ff; --green:var(--blue); --shadow:0 4px 24px #142b4a18; color-scheme:light; }
-:root[data-mode="dark"] { --bg:#0d131b; --surface:#151e29; --subtle:#1e2a38; --text:#edf3fa; --muted:#a6b5c6; --line:#2b394a; --blue:#78afff; --blue-soft:#203652; --shadow:0 4px 24px #0005; color-scheme:dark; color:var(--text); background:var(--bg); }
 * { box-sizing:border-box; }
 body { margin:0; }
 button, input, select { font:inherit; }
@@ -69,7 +68,6 @@ h3 { font-size:16px; font-weight:650; }
 .demo-notice, .data-warning { padding:11px 16px; background:#fff5df; color:#78500d; font-size:12px; line-height:1.5; }
 .demo-notice { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; }
 .data-warning button { text-decoration:underline; font-weight:600; padding:3px; }
-[data-mode="dark"] .demo-notice, [data-mode="dark"] .data-warning { background:#362c19; color:#f4cc83; }
 .station-list { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--line) transparent; position:relative; }
 .station-row { position:relative; border-bottom:1px solid var(--line); }
 .station-row.selected-row { background:var(--blue-soft); box-shadow:inset 3px 0 var(--blue); }
@@ -108,7 +106,6 @@ h3 { font-size:16px; font-weight:650; }
 .skeleton-row div { flex:1; height:52px; border-radius:8px; background:var(--subtle); }
 .map-wrap { grid-column:2; grid-row:2; position:relative; min-width:0; min-height:0; background:#e4eaf0; }
 .station-map { height:100%; width:100%; z-index:0; background:#e4eaf0; }
-[data-mode="dark"] .station-map { background:#192634; }
 /* Native cartographic colours; the map style is independent of the interface theme. */
 .leaflet-container { font-family:inherit; }
 .leaflet-control-attribution { font-size:10px; background:var(--surface)!important; color:var(--muted); padding:3px 6px!important; }
@@ -261,9 +258,6 @@ h3 { font-size:16px; font-weight:650; }
 @media (prefers-reduced-motion:reduce) { *, *::before, *::after { scroll-behavior:auto!important; transition:none!important; animation:none!important; } }
 /* Shared appearance tokens. Brand identity stays blue; surface palettes vary. */
 :root { --logo-bg:transparent; --action:#2169dc; --action-hover:#1759c1; --motion:180ms; }
-:root[data-mode="dark"], :root[data-mode="amoled"], :root[data-mode="forest"] { --logo-bg:#e8eef5; color-scheme:dark; }
-:root[data-mode="amoled"] { --bg:#000; --surface:#050505; --subtle:#151515; --text:#f4f6fa; --muted:#afb6c2; --line:#272727; --blue:#85b8ff; --blue-soft:#101f34; --shadow:0 4px 24px #0008; }
-:root[data-mode="forest"] { --bg:#0b1914; --surface:#12251e; --subtle:#1e352a; --text:#eef7f1; --muted:#abc4b4; --line:#304a3c; --blue:#89d6b3; --blue-soft:#214535; --shadow:0 4px 24px #0005; --action:#236647; --action-hover:#2c7957; }
 .primary { background:var(--action); }
 .primary:not(:disabled):hover { background:var(--action-hover); }
 .app-header,.station-pane,.search-controls,.overlay,.results-footer,.fuel-switch,.station-row,.cheapest-card { transition:background-color var(--motion),color var(--motion),border-color var(--motion),box-shadow var(--motion); }
@@ -363,7 +357,6 @@ button:not(:disabled):active,.primary:active { transform:translateY(1px); }
 .price-pin.selected { box-shadow:0 0 0 3px var(--blue-soft); }
 .uk-price-board { --led:var(--blue);margin:14px;padding:18px;background:var(--subtle);border-radius:14px; }
 .board-amber { --led:#d78b15; }.board-green { --led:#20985c; }.board-ice { --led:#167fba; }
-:root:not([data-mode="light"]):not([data-mode="arctic"]) .board-amber { --led:#ffc065; }:root:not([data-mode="light"]):not([data-mode="arctic"]) .board-green { --led:#65e9a0; }:root:not([data-mode="light"]):not([data-mode="arctic"]) .board-ice { --led:#8cdfff; }
 .uk-price-board header { display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:14px; }
 .uk-price-board header>div>span { font-size:8px;letter-spacing:2px;color:var(--muted); }.uk-price-board h2 { font-size:17px;margin-top:5px; }.uk-price-board select { font-size:11px;max-width:100px; }
 .board-fuel { display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0;border-top:1px solid var(--line); }
@@ -375,11 +368,6 @@ button:not(:disabled):active,.primary:active { transform:translateY(1px); }
 .board-note,.uk-price-board footer { font-size:10px;color:var(--muted);line-height:1.7;margin-top:12px; }
 @media(prefers-reduced-motion:reduce){.led-digits,.board-loading .led-digits{animation:none;}}
 :root { --success:#23764b;--warning:#93620e;--error:#b33d45;--info:var(--blue); }
-:root[data-mode="amoled"] { --bg:#000;--surface:#000;--subtle:#101010;--text:#f6f8fc;--muted:#b2bccb;--line:#282828;--logo-bg:#eef2f7; }
-:root[data-mode="arctic"] { --bg:#eaf4fa;--surface:#f8fcff;--subtle:#e1eef7;--text:#16324c;--muted:#506b7e;--line:#c7dbe8;--blue:#146e9e;--blue-soft:#d8ecf9;--action:#176d9e;--action-hover:#125a83;--logo-bg:transparent;color-scheme:light; }
-:root[data-mode="sunset"] { --bg:#21151c;--surface:#2c1e25;--subtle:#3b2830;--text:#fff1e9;--muted:#d7b6b1;--line:#57404a;--blue:#ffb484;--blue-soft:#50302a;--action:#9a4e39;--action-hover:#ad5a43;--logo-bg:#f5eee9;color-scheme:dark; }
-:root[data-mode="purple"] { --bg:#151124;--surface:#201a32;--subtle:#2e2544;--text:#f5f0ff;--muted:#bfb1d4;--line:#45385c;--blue:#c2a8ff;--blue-soft:#3a2b59;--action:#7252ba;--action-hover:#8160cb;--logo-bg:#f0ebf8;color-scheme:dark; }
-:root:not([data-mode="light"]):not([data-mode="arctic"]) { --success:#82dcad;--warning:#f0c16d;--error:#ff9aa4; }
 .theme-preview { position:relative;display:block;width:60px;height:40px;flex-shrink:0;overflow:hidden;border-radius:6px;border:1px solid #8795a655;background:#eef3fa; }
 .theme-preview i { position:absolute;top:4px;left:4px;right:4px;height:5px;background:#2169dc;border-radius:2px; }.theme-preview b { position:absolute;top:13px;bottom:4px;left:4px;width:18px;background:#ffffff;border-radius:2px; }.theme-preview em { position:absolute;top:13px;bottom:4px;left:26px;right:4px;background:#bfcfdc;border-radius:2px; }
 .swatch-dark { background:#151e29; }.swatch-dark b { background:#26384d; }.swatch-dark em { background:#3c5570; }

@@ -1,5 +1,10 @@
 ﻿# FuelScope alerts and email delivery
 
+Production status reported by the owner on 3 December 2026: verification and automatic
+target-price email delivery work. Do not disable that configuration or rotate signing
+secrets for this UI release. The default-disabled/setup instructions below apply to new
+installations. This development session used mocked delivery only.
+
 ## Local notification centre
 
 Notifications now include target-price events, saved station price changes, cheaper
@@ -35,7 +40,8 @@ records; the next visit starts with silent baselines.
 
 The activity centre provides independent category/unread filters, station badges,
 relative timestamps (exact timestamps on hover), individual read/dismiss actions and
-alert management. Email shortcuts in station details, saved rows and Cheapest Nearby
+alert management. Activity opens first; Price alerts and Email alerts have separate
+sections. Clearing history asks for confirmation. The public test button was removed. Email shortcuts in station details, saved rows and Cheapest Nearby
 prefill the station, fuel and search radius. The capability endpoint controls whether
 the subscription form is available. A network error has a retry state and is not
 misreported as delivery being disabled.
@@ -138,3 +144,11 @@ Official sources checked 1 December 2026:
 [free plan](https://help.brevo.com/hc/en-us/articles/208589409-About-Brevo-s-pricing-plans),
 [sender verification](https://help.brevo.com/hc/en-us/articles/208836149-Create-a-new-sender-From-name-and-From-email),
 [free sender rewriting](https://help.brevo.com/hc/en-us/articles/14925263522578-Comply-with-Gmail-Yahoo-and-Microsoft-s-requirements-for-email-senders).
+
+## 3 December presentation update
+
+Email delivery/security logic is unchanged. Messages now use familiar fuel labels,
+large exact price text, and Europe/London date/time presentation with GMT/BST in both
+HTML and plain text. tzdata supplies timezone rules on platforms without a system IANA
+database. Retailer and collection timestamps remain distinct; database values and
+signed verification/unsubscribe links are unchanged. No credentials need replacing.

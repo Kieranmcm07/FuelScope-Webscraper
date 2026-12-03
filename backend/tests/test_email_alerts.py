@@ -52,7 +52,7 @@ def test_verification_consent_expiry_and_deletion(tmp_path):
     a.action(token,'verify');a.action(token,'verify')  # idempotent, cannot create extra rules
     a.evaluate();a.evaluate()
     asyncio.run(a.deliver_one())
-    assert len(delivery.sent)==2 and 'Retailer updated: 2026-01-01' in delivery.sent[1][2]
+    assert len(delivery.sent)==2 and 'Retailer updated: 01 Jan 2026, 00:00:00 GMT' in delivery.sent[1][2]
     a.action(a.token(row['id'],'unsubscribe'),'unsubscribe')
     with db.connect() as c:
         for table in ['email_rules','email_outbox','email_observations']: assert c.execute('SELECT count(*) FROM '+table).fetchone()[0]==0
