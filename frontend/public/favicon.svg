@@ -1,6 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs><linearGradient id="pin" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#379bff"/><stop offset="1" stop-color="#1c56cf"/></linearGradient></defs>
-  <rect width="64" height="64" rx="14" fill="#0d1b2e"/>
+  <defs><linearGradient id="pin" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#3b9fff"/><stop offset="1" stop-color="#2356cb"/></linearGradient></defs>
   <path d="M32 7C20 7 11 16 11 28C11 41 32 57 32 57S53 41 53 28C53 16 44 7 32 7Z" fill="url(#pin)"/>
   <path d="M24 17H37V39H24ZM22 39H40V42H22Z" fill="#fff"/>
   <path d="M27 20H34V26H27Z" fill="#0d1b2e"/>

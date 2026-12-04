@@ -1,7 +1,7 @@
 import type {MapCluster} from './types.ts';
 export type MapPoint = { id: string; x: number; y: number; weight?:number };
 /** Grid clusters have fixed centres so adjacent markers cannot overlap. No station is omitted. */
-export function clusterPoints<T extends MapPoint>(points: T[], width = 104, height = 56): { x: number; y: number; points: T[] }[] {
+export function clusterPoints<T extends MapPoint>(points: T[], width = 104, height = 56, exact=false): { x: number; y: number; points: T[] }[] {
   const cells = new Map<string, { x: number; y: number; points: T[] }>();
   for (const point of points) {
     const col = Math.floor(point.x / width), row = Math.floor(point.y / height), key = `${col}:${row}`;
@@ -9,7 +9,7 @@ export function clusterPoints<T extends MapPoint>(points: T[], width = 104, heig
     cell.points.push(point); cells.set(key, cell);
   }
   // Singleton markers keep their exact coordinates; merge neighbouring cells whose icons collide.
-  const groups = [...cells.values()].map(c => c.points.length === 1 ? { ...c, x: c.points[0].x, y: c.points[0].y } : c);
+  const groups = [...cells.values()].map(c => c.points.length === 1 ? { ...c, x: c.points[0].x, y: c.points[0].y } : exact ? {...c,x:c.points.reduce((n,p)=>n+p.x,0)/c.points.length,y:c.points.reduce((n,p)=>n+p.y,0)/c.points.length} : c);
   let changed = true;
   while (changed) {
     changed = false;
@@ -29,6 +29,9 @@ export function clusterPoints<T extends MapPoint>(points: T[], width = 104, heig
 
 /** One dimension contract for both Leaflet icons and collision spacing (including outlines). */
 export function markerDimensions(mobile:boolean,single=true){return mobile?{width:single?104:96,height:38,gapX:116,gapY:50}:{width:140,height:48,gapX:152,gapY:70};}
+export function nearbyMarkerDimensions(priceOnly:boolean){return {width:priceOnly?76:102,height:36,gapX:priceOnly?86:112,gapY:46};}
+/** Local groups contain every station; show choices immediately. National samples still zoom. */
+export function immediateClusterChoices(local:boolean,count:number,members:number){return local&&count>1&&members===count;}
 /** Backend groups may contain only a sample of members. Never derive their count or minimum from that sample. */
 export function declutterServerClusters(groups:MapCluster[],project:(lat:number,lng:number)=>{x:number;y:number},unproject:(x:number,y:number)=>{lat:number;lng:number},mobile:boolean):MapCluster[]{
  const {gapX,gapY}=markerDimensions(mobile);

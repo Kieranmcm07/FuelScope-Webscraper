@@ -1,0 +1,88 @@
+/* Local search pins have a smaller matching collision footprint. */
+.leaflet-container .leaflet-marker-pane .nearby-pin{border-radius:18px}
+.leaflet-container .leaflet-marker-pane .nearby-pin .pin-content{height:100%;padding:2px 5px;gap:5px;font-size:15px}
+.leaflet-container .leaflet-marker-pane .nearby-pin .pin-content img{width:24px!important;height:24px!important;max-width:24px!important;max-height:24px!important;min-width:24px;flex-basis:24px;object-fit:contain}
+.nearby-pin .pin-brand-name{width:24px;min-width:24px;height:24px;flex-basis:24px;font-size:9px}.nearby-pin .pin-content>span{font-size:15px}
+.nearby-pin.cluster-pin .pin-content>span{font-size:11px}.nearby-pin.cluster-pin .pin-content>small{font-size:9px}.nearby-pin.price-only-pin .pin-content{justify-content:center}
+.cluster-choices{max-width:280px}.cluster-choice{padding:8px 0;border-bottom:1px solid var(--line)}
+.cluster-choices .cluster-choice-details{display:flex;width:100%;gap:10px;align-items:center;min-height:48px;text-align:left;padding:5px;background:none;color:var(--text)}
+.cluster-choice-details>span:last-child{min-width:0;overflow-wrap:anywhere;font-size:12px;font-weight:600}.cluster-choice small{display:block;font-size:11px;font-weight:400;margin-top:4px;color:var(--muted)}
+.cluster-choice-brand{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:6px;background:var(--logo-bg);color:#293440;font-size:10px}
+.cluster-choice-brand img{max-width:28px;max-height:28px;object-fit:contain}.cluster-choice>a{display:inline-flex;align-items:center;min-height:40px;margin-left:47px;color:var(--blue)!important;font-size:12px}
+
+/* One sliding indicator, updated from the actual overlay scroll position. */
+.settings-jumps{position:sticky}.settings-jumps:before{content:"";position:absolute;left:0;bottom:9px;width:var(--category-width,0px);height:2px;transform:translateX(var(--category-x,0px));background:var(--blue);transition:transform 180ms var(--ease-out),width 180ms var(--ease-out);pointer-events:none;border-radius:2px}
+.settings-jumps button:after{display:none}.settings-jumps button[aria-current]{background:transparent}
+
+/* Native inputs retain keyboard, labels, form state and focus behaviour. */
+input[type=checkbox]{appearance:none;display:inline-grid!important;place-items:center;vertical-align:middle;width:20px!important;height:20px!important;min-width:20px;flex:0 0 20px;border:1.5px solid var(--muted);border-radius:5px;background:var(--surface);padding:0!important;cursor:pointer;transition:background-color 160ms,border-color 160ms}
+input[type=checkbox]:before{content:"";width:9px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) scale(0);opacity:0;transition:transform 160ms var(--ease-out),opacity 120ms}
+input[type=checkbox]:checked{background:var(--action);border-color:var(--action)}input[type=checkbox]:checked:before{transform:rotate(-45deg) scale(1);opacity:1}
+input[type=checkbox]:disabled{opacity:.45;cursor:not-allowed}input[type=checkbox]:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+input[type=radio]{accent-color:var(--action)}input[type=number]{transition:border-color 160ms,box-shadow 160ms}input[type=number]:focus{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft)}
+.volume-setting input[type=range]{appearance:none;height:6px;border-radius:6px;background:linear-gradient(to right,var(--blue) var(--range-progress,15%),var(--line) var(--range-progress,15%));padding:0;cursor:pointer;min-width:0}
+.volume-setting input[type=range]::-webkit-slider-thumb{appearance:none;width:22px;height:22px;border-radius:50%;background:var(--elevated);border:2px solid var(--blue);box-shadow:0 2px 5px #0002;transition:box-shadow 160ms,transform 160ms}
+.volume-setting input[type=range]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;background:var(--elevated);border:2px solid var(--blue);transition:box-shadow 160ms,transform 160ms}
+.volume-setting input[type=range]:active::-webkit-slider-thumb{transform:scale(1.12);box-shadow:0 0 0 5px var(--blue-soft)}
+.volume-setting input[type=range]:active::-moz-range-thumb{transform:scale(1.12);box-shadow:0 0 0 5px var(--blue-soft)}
+.volume-percentage{display:inline-block;min-width:3ch;font-variant-numeric:tabular-nums}
+@media(forced-colors:active){input[type=checkbox]{appearance:auto}input[type=checkbox]:before{display:none}}
+
+/* Selectors match the installed Lucide markup, including internal paths/circles. */
+@media(prefers-reduced-motion:no-preference){
+ .volume-percentage{animation:control-value 120ms ease-out}
+ :is(button,a):active:not(:disabled)>svg.lucide{animation:icon-press 160ms ease-out}
+ @media(hover:hover) and (pointer:fine){
+  :is(button,a):hover:not(:disabled) .lucide-search{animation:icon-search 260ms ease-out}
+  :is(button,a):hover:not(:disabled) .lucide-bookmark{animation:scope-bookmark 260ms ease-out}
+  :is(button,a):hover:not(:disabled) .lucide-ellipsis circle{animation:icon-dot 300ms ease-in-out}
+  :is(button,a):hover .lucide-ellipsis circle:nth-child(2){animation-delay:50ms}:is(button,a):hover .lucide-ellipsis circle:nth-child(3){animation-delay:100ms}
+  :is(button,a):hover:not(:disabled) .lucide-car-front{animation:icon-suspension 300ms ease-out}
+  :is(button,a):hover:not(:disabled) .lucide-receipt{animation:icon-paper 260ms ease-out}
+  :is(button,a):hover:not(:disabled) .lucide-gauge path:first-child{transform-origin:12px 14px;animation:icon-needle 300ms ease-out}
+  :is(button,a):hover:not(:disabled) .lucide-fuel{animation:icon-suspension 260ms ease-out}
+  :is(button,a):hover:not(:disabled) .lucide-settings{animation:icon-gear 300ms ease-out}
+  :is(button,a):hover:not(:disabled) .lucide-bell{animation:scope-bell 280ms ease-out}
+  :is(button,a):hover:not(:disabled) .lucide-info{animation:icon-press 240ms ease-out}
+  :is(button,a):hover:not(:disabled) .lucide-trending-down{animation:icon-trend 260ms ease-out}
+  :is(button,a):hover:not(:disabled) .lucide-calculator{animation:icon-press 240ms ease-out}
+  :is(button,a):hover:not(:disabled) .lucide-database ellipse{animation:icon-dot 260ms ease-out}
+  :is(button,a):hover:not(:disabled) .lucide-arrow-left{animation:icon-back 260ms ease-out}
+  :is(button,a):hover:not(:disabled) .lucide-navigation{animation:icon-arrow 260ms ease-out}
+  :is(button,a):hover:not(:disabled) :is(.lucide-locate-fixed,.lucide-plus,.lucide-minus,.lucide-expand){animation:icon-press 260ms ease-out}
+  :is(button,a):hover:not(:disabled) .lucide-rotate-ccw{animation:icon-gear 280ms ease-out}
+  :is(button,a):hover:not(:disabled) .lucide-mail path{animation:icon-dot 260ms ease-out}
+  :is(button,a):hover:not(:disabled) .lucide-award{animation:scope-bookmark 260ms ease-out}
+ }
+}
+@keyframes icon-search{45%{transform:translate(1px,-2px) rotate(-7deg)}}@keyframes icon-dot{50%{transform:translateY(-2px)}}
+@keyframes icon-suspension{35%{transform:translateY(1px)}70%{transform:translateY(-1px)}}@keyframes icon-paper{50%{transform:translateY(-2px) rotate(-5deg)}}
+@keyframes icon-needle{50%{transform:rotate(18deg)}}@keyframes icon-gear{60%{transform:rotate(30deg)}}@keyframes icon-press{50%{transform:scale(.88)}}
+@keyframes icon-trend{50%{transform:translate(1px,1px)}}@keyframes icon-back{50%{transform:translateX(-3px)}}@keyframes icon-arrow{50%{transform:translate(2px,-2px)}}
+@keyframes control-value{from{opacity:.65}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.settings-jumps:before,input,input:before{transition:none!important}}
+
+/* Theme treatment tokens affect depth and materials, without changing layout. */
+.app-header,.search-controls{background:var(--surface-wash),var(--surface)}
+.station-pane{background:var(--sidebar-wash),var(--surface)}
+.cheapest-card,.savings-result{background:var(--card-wash),var(--subtle);border:1px solid var(--line);border-top-color:var(--panel-edge);border-radius:var(--feature-radius);box-shadow:var(--feature-shadow)}
+.overlay{border-top-color:var(--panel-edge);box-shadow:var(--feature-shadow)}
+.primary{border-radius:var(--control-radius);background-image:var(--button-wash);box-shadow:var(--control-shadow)}
+.secondary,.personal-fields input,.personal-fields select,.personal-label input,.personal-label select{border-radius:var(--control-radius);background-color:var(--subtle);box-shadow:var(--control-shadow)}
+.search-form,.fuel-switch{background:var(--subtle);box-shadow:var(--control-shadow)}
+.fuel-switch button.active,.desktop-nav button.active,.mobile-nav button.active{background:var(--nav-fill);color:var(--blue)}
+.more-menu button{border-radius:var(--control-radius)}
+.price-pin{background:var(--surface-wash),var(--surface);border-color:var(--panel-edge)}
+.appearance-options .theme-preview{width:78px;height:44px;background:var(--surface-wash),var(--surface);border-radius:var(--control-radius);border-color:var(--line);box-shadow:var(--control-shadow)}
+.theme-preview>svg{display:block;width:100%;height:100%}.preview-nav,.preview-marker{fill:var(--blue)}.preview-card{fill:var(--subtle);stroke:var(--line)}.preview-road{stroke:var(--muted);stroke-width:1.5;opacity:.55}.preview-price{stroke:var(--accent-2);stroke-width:2}
+@media(hover:hover) and (pointer:fine){.more-menu button:hover{background:var(--card-wash),var(--subtle)}}
+@media(prefers-reduced-motion:no-preference){.app-header,.search-controls,.station-pane,.overlay-inner,.primary,.secondary,.more-menu button,.personal-fields input,.personal-fields select{transition:background-color 180ms,color 180ms,border-color 180ms,box-shadow 180ms}}
+
+.toolbar-drive{display:none;position:absolute;right:20px;top:50%;transform:translateY(-50%);width:190px;height:48px;pointer-events:none;overflow:hidden}
+.toolbar-drive.drive-visible{display:block}.toolbar-drive svg{width:100%;height:100%}
+@media(prefers-reduced-motion:no-preference){
+ .drive-road{animation:drive-road 1.6s linear infinite}.drive-wheel{transform-box:fill-box;transform-origin:center;animation:drive-wheel 1.2s linear infinite}.drive-car{animation:drive-cruise 5s ease-in-out infinite}
+ .toolbar-drive :is(.drive-road,.drive-wheel,.drive-car){animation-play-state:paused}.toolbar-drive.drive-awake.drive-visible :is(.drive-road,.drive-wheel,.drive-car){animation-play-state:running}
+}
+@keyframes drive-road{to{stroke-dashoffset:44}}@keyframes drive-wheel{to{transform:rotate(360deg)}}@keyframes drive-cruise{50%{transform:translateX(9px)}}
+@media(max-width:1200px){.toolbar-drive.drive-visible{display:none}}

@@ -43,11 +43,24 @@ function synthesise({kind,level,preview}:Request){
  retire();last=now;const source=context.createBufferSource(),bus=context.createGain();source.buffer=buffer;bus.gain.value=level*cueLevel(kind);source.connect(bus);bus.connect(master);source.start(now);source.stop(now+buffer.duration+.01);
  const timer=setTimeout(()=>{source.disconnect();bus.disconnect();if(active?.source===source)active=null;},buffer.duration*1000+60);active={source,bus,end:now+buffer.duration,rank:priority[kind],preview,kind,timer};
 }
-export function interactionSound(target:EventTarget|null){
- if(!(target instanceof Element))return;const control=target.closest('button,a,summary');
- if(!control||control.closest('[data-sound="none"]')||control.getAttribute('aria-disabled')==='true'||control.hasAttribute('disabled')||control.getAttribute('aria-pressed')==='true')return;
+/** Resolve semantic feedback without changing any playback gain or preferences. */
+export function interactionCue(control:Element,phase:'click'|'change'='click'):Sound|null {
+ if(control.closest('[data-sound="none"],[inert]')||control.matches(':disabled,[aria-disabled="true"]'))return null;
  const semantic=control.getAttribute('data-sound');
- // Only meaningful, explicitly tagged controls or navigation get delegated audio.
- // Component-specific actions retain their existing cues; ordinary clicks stay quiet.
- if(semantic&&semantic in priority)playSound(semantic as Sound);else if(control.closest('nav')&&!control.classList.contains('active'))playSound('navigation');
+ if(phase==='change')return control.matches('select,input[type="checkbox"],input[type="radio"]')?'pop':null;
+ if(control.matches('input,select')||control.closest('.fuel-switch')&&control.getAttribute('aria-pressed')==='true')return null;
+ if(control.closest('nav')&&(control.classList.contains('active')||control.hasAttribute('aria-current')))return null;
+ if(semantic&&semantic in priority)return semantic as Sound;
+ if(control.matches('summary'))return control.parentElement?.hasAttribute('open')?'close':'open';
+ if(control.hasAttribute('aria-expanded'))return control.getAttribute('aria-expanded')==='true'?'close':'open';
+ if(control.closest('nav,.more-menu'))return 'navigation';
+ if(control.matches('a')&&!control.hasAttribute('href'))return null;
+ return 'click';
+}
+const soundedEvents=new WeakSet<Event>();
+export function interactionSound(target:EventTarget|null,event?:Event,phase:'click'|'change'='click'){
+ if(!(target instanceof Element)||event&&soundedEvents.has(event))return;
+ const control=target.closest('button,a,summary,input,select');if(!control)return;
+ const cue=interactionCue(control,phase);if(!cue)return;
+ if(event)soundedEvents.add(event);playSound(cue);
 }

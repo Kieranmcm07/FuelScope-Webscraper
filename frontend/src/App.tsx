@@ -9,7 +9,9 @@ import StationMap from './components/StationMap';
 import {directionsUrl,cheapestEligible} from './recommendations';
 import {readFilters,stationRequest,ukViewport,type Filters} from './searchState';
 import BottomSheet from './components/BottomSheet';
+import ToolbarDrive from './components/ToolbarDrive';
 import CreatorLink from './components/CreatorLink';
+import {beginRange,finishRange,numberStepFeedback} from './formFeedback';
 import {resultRows} from './uiInteractions';
 import {haptic} from './haptics';
 import {useMobileViewport} from './useMobileViewport';
@@ -159,9 +161,9 @@ export default function App() {
   function addAlert(rule:PriceAlert){setAlerts(prev=>{const existing=prev.find(a=>a.id===rule.id);return [...prev.filter(a=>a.id!==rule.id),existing?.threshold===rule.threshold?{...existing,paused:rule.paused??existing.paused}:rule].slice(-30);});notify('Price alert set',`${rule.stationName}: below ${rule.threshold}p/l ${fuelName[rule.fuel]}. Checks while FuelScope is open.`,false,'success');playSound('confirmation');}
   useEffect(() => {
     document.documentElement.dataset.mode = mode;
-    const colours={light:'#fafbf9',dark:'#1b1f22',amoled:'#000000',forest:'#14231d',arctic:'#f4f8fa',sunset:'#22211e',aurora:'#1c2430'};
-    document.documentElement.style.backgroundColor=colours[mode];
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',colours[mode]);
+    const colour=getComputedStyle(document.documentElement).getPropertyValue('--surface').trim();
+    document.documentElement.style.backgroundColor=colour;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',colour);
   }, [mode]);
   useEffect(() => {
     const ctrl = new AbortController();
@@ -263,7 +265,7 @@ export default function App() {
   const unavailable = !status?.last_success && status && !demo;
   const staleSnapshot=status?.stale || (!!status?.last_success && Date.now()-new Date(status.last_success).getTime()>15*60*1000 && !demo);
 
-  return <div className="app-shell" onPointerDownCapture={unlockSound} onKeyDownCapture={unlockSound} onClick={e=>interactionSound(e.target)}>
+  return <div className="app-shell" onPointerDownCapture={e=>{unlockSound();beginRange(e.target);}} onPointerUp={e=>finishRange(e.target)} onKeyDownCapture={e=>{unlockSound();if(!e.repeat)beginRange(e.target);}} onKeyUp={e=>{finishRange(e.target);numberStepFeedback(e.target,e.key);}} onClick={e=>interactionSound(e.target,e.nativeEvent)} onChange={e=>interactionSound(e.target,e.nativeEvent,'change')}>
     <a className="skip-link" href="#station-results">Skip to station results</a>
     <header className="app-header">
       <a className="brand" href="#" onClick={e => { e.preventDefault(); navigate('search'); }} aria-label="FuelScope search"><span className="brand-icon"><FuelIcon size={21}/></span>FuelScope</a>
@@ -272,12 +274,13 @@ export default function App() {
     </header>
     <main className="search-workspace">
       <section className="search-controls" aria-label="Search and filters">
-        <div className="search-line"><form className="search-form" onSubmit={search}><Search size={19}/><input ref={searchInput} type="search" enterKeyHint="search" autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-label="Town or UK postcode" placeholder={location ? location.name : 'Town or postcode'} value={query} onChange={e => setQuery(e.target.value)} minLength={2} maxLength={120}/><button type="submit" aria-label="Search location" disabled={searching || query.trim().length < 2}>{searching ? '…' : <ChevronRight size={20}/>}</button></form><button className="locate-button icon-button" title="Use my location" aria-label={locating ? 'Finding your location' : 'Use my location'} disabled={locating} onClick={locate}><LocateFixed size={21}/><span>{locating ? 'Locating…' : 'My location'}</span></button></div>
+        <div className="search-line"><form className="search-form" onSubmit={search}><Search size={19}/><input ref={searchInput} type="search" enterKeyHint="search" autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-label="Town or UK postcode" placeholder={location ? location.name : 'Town or postcode'} value={query} onChange={e => setQuery(e.target.value)} minLength={2} maxLength={120}/><button data-sound="none" type="submit" aria-label="Search location" disabled={searching || query.trim().length < 2}>{searching ? '…' : <ChevronRight size={20}/>}</button></form><button data-sound="none" className="locate-button icon-button" title="Use my location" aria-label={locating ? 'Finding your location' : 'Use my location'} disabled={locating} onClick={locate}><LocateFixed size={21}/><span>{locating ? 'Locating…' : 'My location'}</span></button></div>
         <div className="filter-line"><div className="fuel-switch" aria-label="Fuel type">{(['E10','E5','B7_STANDARD'] as Fuel[]).map(f => <button key={f} className={fuel === f ? 'active' : ''} aria-pressed={fuel === f} title={fuelName[f]} data-sound="fuel" onClick={() => {if(f!==fuel)setFuel(f);}}>{f === 'B7_STANDARD' ? 'Diesel' : f}<span>{f === 'E10' ? 'Unleaded' : f === 'E5' ? 'Super' : 'B7'}</span></button>)}</div><label className="filter-select"><span className="sr-only">Search radius</span><select aria-label="Search radius" disabled={isSaved} value={radius} onChange={e => setRadius(Number(e.target.value))}>{[1,3,5,10,25,50].map(r => <option key={r} value={r}>{r} {r === 1 ? 'mile' : 'miles'}</option>)}</select></label></div>
+        <ToolbarDrive/>
         {places.length > 0 && <div className="search-results"><div className="search-results-title">Choose a location<button className="icon-button" onClick={() => setPlaces([])} aria-label="Close location results"><X size={17}/></button></div>{places.map((p, i) => <button key={i} onClick={() => chooseArea({...p, source: 'search'})}><MapPin size={17}/>{p.name}</button>)}</div>}
         {searchError && <div className="search-message"><Toast key={searchError} notice={{id:searchError,title:'Location search',message:searchError,created:'',read:true,kind:'warning'}} onDismiss={()=>setSearchError('')} inline compact/></div>}
       </section>
-      <StationMap stations={data?.stations || noStations} location={location} radius={radius} selected={selected} onSelect={selectStation} tileUrl={status?.tile_url || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'} onLocate={mapLocate} locating={locating} clusters={!location&&!isSaved?data?.clusters:undefined} onViewport={setViewport} onResetUK={mapReset} mapStyle={settings.mapStyle==='auto'?((mode==='light'||mode==='arctic')?'light':mode==='amoled'?'amoled':'dark'):settings.mapStyle} cartoKey={cartoKey}/>
+      <StationMap demo={!!demo} stations={data?.stations || noStations} location={location} radius={radius} selected={selected} onSelect={selectStation} tileUrl={status?.tile_url || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'} onLocate={mapLocate} locating={locating} clusters={!location&&!isSaved?data?.clusters:undefined} onViewport={setViewport} onResetUK={mapReset} mapStyle={settings.mapStyle==='auto'?((mode==='light'||mode==='arctic')?'light':mode==='amoled'?'amoled':'dark'):settings.mapStyle} cartoKey={cartoKey}/>
       <BottomSheet mapFocus={location?.source==='device'?location:undefined} preview={location&&!isSaved?recommendation:null} warning={!online?'Offline / last loaded prices':unavailable?'Prices unavailable':staleSnapshot?'Collection delayed':undefined} revealKey={isSaved?'saved':location?`${location.latitude},${location.longitude}`:'search'} title={sheetTitle} lowest={data?.cheapest?.price} demo={!!demo}>
         <div className="results-heading"><div><h1>{isSaved ? 'Saved stations' : location?'Nearby stations':'Explore UK stations'}{data && <span className="result-count">{data.count}</span>}</h1><p>{location ? <><MapPin size={12}/>{location.name}{location.source === 'device' && ` · ±${Math.round(location.accuracy || 0).toLocaleString()} m`}<button className="clear-area" onClick={() => chooseArea(null)} aria-label="Clear saved search area" title="Clear area"><X size={12}/></button></> : 'Browse the map or search a town or postcode'}</p></div><label className="sort-label"><ArrowDownUp size={15}/><select aria-label="Sort stations" value={location?sort:'price'} onChange={e => setSort(e.target.value as Filters['sort'])}><option value="price">Price</option><option value="distance" disabled={!location}>Distance</option></select></label></div>
         <div className="list-notices" aria-live="polite">

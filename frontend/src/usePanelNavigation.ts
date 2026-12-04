@@ -9,7 +9,7 @@ export function usePanelNavigation<T extends string>() {
     addEventListener('popstate',pop);return()=>removeEventListener('popstate',pop);
   },[]);
   const open=useCallback((panel:T|null)=>{
-    if(panel===null){if(current.current.length){playSound('close');history.go(-current.current.length);}return;}
+    if(panel===null){if(current.current.length){history.go(-current.current.length);}return;}
     if(current.current.at(-1)===panel)return;
     const next=[...current.current,panel];history.pushState({...history.state,fuelscopePanels:next},'');setDirection('forward');setStack(next);playSound('open');
   },[]);

@@ -1,3 +1,59 @@
+# Advanced interaction polish - 4 December 2026
+
+- Nearby searches use compact 102x36 logo/price or 76x36 price-only markers, depending
+  on zoom/density. Collision spacing matches icon dimensions; local grid groups use
+  actual member centres rather than fixed cell centres. Every member remains present.
+  Complete local clusters open their station selector on the first click, with retailer
+  badges/logos, exact prices, straight-line distances, details and Directions. Popup
+  dimensions/pan padding account for mobile controls and sheet. Demo directions omitted.
+  National server clustering, UK bounds, selected radius, existing initial radius fit,
+  manual camera movement and five-minute collection remain unchanged. No new APIs.
+- Delegated sound coverage now includes ordinary enabled buttons, navigation, More,
+  disclosures, dropdown changes and checkbox/radio changes. Event identity prevents
+  duplicate Leaflet/React delegation; existing priority coalescing prefers explicit
+  action cues. Close sounds occur at the close request, not again after history exit.
+  Typing/range input stays silent; a changed slider can sound once on release/key-up.
+  Search/location retain completion cues. Preview buttons remain explicit auditions.
+  No gain, volume, palette, master/category mute or default preference changes.
+- Settings tracks sections within .overlay-content using a single scheduled frame,
+  passive scroll listener and ResizeObserver, all cleaned up. It handles short final
+  sections, moves a shared indicator and reveals the active category horizontally.
+  Category clicks still scroll/focus locally without URL or history changes.
+- Audited installed Lucide output (including ellipsis circles and gauge paths).
+  Added bounded hover/press motions for primary/More/navigation/map/action icons.
+  Hover effects require hover/fine-pointer support; reduced motion remains respected.
+- Native checkboxes have animated checks/backgrounds, retained labels/keyboard/focus
+  and forced-colour fallback. Volume has a filled track, themed thumb and immediate
+  percentage feedback. Number inputs retain immediate values with focus and keyboard
+  step feedback; no fabricated/interpolated fuel prices.
+- Existing theme keys/persistence retained. Added material/depth/radius/edge/control
+  tokens across headers, panels, recommendations, navigation, markers and forms.
+  Forest uses neutral luxury surfaces/champagne accents; Ember uses warm charcoal,
+  copper and restrained violet; other palettes retain their individual directions.
+  Previews share actual palette tokens. Runtime browser theme-colour now reads CSS,
+  fixing its stale hardcoded colours relative to the pre-paint script. AMOLED stays black.
+- Browser favicon SVG/16px/32px PNG now transparent with the original pump/pin symbol.
+  PWA maskable and Apple icons keep opaque backgrounds; fixed resampling edge alpha.
+  Verified corner alpha is 0 for browser favicons and 255 for maskable/Apple PNGs.
+- Added original decorative SVG toolbar car/road/pump. It is absolutely positioned only
+  when measured spare desktop space exceeds 220px and width exceeds 1200px. It never
+  shifts controls, is hidden on mobile, pauses in hidden tabs, and respects reduced
+  motion. It does not report a journey, live status or collection progress. Existing
+  creator and About animations remain unchanged.
+- Validation: 89 frontend tests passed; TypeScript and production build passed. New
+  tests cover scroll/last-section/navigation-strip decisions, local collision/member
+  preservation, one-click cluster policy, sound coverage/delegation/slider release,
+  transparency sources and control/motion constraints. Existing national map, sound
+  categories, notification deduplication, theme migration/contrast, geometry and SSR
+  component tests passed. Initial new test import failure corrected before final run.
+- No connected browser available: no live desktop/mobile screenshot, gesture, physical
+  audio/haptic or end-to-end popup testing claimed. Existing large vector-map bundle
+  warning remains. Optional Motorsport/Classic Dashboard themes not added. The initial
+  radius-fit camera behaviour was deliberately retained rather than cropping results.
+- Frontend only. No backend/Oracle, database/history, credentials, email delivery,
+  collection schedule, upstream requests, security policy or Search Console changes.
+  No push or deployment. No Oracle redeployment required.
+
 # Small maintenance pass - 4 December 2026
 
 - Inspected scripts/update_oracle.py: no archive retention existed. Added conservative
