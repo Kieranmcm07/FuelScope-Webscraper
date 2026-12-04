@@ -1,3 +1,34 @@
+# Small maintenance pass - 4 December 2026
+
+- Inspected scripts/update_oracle.py: no archive retention existed. Added conservative
+  post-success retention: keep 30 days plus the newest seven recognised completed
+  archives; retain every backup referenced by an existing rollback container or
+  container image. Preserve legacy/incomplete/unrecognised archives, symlinks, hard
+  links and Docker mount paths. No recursive deletion, container/image pruning or
+  live-volume operations. Inventory failures prevent cleanup. Cleanup failures do
+  not roll back a healthy deployment.
+- Added read-only --backup-retention-report and explicit --prune-backups commands.
+  Old rollback containers and their archives can still accumulate intentionally;
+  retiring them remains manual. Existing legacy archives are not automatically deleted.
+- Reviewed App refresh effects, the shared refresh clock, UKPriceBoard and PriceChart
+  request cleanup. Notifications editor already fetches only when open; alert monitoring
+  is separate required work. Interval, visibility/online listeners and inspected
+  request controllers have cleanup. No confirmed redundant request/leak warranted
+  changing frontend behaviour within this small maintenance scope.
+- No console issue was reproduced; browser profiling and a wider warning audit were
+  not attempted. No frontend, design, sound, animation, map, theme or icon changes.
+- Existing functionality remains Smart Savings, local Garage/refuel tracking/quiz,
+  opt-in haptics, live comparison/maps, local alerts and server email subscriptions.
+  Current UX fixes and icon/theme work are recorded in the previous entries below.
+- Validation: 5 deployment-script tests passed with mocked Docker, covering update
+  failure rollback, retention references, recent archives, mounted/unknown/legacy
+  preservation, dry-run and fail-closed inventory. Initial sandbox test attempt hit
+  Windows temp-directory permissions; rerun outside the sandbox passed. No Docker
+  commands, real deletions or deployment were performed against Oracle.
+- Backend application, credentials, database history, security policies and email
+  functionality unchanged. No image redeployment/restart needed; update the maintenance
+  script in the Oracle checkout when ready. See docs/ORACLE.md. No commit/push/deploy.
+
 # Premium interaction and bug fixes - 3 December 2026
 
 - Settings category links previously changed the URL fragment, creating browser

@@ -6,6 +6,7 @@ import argparse
 import datetime
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -13,6 +14,63 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+
+def prune_backups(report_only=False, now=None):
+    """Prune only recognised, completed, unreferenced archives; never Docker data.
+
+    Legacy/incomplete archives and archives belonging to retained containers stay.
+    Docker inspection failure must fail closed, before any filesystem deletion.
+    """
+    base = ROOT/'backups'
+    if not base.exists() or base.is_symlink():
+        return []
+    rows = docker('ps', '-a', '--format', '{{.Names}}\t{{.Image}}', capture=True).splitlines()
+    containers, images = set(), set()
+    for row in rows:
+        parts = row.split('\t')
+        if len(parts) != 2:
+            raise RuntimeError('Backup retention skipped: container inventory is incomplete.')
+        containers.add(parts[0]); images.add(parts[1])
+    if 'fuelscope' not in containers:
+        raise RuntimeError('Backup retention skipped: fuelscope container is absent.')
+    mounts = []
+    for line in docker('inspect', '--format', '{{json .Mounts}}', *sorted(containers), capture=True).splitlines():
+        mounts.append(json.loads(line))
+    if len(mounts) != len(containers):
+        raise RuntimeError('Backup retention skipped: mount inventory is incomplete.')
+    sources = [Path(m['Source']).resolve() for group in mounts for m in group if m.get('Source')]
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    archives = []
+    for directory in base.iterdir():
+        if directory.is_symlink() or not directory.is_dir() or not re.fullmatch(r'\d{8}T\d{6}Z', directory.name):
+            continue
+        resolved = directory.resolve()
+        if resolved.parent != base.resolve() or any(resolved == p or resolved in p.parents or p in resolved.parents for p in sources):
+            continue
+        files = list(directory.iterdir())
+        if not files or any(p.is_symlink() or not p.is_file() or p.stat().st_nlink != 1 or (p.name != 'deployment.json' and p.suffix not in ('.db', '.sqlite', '.sqlite3')) for p in files):
+            continue
+        try:
+            info = json.loads((directory/'deployment.json').read_text())
+            stamp = datetime.datetime.strptime(directory.name, '%Y%m%dT%H%M%SZ').replace(tzinfo=datetime.timezone.utc)
+        except (ValueError, OSError):
+            continue
+        if not isinstance(info, dict) or info.get('healthy') is not True or info.get('container') != 'fuelscope' or info.get('rollback') != 'fuelscope-rollback-'+directory.name or info.get('image') != 'fuelscope:release-'+directory.name:
+            continue
+        archives.append((stamp, directory, info, files))
+    archives.sort(key=lambda item: item[0], reverse=True)
+    removed = []
+    for index, (stamp, directory, info, files) in enumerate(archives):
+        if index < 7 or now-stamp <= datetime.timedelta(days=30) or info['rollback'] in containers or info['image'] in images:
+            continue
+        if not report_only:
+            # No recursive removal: only the validated archive files above.
+            for path in files:
+                path.unlink()
+            directory.rmdir()
+        removed.append(directory.name)
+    print(('Eligible backup archives: ' if report_only else 'Pruned backup archives: ')+str(len(removed)))
+    return removed
 
 def docker(*args, capture=False):
     return subprocess.run(['docker', *args], check=True, text=True,
@@ -147,14 +205,28 @@ assert count, 'No SQLite database found in the expected volume'
     print('Healthy update. Backup and rollback metadata: '+str(record))
     print('Rollback: sudo python3 scripts/update_oracle.py --rollback '+str(record))
     print('Previous container is stopped with automatic restart disabled. No simultaneous collectors.')
+    # Only completed deployments participate in automatic retention. Keep failed and
+    # legacy backups for manual review. Cleanup failure must not undo a healthy update.
+    try:
+        metadata = json.loads(record.read_text())
+        metadata['healthy'] = True
+        record.write_text(json.dumps(metadata, indent=2))
+        prune_backups()
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError):
+        print('Healthy deployment retained. Backup retention skipped or incomplete; review backups manually.')
 
 if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--rollback',metavar='DEPLOYMENT_JSON')
+    actions=parser.add_mutually_exclusive_group()
+    actions.add_argument('--rollback',metavar='DEPLOYMENT_JSON')
+    actions.add_argument('--backup-retention-report',action='store_true',help='Report eligible old archives without deleting or deploying.')
+    actions.add_argument('--prune-backups',action='store_true',help='Apply conservative archive retention without deploying.')
     options=parser.parse_args()
     os.umask(0o077)
     try:
         if options.rollback: rollback(options.rollback)
+        elif options.backup_retention_report: prune_backups(report_only=True)
+        elif options.prune_backups: prune_backups()
         else: update()
     except (subprocess.CalledProcessError, RuntimeError, OSError) as error:
         # CalledProcessError may contain env-bearing command details: never print it.

@@ -82,3 +82,37 @@ present. Do not change your working proxy without validating `sudo nginx -t` fir
 `backups/`, `.env`, SQLite files, logs, local tools and virtual environments are excluded
 from Git/archive exports. `.dockerignore` permits only backend code and requirements
 in the image build context. The PWA continues not to cache fuel prices as current data.
+
+
+## Conservative backup retention
+
+After a healthy update, the script marks that deployment archive as completed and
+runs retention. It keeps all recognised successful archives from the past 30 days
+and at least the newest seven. It also keeps every archive whose rollback container
+or release image is referenced by any existing container, including stopped ones.
+No Docker containers, images or volumes are removed by retention.
+
+Legacy backups without the completion marker, failed/incomplete backups, unknown
+files, nested directories, symlinks, hard-linked files and mounted data paths are
+left alone. Docker inventory must succeed before any cleanup. Only validated archive
+files directly under `backups/<timestamp>/` can be removed; there is no recursive
+filesystem deletion. A cleanup failure does not undo a healthy deployment.
+
+**Retained rollback containers can keep their backups indefinitely.** This policy
+is deliberately not a hard disk-space cap. Existing legacy archives and deliberately
+retained rollback containers still need a separate manual review; do not remove them
+merely to make the retention count smaller.
+
+After updating the script in your existing Oracle checkout, these commands do not
+build, restart or deploy the backend:
+
+```bash
+# Read-only count of eligible old archives:
+sudo python3 scripts/update_oracle.py --backup-retention-report
+# Apply the same conservative policy explicitly:
+sudo python3 scripts/update_oracle.py --prune-backups
+```
+
+No Oracle image rebuild or application restart is required for this maintenance
+change. Future approved deployments use retention automatically. These commands
+were tested with mocked Docker calls only, not executed on the live server.

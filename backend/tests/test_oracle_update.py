@@ -1,6 +1,8 @@
 ﻿import importlib.util
 from pathlib import Path
 import pytest
+import datetime
+import json
 
 spec=importlib.util.spec_from_file_location('oracle_update',Path(__file__).parents[2]/'scripts/update_oracle.py')
 module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
@@ -20,3 +22,59 @@ def test_update_stops_collector_before_new_container_and_rolls_back_on_failed_he
     create=next(c for c in calls if c[0]=='create')
     assert 'DATA_DIR=/data' in create and 'FUEL_MODE=live' in create
     assert next(c for c in calls if c[0]=='exec')[4].find('original.backup(copy)')>=0
+
+
+def archives(tmp_path, monkeypatch, retained=(), mounted=()):
+    monkeypatch.setattr(module, 'ROOT', tmp_path)
+    names = [('fuelscope', 'fuelscope:current'), *retained]
+    def docker(*args, **kwargs):
+        if args[0] == 'ps':
+            return '\n'.join(name+'\t'+image for name, image in names)
+        assert args[:3] == ('inspect', '--format', '{{json .Mounts}}')
+        return '\n'.join(json.dumps([{'Source': str(p)} for p in mounted]) for _ in names)
+    monkeypatch.setattr(module, 'docker', docker)
+    result = []
+    for day in range(1, 11):
+        stamp = f'202601{day:02}T000000Z'
+        path = tmp_path/'backups'/stamp
+        path.mkdir(parents=True)
+        (path/'prices.sqlite3').write_bytes(b'test archive, not a live database')
+        (path/'deployment.json').write_text(json.dumps({'healthy':True, 'container':'fuelscope', 'rollback':'fuelscope-rollback-'+stamp, 'image':'fuelscope:release-'+stamp}))
+        result.append(path)
+    return result
+
+
+NOW = datetime.datetime(2026, 12, 4, tzinfo=datetime.timezone.utc)
+
+
+def test_retention_preserves_latest_seven_and_all_container_or_image_rollback_references(tmp_path, monkeypatch):
+    paths = archives(tmp_path, monkeypatch, retained=[('fuelscope-rollback-20260101T000000Z', 'old'), ('another-retained', 'fuelscope:release-20260102T000000Z')])
+    assert module.prune_backups(report_only=True, now=NOW) == [paths[2].name]
+    assert all(p.exists() for p in paths)
+    assert module.prune_backups(now=NOW) == [paths[2].name]
+    assert all(p.exists() for p in paths if p != paths[2])
+
+
+def test_retention_never_touches_mounted_legacy_or_unrecognised_contents(tmp_path, monkeypatch):
+    mounted = tmp_path/'backups'/'20260101T000000Z'
+    paths = archives(tmp_path, monkeypatch, mounted=[mounted])
+    metadata = json.loads((paths[1]/'deployment.json').read_text())
+    del metadata['healthy']
+    (paths[1]/'deployment.json').write_text(json.dumps(metadata))
+    (paths[2]/'do-not-delete.txt').write_text('unknown content')
+    assert module.prune_backups(now=NOW) == []
+    assert all((p/'prices.sqlite3').exists() for p in paths)
+
+
+def test_retention_keeps_every_recent_backup_even_beyond_seven(tmp_path, monkeypatch):
+    paths = archives(tmp_path, monkeypatch)
+    assert module.prune_backups(now=datetime.datetime(2026, 1, 20, tzinfo=datetime.timezone.utc)) == []
+    assert all(p.exists() for p in paths)
+
+
+def test_retention_fails_closed_without_complete_docker_inventory(tmp_path, monkeypatch):
+    paths = archives(tmp_path, monkeypatch)
+    monkeypatch.setattr(module, 'docker', lambda *args, **kwargs: '')
+    with pytest.raises(RuntimeError, match='absent'):
+        module.prune_backups(now=NOW)
+    assert all(p.exists() for p in paths)
