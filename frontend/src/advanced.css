@@ -90,7 +90,7 @@ input[type=radio]{accent-color:var(--action)}input[type=number]{transition:borde
 /* Touch input has a short release tail, unlike a hover-dependent animation. */
 @media(prefers-reduced-motion:no-preference){
  :is(button,a,summary).touch-pressed{background-color:var(--blue-soft);transition:background-color 120ms ease-out}
- .touch-pressed svg.lucide,.touch-pressed .pin-content{animation:icon-press 180ms ease-out}
+ svg.lucide{transform-box:fill-box;transform-origin:center}
  label.touch-pressed .theme-preview{transform:scale(.97);transition:transform 120ms ease-out}
 }
 .mobile-cluster-choices{width:100%;min-width:0}
@@ -107,3 +107,11 @@ input[type=radio]{accent-color:var(--action)}input[type=number]{transition:borde
 .mobile-cluster-choice .retailer-logo,.mobile-cluster-choice .retailer-badge{width:36px;height:36px;flex:0 0 36px}
 .station-choices-popup .leaflet-popup-content{overflow-wrap:anywhere}
 .station-choices-popup .leaflet-popup-scrolled{overscroll-behavior:contain;touch-action:pan-y}
+
+/* App preference disables decoration without overriding Leaflet camera positioning. */
+:root[data-animations=off] *, :root[data-animations=off] *:before, :root[data-animations=off] *:after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:0s!important;scroll-behavior:auto!important}
+
+.welcome-panel{max-width:480px;margin:auto}.welcome-panel h2{font-size:22px;line-height:1.3;margin:0 0 12px}.welcome-panel p,.welcome-panel li{font-size:15px;line-height:1.6}.welcome-panel ol{padding-left:22px;margin:20px 0}.welcome-panel li{padding-left:4px;margin:10px 0}.welcome-actions{display:grid;gap:10px;margin:20px 0}.welcome-actions button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;white-space:normal}.welcome-panel .small{font-size:12px;color:var(--muted)}
+
+.uk-dashboard{border-top:1px solid var(--line);padding-top:20px;margin-top:20px;min-width:0}.uk-dashboard h3{font-size:16px;line-height:1.4;margin:20px 0 12px}.dashboard-fuels{display:flex;width:100%;min-width:0}.dashboard-fuels button{flex:1;min-width:0;min-height:44px;padding:8px 4px;font-size:13px;white-space:normal}.dashboard-changes,.dashboard-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.dashboard-changes>div,.dashboard-range article{display:flex;flex-direction:column;gap:7px;min-width:0}.dashboard-changes strong{font-size:20px;font-variant-numeric:tabular-nums}.dashboard-changes small,.dashboard-range small{font-size:12px;color:var(--muted);line-height:1.5}.dashboard-chart{height:240px;margin:20px -4px 8px;min-width:0}.dashboard-range article>div{display:flex;align-items:center;gap:10px}.dashboard-range strong{font-size:25px;font-variant-numeric:tabular-nums}.dashboard-range p{font-size:13px;line-height:1.5;overflow-wrap:anywhere;margin:4px 0}.dashboard-observations summary{padding:12px 0;min-height:44px;font-size:13px}.dashboard-observations>div{max-height:260px;overflow:auto;overscroll-behavior:contain}.dashboard-observations table{width:100%;font-size:12px;border-collapse:collapse}.dashboard-observations caption{color:var(--muted);text-align:left;padding:8px 0}.dashboard-observations :is(th,td){text-align:left;padding:8px 4px;border-bottom:1px solid var(--line)}
+@media(max-width:360px){.dashboard-changes,.dashboard-range{gap:10px}.dashboard-range article>div{gap:6px}.dashboard-range strong{font-size:22px}}

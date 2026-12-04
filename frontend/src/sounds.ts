@@ -6,7 +6,7 @@ export const soundGroups=[
  {name:'Updates',sounds:[['drop','Price drop','Rising three-note signature'],['notification','Notification','Two-note signature'],['recovery','Collection recovery','Warm return'],['update','App update','Bright double chime'],['warning','Warning','Gentle attention'],['error','Error','Descending interval'],['startup','Startup','Optional welcome']]},
 ] as const;
 export function soundCategory(kind:Sound){return ['notification','drop','recovery','update'].includes(kind)?'notification':'interaction';}
-export function cueLevel(kind:Sound){return ['click','pop','navigation','open','close','fuel','station'].includes(kind)?.45:soundCategory(kind)==='notification'?.8:.65;}
+export function cueLevel(kind:Sound,touch=typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches){return ['click','pop','navigation','open','close','fuel','station'].includes(kind)?(touch?.45:.36):soundCategory(kind)==='notification'?.8:.65;}
 const priority:Record<Sound,number>={click:1,pop:2,navigation:2,station:3,fuel:3,open:2,close:2,save:4,remove:4,search:4,location:4,confirmation:4,notification:5,drop:5,recovery:5,update:5,warning:5,error:6,startup:5};
 let context:AudioContext|null=null,master:GainNode|null=null,resuming:Promise<void>|null=null;
 const buffers=new Map<Sound,AudioBuffer>();

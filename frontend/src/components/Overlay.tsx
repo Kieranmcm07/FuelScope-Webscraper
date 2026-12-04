@@ -8,7 +8,7 @@ export default function Overlay({ title, onClose, onBack, direction='forward', c
   const latestClose=useRef(onClose);latestClose.current=onClose;
   const exit=useRef<ReturnType<typeof exitOnce>|null>(null),backdropPress=useRef(false);
   function requestClose(){if(closing)return;playSound('close');setClosing(true);exit.current?.start();}
-  useEffect(()=>{setClosing(false);const task=exitOnce(()=>latestClose.current(),matchMedia('(prefers-reduced-motion: reduce)').matches?0:PANEL_EXIT_MS);exit.current=task;return()=>task.dispose();},[title]);
+  useEffect(()=>{setClosing(false);const task=exitOnce(()=>latestClose.current(),(document.documentElement.dataset.animations==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches)?0:PANEL_EXIT_MS);exit.current=task;return()=>task.dispose();},[title]);
   useEffect(()=>{if(closeRequested)requestClose();},[closeRequested]);
   const dialog = useRef<HTMLDialogElement>(null);
   const heading=useRef<HTMLHeadingElement>(null);

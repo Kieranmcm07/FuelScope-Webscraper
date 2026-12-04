@@ -27,3 +27,37 @@ def test_seven_day_claim_requires_continuous_recorded_coverage(tmp_path):
     with db.connect() as conn:
         conn.execute('DELETE FROM uk_observations WHERE observed_at>? AND observed_at<?',((now-timedelta(days=2,minutes=30)).isoformat(),(now-timedelta(days=2)).isoformat()))
     assert not UKStatistics(db).get()['fuels']['E10']['complete_seven_days']
+
+
+def test_dashboard_trends_require_continuous_fresh_records_and_preserve_chart_gaps():
+    from backend.statistics import dashboard_history
+    now = datetime.now(timezone.utc)
+    start = now-timedelta(days=7)
+    rows = [{'observed_at': (start+timedelta(minutes=5*i)).isoformat(), 'average': 140+i/1000, 'eligible_count': 100} for i in range(2017)]
+    changes, points = dashboard_history(rows, now)
+    assert abs(changes['24h']['difference']-.288) < 1e-8
+    assert abs(changes['7d']['difference']-2.016) < 1e-8
+    assert len(points) <= 170
+    assert all(p['average'] in [r['average'] for r in rows] for p in points)
+    assert all(c is None for c in dashboard_history(rows, now+timedelta(minutes=11))[0].values())
+    broken = rows[:1900]+rows[1905:]
+    changes, points = dashboard_history(broken, now)
+    assert changes == {'24h': None, '7d': None}
+    assert any(p['average'] is None for p in points)
+    empty = {**rows[-1], 'eligible_count': 0, 'average': None}
+    assert dashboard_history(rows[:-1]+[empty], now)[0] == {'24h': None, '7d': None}
+    assert dashboard_history([],now) == ({'24h':None,'7d':None},[])
+
+
+def test_dashboard_price_range_includes_outliers_and_ties(tmp_path):
+    db=Database(tmp_path/'ranges.sqlite3');now=datetime.now(timezone.utc).isoformat()
+    stations=[Station(id=str(i),name=str(i),brand='Independent',address='Test road',postcode='TEST',city='Test',latitude=55,longitude=-3,prices=[Price(fuel='E10',price=value,updated_at=now)]) for i,value in enumerate([20,140,250,250])]
+    db.snapshot(stations,now)
+    stats=UKStatistics(db);item=stats.get()['fuels']['E10']
+    assert item['current_lowest']['price']==20
+    assert item['current_highest']['price']==250
+    assert item['current_highest']['tied_count']==2
+    assert item['count']==4
+    assert item['changes']=={'24h':None,'7d':None}
+    assert len(item['history'])==1
+    assert stats.get() is stats.cached

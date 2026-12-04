@@ -30,14 +30,18 @@ test('settings scroll is scoped to the overlay and accounts for sticky header he
 });
 
 test('touch feedback handles tap release, cancel, drag, reduced motion and cleanup',async()=>{
- const events=new Map(),classes=new Set();let disabled=false;
- const button={tagName:'BUTTON',matches:()=>disabled,closest:()=>null,classList:{add:c=>classes.add(c),remove:c=>classes.delete(c)}};
+ const events=new Map(),classes=new Set(),played=[];let disabled=false;
+ const animate=(frames,options)=>{const animation={frames,options,cancelled:false,cancel(){this.cancelled=true;}};played.push(animation);return animation;};
+ const icon={animate};
+ const button={tagName:'BUTTON',animate,querySelector:()=>icon,matches:()=>disabled,closest:()=>null,classList:{add:c=>classes.add(c),remove:c=>classes.delete(c)}};
  const root={addEventListener:(type,fn)=>events.set(type,fn),removeEventListener:type=>events.delete(type)};
  let reduced=false;const dispose=installTouchFeedback(root,()=>reduced);
  const event={pointerType:'touch',button:0,pointerId:1,clientX:20,clientY:20,target:{closest:()=>button}};
  const press=()=>events.get('pointerdown')(event);
  press();assert.ok(classes.has('touch-pressed'));events.get('pointerup')(event);assert.ok(classes.has('touch-pressed'));
- await new Promise(resolve=>setTimeout(resolve,170));assert.equal(classes.size,0);
+ assert.equal(played.length,3);assert.equal(played[2].options.duration,320);
+ classes.clear();events.get('scroll')();assert.equal(played[2].cancelled,false,'React class changes and programmatic scrolling must not cancel release feedback');
+ await new Promise(resolve=>setTimeout(resolve,390));assert.equal(classes.size,0);
  press();events.get('pointercancel')();assert.equal(classes.size,0);
  press();events.get('pointermove')({...event,clientY:40});assert.equal(classes.size,0);
  press();events.get('scroll')();assert.equal(classes.size,0);

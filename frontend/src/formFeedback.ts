@@ -8,6 +8,6 @@ export function finishRange(target:EventTarget|null){
  if(before!==undefined&&before!==target.value&&!target.closest('[data-sound="none"]'))playSound('pop');
 }
 export function numberStepFeedback(target:EventTarget|null,key:string){
- if(!(target instanceof HTMLInputElement)||target.type!=='number'||target.disabled||!['ArrowUp','ArrowDown'].includes(key)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ if(!(target instanceof HTMLInputElement)||target.type!=='number'||target.disabled||!['ArrowUp','ArrowDown'].includes(key)||document.documentElement.dataset.animations==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  target.animate?.([{outlineOffset:'0px'},{outlineOffset:'3px'},{outlineOffset:'0px'}],{duration:160,easing:'ease-out'});
 }

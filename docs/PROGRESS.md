@@ -1,3 +1,77 @@
+# Experience and national statistics update - 4 December 2026
+
+Completed:
+- Touch feedback now uses Web Animations for a 100ms press and 220/320ms
+  button/icon release. React className changes no longer erase the animation.
+  Programmatic scrolling after navigation no longer cancels a completed tap;
+  actual touch dragging, cancellation, hidden tabs and teardown cancel cleanly.
+  Map marker container transforms remain Leaflet-owned. Existing desktop hover
+  behaviour, palette and sound preferences remain in place.
+- Added persisted Interface animations under Settings > Appearance (on by default
+  for existing preferences). Pre-paint initialization applies the saved choice;
+  device reduced motion always wins. Settings reports when that device preference
+  is active. Disabling motion cancels touch animations and suppresses decorative
+  CSS transitions, number-control feedback and overlay exit delay.
+- First-time welcome guide offers explicit location, manual town/postcode search
+  or UK browsing. No automatic geolocation. Seen state stays local; returning
+  users and email action links skip automatic onboarding. More > Quick start
+  makes the guide available on demand. Manual search focuses the real search input.
+- More > UK Fuel Prices now includes a lazy-loaded dashboard using the existing
+  statistics endpoint and Recharts. Shows national average history, qualified
+  24-hour/seven-day changes with endpoint station counts and times, latest
+  collected low/high prices (including tied count), and an accessible data table.
+  The compact amber homepage board is retained. Added a plain-language explanation
+  of eligible stations. No homepage dashboard clutter or extra polling loop.
+- Backend statistics extension reads existing uk_observations and current cached
+  stations. No schema/data migrations, writes, collection changes or upstream calls.
+  Actual hourly endpoint observations are returned; missing intervals remain null
+  chart gaps. Trends require positive eligible counts, valid recorded averages,
+  gaps no longer than ten minutes and a fresh final snapshot. Station membership
+  can vary and is explicitly disclosed. Existing response keys remain compatible.
+- Ordinary desktop interaction gain reduced from .45 to .36; touch .45 and
+  notification/confirmation levels unchanged. Saved volume is unchanged. Preview
+  and playback share the same calibration and existing overlap suppression.
+
+Verification: 98 frontend tests and all 54 backend tests passed; TypeScript/Vite
+production build and git diff whitespace checks passed. Tests exercise animation
+API calls, duration/cancellation, React-class replacement and navigation scrolling,
+settings migration, welcome persistence, history gaps/freshness, price extremes,
+existing maps, notifications and mocked email flows. Existing geometry checks cover
+phone/tablet portrait/landscape sizes. No connected browser or physical phone was
+available: visual execution, clipping, all-theme appearance and Samsung loudness
+are NOT verified. No real emails, production data changes, commits or deployment.
+Existing warnings: large MapLibre chunk; Starlette TestClient/httpx deprecation.
+
+Deferred: regional comparisons (no validated regional field); Trip Mode; unrelated
+feature rewrites. Routing research: https://routing.openstreetmap.de/about.html
+requires at most one request/second, no heavy usage, attribution and a valid user
+agent/referrer; routes are logged. A responsible public integration needs shared
+rate limiting/cache and clear route privacy before release. No placeholder Trip
+controls or third-party routing requests were added.
+
+Deployment: frontend updates via the existing Cloudflare/GitHub workflow when the
+user approves publishing. The extended dashboard needs a backend code update;
+from the updated Oracle checkout run `sudo python3 scripts/update_oracle.py`.
+Existing backup/health/rollback handling is unchanged. No new environment variables
+or database migrations. With the old backend the board still works, while extended
+history/range figures are unavailable.
+
+Samsung smoke test: in Settings > Appearance check Interface animations and the
+reported device reduced-motion status. Tap Search/Saved, fuel buttons, bookmarks,
+Settings sections and map controls; release should show a brief icon response.
+Try a long press, cancelled swipe and fast taps; no stuck animation. Test the guide
+via More > Quick start, then postcode/location, sheet collapse/expand, reopening
+station/cluster choices, UK dashboard fuel switching, and AMOLED/light themes.
+
+Changed files:
+- Frontend interaction: touchFeedback.ts, settings.ts, sounds.ts, formFeedback.ts,
+  App.tsx, advanced.css, public/theme-init.js, SettingsPanel.tsx, Overlay.tsx.
+- Welcome: welcome.ts, components/Welcome.tsx.
+- Dashboard: components/UKPriceBoard.tsx, components/UKDashboard.tsx;
+  backend/statistics.py (read-only statistics extension).
+- Tests: experience.test.mjs, mobile-interactions.test.mjs, ui-polish.test.mjs,
+  backend/tests/test_statistics.py. Documentation: this progress record.
+
 # Final mobile interaction fixes - 4 December 2026
 
 - Fixed repeated cluster opening: desktop choices now use an independent Leaflet

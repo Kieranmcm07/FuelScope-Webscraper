@@ -50,6 +50,12 @@ test('Settings and milestones render accessible controls; unsupported Touch does
     const {default:Disclosure}=await server.ssrLoadModule('/src/components/Disclosure.tsx');
     const disclosure=renderToStaticMarkup(createElement(Disclosure,{title:'Savings Milestones'},createElement('button',null,'Child action')));
     assert.match(disclosure,/aria-expanded="false"/);assert.match(disclosure,/aria-hidden="true" inert=""/);assert.match(disclosure,/disclosure-chevron/);
+    const {default:Welcome}=await server.ssrLoadModule('/src/components/Welcome.tsx');
+    const welcome=renderToStaticMarkup(createElement(Welcome,{onLocate(){},onSearch(){},onBrowse(){}}));
+    assert.match(welcome,/Use my location/);assert.match(welcome,/Search town or postcode/);assert.match(welcome,/Browse the UK map/);
+    const {default:Dashboard}=await server.ssrLoadModule('/src/components/UKDashboard.tsx');
+    const dashboard=renderToStaticMarkup(createElement(Dashboard,{data:{mode:'live',last_success:null,fuels:{E10:{average:140,count:2}}}}));
+    assert.match(dashboard,/Insufficient continuous records/);assert.match(dashboard,/No recorded national averages/);assert.doesNotMatch(dashboard,/NaN|undefined/);
     const {default:Overlay}=await server.ssrLoadModule('/src/components/Overlay.tsx');
     const overlay=renderToStaticMarkup(createElement(Overlay,{title:'Settings',onClose(){}},'Content'));
     assert.match(overlay,/<dialog[^>]*aria-labelledby=/);assert.match(overlay,/aria-label="Close panel"/);
