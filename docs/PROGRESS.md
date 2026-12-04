@@ -1,3 +1,47 @@
+# Final mobile interaction fixes - 4 December 2026
+
+- Fixed repeated cluster opening: desktop choices now use an independent Leaflet
+  popup instead of attaching a competing marker toggle handler on every click.
+  Mobile choices reuse the accessible, scrollable Overlay with retailer logos,
+  prices, straight-line distances, details and Directions. The chooser reads current
+  result records, including fuel changes. Demo directions remain unavailable.
+- Panel navigation queues reopen requests while asynchronous browser history closes
+  a panel. Closing panels clears stale station highlighting. Station selection uses
+  panInside so an already visible marker does not unnecessarily recenter the map.
+- Successful explicit device/town/postcode selection reveals the half-height sheet,
+  including repeated searches at the same coordinates. Polling never increments
+  this request token and never overrides a subsequent manual collapse.
+- Collapsed results are header-only (64px); removed the preview-height reservation.
+  The full Cheapest Nearby card and its calculator, saving, hours and email actions
+  remain in expanded results. Clip and transform transitions stay synchronized;
+  clipped content stays rendered through collapse, inert when collapsed. Corrected
+  CSS specificity so later theme transitions cannot disable sheet movement. Arrow
+  stepping uses current state even during quick taps; drag cancellation snaps back.
+- Individual local markers always show the existing permitted logo or readable
+  retailer badge beside the price, using the same 102x36 collision footprint.
+  Lowest-price stars, national clustering and all eligible choices remain intact.
+  BP resolves correctly; no permitted local Helios asset exists. Its neutral BP
+  badge remains, as documented in public/assets/brands/README.md.
+- Settings clicks hold their chosen section through smooth scrolling and clamped
+  endpoints on short pages. Manual scrolling releases that intent. Navigation uses
+  the actual overlay viewport and sticky-header offset, without added empty space.
+- Delegated touch-only press feedback survives brief taps and clears on movement,
+  cancellation, scrolling, blur, hidden tabs and unmount. Reduced motion is respected;
+  desktop hover, creator/refuelling and price-board animations are unchanged.
+- Existing conservative audio category gains, volume preferences, mute controls and
+  playback deduplication were reviewed and retained. No audio gain increase.
+
+Validation: all 95 frontend tests passed; TypeScript and Vite production build passed;
+Git whitespace checks passed. Added mocked interaction/history regression tests,
+Settings scroll tests, marker/source checks and server-rendered chooser checks.
+Existing geometry tests cover phone/tablet portrait and landscape sizes including
+320, 360, 390 and 412px. These are not visual or physical-device tests. Browser tooling
+reported no connected apps/browsers, so device location prompts, rendered overlap,
+touch dragging and appearance across AMOLED/dark/light still need a browser smoke test.
+The existing large MapLibre chunk warning remains; no new dependencies were added.
+Frontend-only: no backend/database/security/email/deployment files changed. Oracle
+redeployment is not required. No commits, pushes or deployments were performed.
+
 # Advanced interaction polish - 4 December 2026
 
 - Nearby searches use compact 102x36 logo/price or 76x36 price-only markers, depending

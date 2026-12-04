@@ -1,18 +1,22 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {playSound} from './sounds';
+import {panelNavigation} from './panelNavigation';
 export function usePanelNavigation<T extends string>() {
   const [stack,setStack]=useState<T[]>([]),[direction,setDirection]=useState<'forward'|'back'>('forward');
-  const current=useRef(stack);current.current=stack;
+  const navigation=useRef<ReturnType<typeof panelNavigation<T>>|null>(null);
+  if(!navigation.current)navigation.current=panelNavigation<T>({
+    change:(next,direction)=>{setDirection(direction);setStack(next);},
+    push:next=>history.pushState({...history.state,fuelscopePanels:next},''),
+    go:delta=>history.go(delta),opened:()=>playSound('open'),
+  });
   useEffect(()=>{
     history.replaceState({...history.state,fuelscopePanels:[]},'');
-    const pop=(event:PopStateEvent)=>{const next=Array.isArray(event.state?.fuelscopePanels)?event.state.fuelscopePanels:[];setDirection(next.length<current.current.length?'back':'forward');setStack(next);};
+    const pop=(event:PopStateEvent)=>navigation.current?.pop(Array.isArray(event.state?.fuelscopePanels)?event.state.fuelscopePanels:[]);
     addEventListener('popstate',pop);return()=>removeEventListener('popstate',pop);
   },[]);
   const open=useCallback((panel:T|null)=>{
-    if(panel===null){if(current.current.length){history.go(-current.current.length);}return;}
-    if(current.current.at(-1)===panel)return;
-    const next=[...current.current,panel];history.pushState({...history.state,fuelscopePanels:next},'');setDirection('forward');setStack(next);playSound('open');
+    navigation.current?.open(panel);
   },[]);
-  const back=useCallback(()=>{playSound('close');history.back();},[]);
+  const back=useCallback(()=>{playSound('close');navigation.current?.back();},[]);
   return {panel:stack.at(-1)??null,open,back,canBack:stack.length>1,direction};
 }

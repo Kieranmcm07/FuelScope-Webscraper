@@ -1,5 +1,6 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownUp, Bookmark, Calculator as CalculatorIcon, ChevronRight, Database, Fuel as FuelIcon, LocateFixed, MapPin, MoreHorizontal, Search, TrendingDown, X, Settings, Bell, Info, Navigation, Mail, CarFront, Receipt, Gauge } from 'lucide-react';
+import {installTouchFeedback} from './touchFeedback';
 import {usePanelNavigation} from './usePanelNavigation';
 import Toast from './components/Toast';
 import {subscribeRefresh,reuseRecords,olderSnapshot,compatibleViewport} from './refresh';
@@ -43,7 +44,9 @@ function getSaved(): string[] {
 
 export default function App() {
   useMobileViewport();
+  useEffect(()=>{const root=document.querySelector<HTMLElement>('.app-shell');if(root)return installTouchFeedback(root);},[]);
   const [calculatorSmart,setCalculatorSmart]=useState(false);
+  const [searchRequest,setSearchRequest]=useState(0);
   const [view, setView] = useState<'search' | 'saved'>('search');
   const panels=usePanelNavigation<Exclude<Modal,null>>();
   const modal=panels.panel,setModal=panels.open;
@@ -112,6 +115,7 @@ export default function App() {
   const movingView=!!data&&response?.key!==requestKey;
   const station = data?.stations.find(s => s.id === selected) || (markerStation?.id===selected&&markerStation.fuel===fuel?markerStation:null);
   const historyStation = station || data?.stations[0] || null;
+  useEffect(()=>{if(!modal)setSelected(null);},[modal]);
   const selectStation = useCallback((id: string, record?:Station) => { setSelected(id); if(record)setMarkerStation(record);setModal('details'); }, [setModal]);
   useEffect(()=>{try{localStorage.setItem('fuelscope-filters',JSON.stringify({fuel,radius,sort}));}catch{/* Session filters still work. */}},[fuel,radius,sort]);
 
@@ -212,6 +216,7 @@ export default function App() {
   }, [selected]);
 
   function chooseArea(area: Location | null) {
+    if(area){setView('search');setSearchRequest(n=>n+1);}
     geoRequest.current++; if(document.documentElement.dataset.mobile==='true')searchInput.current?.blur(); setLocating(false); setLocation(area); setSearchError(''); setPlaces([]); setQuery(''); setSelected(null);
     if (!rememberArea(area)) setStorageError('Your search area will last for this session only because browser storage is unavailable.');
   }
@@ -281,7 +286,7 @@ export default function App() {
         {searchError && <div className="search-message"><Toast key={searchError} notice={{id:searchError,title:'Location search',message:searchError,created:'',read:true,kind:'warning'}} onDismiss={()=>setSearchError('')} inline compact/></div>}
       </section>
       <StationMap demo={!!demo} stations={data?.stations || noStations} location={location} radius={radius} selected={selected} onSelect={selectStation} tileUrl={status?.tile_url || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'} onLocate={mapLocate} locating={locating} clusters={!location&&!isSaved?data?.clusters:undefined} onViewport={setViewport} onResetUK={mapReset} mapStyle={settings.mapStyle==='auto'?((mode==='light'||mode==='arctic')?'light':mode==='amoled'?'amoled':'dark'):settings.mapStyle} cartoKey={cartoKey}/>
-      <BottomSheet mapFocus={location?.source==='device'?location:undefined} preview={location&&!isSaved?recommendation:null} warning={!online?'Offline / last loaded prices':unavailable?'Prices unavailable':staleSnapshot?'Collection delayed':undefined} revealKey={isSaved?'saved':location?`${location.latitude},${location.longitude}`:'search'} title={sheetTitle} lowest={data?.cheapest?.price} demo={!!demo}>
+      <BottomSheet searchRequest={searchRequest} warning={!online?'Offline / last loaded prices':unavailable?'Prices unavailable':staleSnapshot?'Collection delayed':undefined} revealKey={isSaved?'saved':location?`${location.latitude},${location.longitude}`:'search'} title={sheetTitle} lowest={data?.cheapest?.price} demo={!!demo}>
         <div className="results-heading"><div><h1>{isSaved ? 'Saved stations' : location?'Nearby stations':'Explore UK stations'}{data && <span className="result-count">{data.count}</span>}</h1><p>{location ? <><MapPin size={12}/>{location.name}{location.source === 'device' && ` · ±${Math.round(location.accuracy || 0).toLocaleString()} m`}<button className="clear-area" onClick={() => chooseArea(null)} aria-label="Clear saved search area" title="Clear area"><X size={12}/></button></> : 'Browse the map or search a town or postcode'}</p></div><label className="sort-label"><ArrowDownUp size={15}/><select aria-label="Sort stations" value={location?sort:'price'} onChange={e => setSort(e.target.value as Filters['sort'])}><option value="price">Price</option><option value="distance" disabled={!location}>Distance</option></select></label></div>
         <div className="list-notices" aria-live="polite">
           {demo && <div className="demo-notice"><strong>Demo · fictional prices</strong><span>Not for journey planning.</span></div>}

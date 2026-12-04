@@ -56,18 +56,17 @@ test('v6 missing-image resolver registers real local images once and leaves unkn
  images.clear();resolver('wood-pattern');assert.equal(additions,3);
 });
 
-test('floating preview reserves its measured height without exceeding the expanded sheet',()=>{
+test('collapsed results are header-only regardless of viewport or recommendation content',()=>{
  for(const workspace of [450,462,534,632,738,826]){
-  const g=sheetGeometry(workspace-10,106,148);
-  assert.equal(g.collapsed,212);assert.ok(g.half>g.collapsed);assert.ok(g.expanded>=g.half);
-  assert.ok(workspace-g.collapsed-10>106+24+44,'Map tools fit above the preview');
+  const g=sheetGeometry(workspace-10,106);
+  assert.equal(g.collapsed,64);assert.ok(g.half>g.collapsed);assert.ok(g.expanded>=g.half);
+  assert.ok(workspace-g.collapsed-10>106+24+44);
  }
- assert.ok(sheetGeometry(180,58,300).collapsed<=sheetGeometry(180,58,300).expanded);
 });
 
 test('map controls remain within the free space throughout sheet dragging and landscape changes',()=>{
  for(const workspace of [214,269,450,462,534,738])for(const controlsBottom of [58,106]){
-  const g=sheetGeometry(workspace-10,controlsBottom,workspace>=450?158:0);
+  const g=sheetGeometry(workspace-10,controlsBottom);
   for(let sheet=g.collapsed;sheet<=g.expanded;sheet+=3){
    const layout=mobileMapLayout(workspace,controlsBottom,sheet);
    assert.ok(layout.room>=0);assert.ok(layout.attributionTop<layout.controlsTop);

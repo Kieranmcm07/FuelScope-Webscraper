@@ -86,3 +86,24 @@ input[type=radio]{accent-color:var(--action)}input[type=number]{transition:borde
 }
 @keyframes drive-road{to{stroke-dashoffset:44}}@keyframes drive-wheel{to{transform:rotate(360deg)}}@keyframes drive-cruise{50%{transform:translateX(9px)}}
 @media(max-width:1200px){.toolbar-drive.drive-visible{display:none}}
+
+/* Touch input has a short release tail, unlike a hover-dependent animation. */
+@media(prefers-reduced-motion:no-preference){
+ :is(button,a,summary).touch-pressed{background-color:var(--blue-soft);transition:background-color 120ms ease-out}
+ .touch-pressed svg.lucide,.touch-pressed .pin-content{animation:icon-press 180ms ease-out}
+ label.touch-pressed .theme-preview{transform:scale(.97);transition:transform 120ms ease-out}
+}
+.mobile-cluster-choices{width:100%;min-width:0}
+.mobile-cluster-choice{padding:10px 0;border-bottom:1px solid var(--line)}
+.cluster-station-select{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:4px 0;text-align:left}
+.cluster-station-select>span:not(.retailer-logo):not(.retailer-badge){min-width:0}
+.cluster-station-select>span:nth-child(2){flex:1;overflow-wrap:anywhere}
+.cluster-station-select strong{font-size:14px;line-height:1.4}
+.cluster-station-select small{display:block;font-size:11px;color:var(--muted);margin-top:4px}
+.cluster-station-price{flex:none;text-align:right;white-space:nowrap}
+.cluster-station-price strong{font-size:23px;font-variant-numeric:tabular-nums}
+.mobile-cluster-choice footer{display:flex;justify-content:space-between;gap:8px;padding-top:5px}
+.mobile-cluster-choice footer :is(button,a){display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 10px;color:var(--blue)}
+.mobile-cluster-choice .retailer-logo,.mobile-cluster-choice .retailer-badge{width:36px;height:36px;flex:0 0 36px}
+.station-choices-popup .leaflet-popup-content{overflow-wrap:anywhere}
+.station-choices-popup .leaflet-popup-scrolled{overscroll-behavior:contain;touch-action:pan-y}

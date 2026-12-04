@@ -3,17 +3,16 @@ import { Volume2 } from 'lucide-react';
 import { appearanceOptions, type Appearance, type UserSettings } from '../settings';
 import { configureSound, previewSound, soundGroups } from '../sounds';
 import {supportsHaptics} from '../haptics';
-import {scrollSettingsSection} from '../uiInteractions';
 import {useSettingsScroll} from '../useSettingsScroll';
 import type { MapStyle } from '../mapStyles';
 
 export default function SettingsPanel({settings,onChange}:{settings:UserSettings;onChange:(s:UserSettings)=>void}) {
   const root=useRef<HTMLDivElement>(null);
-  const touch=supportsHaptics(),active=useSettingsScroll(root,touch);
+  const touch=supportsHaptics(),{active,navigate}=useSettingsScroll(root,touch);
   const sections=[['appearance','Appearance'],['map','Map'],['audio','Sounds'],...(touch?[['haptics','Touch']]:[]),['fill','Estimates']];
   const [audio,setAudio]=useState(()=>({sound:settings.sound,interactionSounds:settings.interactionSounds,notificationSounds:settings.notificationSounds,startupSound:settings.startupSound,volume:settings.volume}));
   const dirty=Object.entries(audio).some(([key,value])=>settings[key as keyof typeof audio]!==value);
-  return <div ref={root} className="settings-panel"><nav className="settings-jumps" aria-label="Settings sections">{sections.map(([id,label])=><button key={id} type="button" aria-controls={`settings-${id}`} aria-current={active===id?'location':undefined} onClick={()=>{if(root.current)scrollSettingsSection(root.current,id,matchMedia('(prefers-reduced-motion: reduce)').matches);}}>{label}</button>)}</nav>
+  return <div ref={root} className="settings-panel"><nav className="settings-jumps" aria-label="Settings sections">{sections.map(([id,label])=><button key={id} type="button" aria-controls={`settings-${id}`} aria-current={active===id?'location':undefined} onClick={()=>navigate(id)}>{label}</button>)}</nav>
     <fieldset id="settings-appearance"><legend>Appearance</legend><div className="appearance-options">{Object.entries(appearanceOptions).map(([key,label])=><label key={key} className={settings.appearance===key?'chosen':''}><input type="radio" name="appearance" value={key} checked={settings.appearance===key} onChange={()=>onChange({...settings,appearance:key as Appearance})}/><span className={`theme-preview swatch-${key}`} aria-hidden="true"><svg viewBox="0 0 84 44" width="84" height="44"><rect className="preview-nav" x="5" y="5" width="74" height="5" rx="2"/><rect className="preview-card" x="5" y="14" width="29" height="25" rx="3"/><path className="preview-road" d="M39 39L53 14M53 39L72 14"/><rect className="preview-marker" x="48" y="21" width="24" height="10" rx="5"/><path className="preview-price" d="M9 20H26M9 25H21M9 30H24"/></svg></span>{label}</label>)}</div></fieldset>
     <fieldset id="settings-map"><legend>Map style</legend><p>Choose independently of the website theme.</p><select aria-label="Map style" value={settings.mapStyle} onChange={e=>onChange({...settings,mapStyle:e.target.value as MapStyle})}><option value="auto">Follow website theme</option><option value="light">Clean light streets</option><option value="dark">Modern dark streets</option><option value="amoled">High contrast / AMOLED</option><option value="street">Standard OpenStreetMap</option></select><p className="small">OpenFreeMap needs no key or billing account. Standard streets are used if vector rendering fails.</p></fieldset>
     <fieldset id="settings-audio"><legend>Sound effects</legend><p>Everyday feedback is softer than alerts. Preview your changes, then apply. Sounds are optional; device media volume still applies.</p>

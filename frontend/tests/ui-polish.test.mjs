@@ -7,7 +7,7 @@ import {supportsHaptics} from '../src/haptics.ts';
 
 test('Settings navigation scrolls and focuses its section without touching URL/history',()=>{
   const events=[],heading={tabIndex:0,focus:options=>events.push(['focus',options])};
-  const root={querySelector:selector=>{assert.equal(selector,'#settings-audio');return {scrollIntoView:options=>events.push(['scroll',options]),querySelector:()=>heading};}};
+  const root={closest:()=>null,querySelector:selector=>{assert.equal(selector,'#settings-audio');return {scrollIntoView:options=>events.push(['scroll',options]),querySelector:()=>heading};}};
   assert.equal(scrollSettingsSection(root,'audio',false),true);
   assert.deepEqual(events,[['scroll',{behavior:'smooth',block:'start'}],['focus',{preventScroll:true}]]);assert.equal(heading.tabIndex,-1);
   events.length=0;scrollSettingsSection(root,'audio',true);assert.equal(events[0][1].behavior,'instant');
@@ -53,6 +53,14 @@ test('Settings and milestones render accessible controls; unsupported Touch does
     const {default:Overlay}=await server.ssrLoadModule('/src/components/Overlay.tsx');
     const overlay=renderToStaticMarkup(createElement(Overlay,{title:'Settings',onClose(){}},'Content'));
     assert.match(overlay,/<dialog[^>]*aria-labelledby=/);assert.match(overlay,/aria-label="Close panel"/);
+    const {default:ClusterChoices}=await server.ssrLoadModule('/src/components/ClusterChoices.tsx');
+    const stations=[{id:'test-bp',name:'Test BP',brand:'BP',price:144.9,distance:1.2,latitude:55,longitude:-3},{id:'test-esso',name:'Test Esso',brand:'Esso',price:142.9,distance:null,latitude:55,longitude:-3}];
+    const choices=renderToStaticMarkup(createElement(ClusterChoices,{stations,count:2,demo:false,onSelect(){},onClose(){}}));
+    assert.match(choices,/Choose a station/);assert.match(choices,/aria-label="Close panel"/);
+    assert.match(choices,/1.2 miles straight-line/);assert.match(choices,/142.9/);assert.match(choices,/esso.svg/);assert.match(choices,/aria-label="BP"/);
+    assert.ok(choices.indexOf('Test Esso')<choices.indexOf('Test BP'));assert.match(choices,/api=1/);
+    const demoChoices=renderToStaticMarkup(createElement(ClusterChoices,{stations,count:2,demo:true,onSelect(){},onClose(){}}));assert.doesNotMatch(demoChoices,/api=1/);
+
   }finally{await server.close();}
 });
 

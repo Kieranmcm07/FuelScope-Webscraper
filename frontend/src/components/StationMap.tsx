@@ -4,6 +4,7 @@ import L from 'leaflet';
 import {directionsUrl} from '../recommendations';
 import {mobileQuery,mapInsets} from '../mobileLayout';
 import MobileMapTools from './MobileMapTools';
+import ClusterChoices from './ClusterChoices';
 import {markerKey} from '../mapPerformance';
 import {installMapZoom} from '../mapZoom';
 import { formatPrice, type Location, type Station, type MapCluster, type Viewport } from '../types';
@@ -20,6 +21,10 @@ function StationMap({ demo=false, stations, location, radius, selected, onSelect
   const map = useRef<L.Map | null>(null);
   const markerLayer = useRef<L.LayerGroup | null>(null);
   const [tileError, setTileError] = useState(false);
+  const [choices,setChoices]=useState<{ids:string[];count:number}|null>(null);
+  const choiceRecords=choices?[...stations,...(clusters??[]).flatMap(g=>g.station?[g.station]:g.members)]:[];
+  const choiceStations=choices?choices.ids.map(id=>choiceRecords.find(s=>s.id===id)).filter((s):s is Station=>!!s):[];
+  useEffect(()=>{setChoices(null);map.current?.closePopup();},[location]);
   const [ready, setReady] = useState(false);
   const select = useRef(onSelect); select.current = onSelect;
   const current = useRef({ stations, selected, clusters, compact, local:!!location, demo }); current.current = { stations, selected, clusters, compact, local:!!location, demo };
@@ -71,8 +76,6 @@ function StationMap({ demo=false, stations, location, radius, selected, onSelect
     const controls=workspace?.querySelector('.search-controls')?.getBoundingClientRect(),pane=workspace?.querySelector<HTMLElement>('.station-pane'),sheet=pane?.getBoundingClientRect();
     let sheetTop=sheet?sheet.top-rect.top:rect.height-74;
     if(initial&&pane){const target=Number.parseFloat(getComputedStyle(pane).getPropertyValue('--sheet-visible'));if(Number.isFinite(target))sheetTop=rect.height-target-10;
-      // A new area's preview arrives with cached results; reserve space once, without refitting on polls.
-      if(location&&rect.height>=450&&pane.dataset.position==='collapsed')sheetTop=Math.min(sheetTop,rect.height-242);
     }
     const insets=mapInsets(rect.height,controls?controls.bottom-rect.top:114,sheetTop);
     return {paddingTopLeft:L.point(20,insets.top),paddingBottomRight:L.point(64,insets.bottom)};
@@ -83,7 +86,8 @@ function StationMap({ demo=false, stations, location, radius, selected, onSelect
     const { stations:items,selected:active,clusters:serverClusters,compact:small,local }=current.current;
     const visibleBounds=instance.getBounds().pad(.15);
     const projected=serverClusters?[]:items.filter(station=>visibleBounds.contains([station.latitude,station.longitude])).map(station=>{const p=instance.project([station.latitude,station.longitude],instance.getZoom());return {id:station.id,station,x:p.x,y:p.y};});
-    const priceOnly=local&&(instance.getZoom()<13||projected.length>40);
+    // Always reserve the actual logo-and-price footprint, including at local low zoom.
+    const priceOnly=false;
     const dimensions=local?nearbyMarkerDimensions(priceOnly):markerDimensions(small);
     const groups:MapCluster[]=serverClusters?declutterServerClusters(serverClusters,(lat,lng)=>instance.project([lat,lng],instance.getZoom()),(x,y)=>instance.unproject([x,y],instance.getZoom()),small):clusterPoints(projected,dimensions.gapX,dimensions.gapY,local).map((g,i)=>{
       const members=g.points.map(p=>p.station),point=instance.unproject([g.x,g.y],instance.getZoom()),bounds=L.latLngBounds(members.map(s=>[s.latitude,s.longitude] as [number,number]));
@@ -111,10 +115,10 @@ function StationMap({ demo=false, stations, location, radius, selected, onSelect
       const marker=L.marker([group.latitude,group.longitude],{title,zIndexOffset:chosen?1000:0,icon}).addTo(layer);
       const entry={marker,group,signature,selected:!!chosen,lowest:group.price===lowest};markers.current.set(key,entry);
       marker.on('click',()=>{playSound('station');const group=entry.group,single=group.count===1&&group.station;
-        if(single){selectLatest(single);return;}
+        if(single){instance.closePopup();selectLatest(single);return;}
         const bounds=L.latLngBounds(group.bounds);
         if(!immediateClusterChoices(current.current.local,group.count,group.members.length)&&instance.getZoom()<19&&(instance.getZoom()<18||group.members.length<group.count)){zoomControl.current?.stop();instance.fitBounds(bounds,{...cameraPadding(instance,70),maxZoom:Math.min(19,instance.getZoom()+3)});}
-        else{const choices=document.createElement('div');choices.className='cluster-choices';if(group.members.length<group.count){const note=document.createElement('p');note.textContent=`${group.members.length} listed of ${group.count} stations. Narrow your search for more results.`;choices.append(note);}for(const s of [...group.members].sort((a,b)=>a.price-b.price||(a.distance??Infinity)-(b.distance??Infinity)||a.id.localeCompare(b.id))){
+        else{if(current.current.compact){instance.closePopup();setChoices({ids:group.members.map(s=>s.id),count:group.count});return;}const choices=document.createElement('div');choices.className='cluster-choices';if(group.members.length<group.count){const note=document.createElement('p');note.textContent=`${group.members.length} listed of ${group.count} stations. Narrow your search for more results.`;choices.append(note);}for(const s of [...group.members].sort((a,b)=>a.price-b.price||(a.distance??Infinity)-(b.distance??Infinity)||a.id.localeCompare(b.id))){
           const row=document.createElement('div');row.className='cluster-choice';
           const button=document.createElement('button');button.type='button';button.dataset.sound='station';button.className='cluster-choice-details';
           const brand=retailerFor(s.brand),badge=document.createElement('span');badge.className='cluster-choice-brand';badge.textContent=badgeText(brand);
@@ -122,7 +126,7 @@ function StationMap({ demo=false, stations, location, radius, selected, onSelect
           const text=document.createElement('span');text.textContent=s.name;const detail=document.createElement('small');detail.textContent=`${formatPrice(s.price)}p/l${s.distance==null?'':` / ${s.distance.toFixed(1)} miles straight-line`} / View details`;text.append(detail);button.append(text);
           button.onclick=()=>{instance.closePopup();selectLatest(s);};row.append(button);
           const directions=document.createElement('a');directions.href=directionsUrl(s.latitude,s.longitude);directions.target='_blank';directions.rel='noreferrer';directions.textContent='Directions';directions.setAttribute('aria-label',`Directions to ${s.name}`);if(!current.current.demo)row.append(directions);choices.append(row);
-        }const padding=cameraPadding(instance,20);const popupWidth=Math.max(180,Math.min(300,instance.getSize().x-padding.paddingTopLeft.x-padding.paddingBottomRight.x-30));marker.bindPopup(choices,{maxHeight:Math.max(100,Math.min(280,instance.getSize().y-padding.paddingTopLeft.y-padding.paddingBottomRight.y-80)),minWidth:180,maxWidth:popupWidth,autoPanPaddingTopLeft:padding.paddingTopLeft,autoPanPaddingBottomRight:padding.paddingBottomRight}).openPopup();choices.querySelector('button')?.focus({preventScroll:true});}
+        }const padding=cameraPadding(instance,20);const popupWidth=Math.max(180,Math.min(300,instance.getSize().x-padding.paddingTopLeft.x-padding.paddingBottomRight.x-30));L.popup({className:'station-choices-popup',maxHeight:Math.max(100,Math.min(280,instance.getSize().y-padding.paddingTopLeft.y-padding.paddingBottomRight.y-80)),minWidth:180,maxWidth:popupWidth,autoPanPaddingTopLeft:padding.paddingTopLeft,autoPanPaddingBottomRight:padding.paddingBottomRight}).setLatLng(marker.getLatLng()).setContent(choices).openOn(instance);choices.querySelector('button')?.focus({preventScroll:true});}
       });
     }
     for(const [key,entry] of markers.current)if(!keep.has(key)){layer.removeLayer(entry.marker);markers.current.delete(key);}
@@ -130,7 +134,7 @@ function StationMap({ demo=false, stations, location, radius, selected, onSelect
   useEffect(() => { draw.current(); }, [stations, selected, clusters, ready, compact, location]);
   useEffect(() => {
     const s = current.current.stations.find(s => s.id === selected);
-    if (s && map.current) {zoomControl.current?.stop();const instance=map.current,point=L.latLng(s.latitude,s.longitude),animate=!matchMedia('(prefers-reduced-motion: reduce)').matches;if(matchMedia(mobileQuery).matches)instance.panInside(point,{...cameraPadding(instance),animate});else instance.panTo(point,{animate,duration:.4});}
+    if (s && map.current) {zoomControl.current?.stop();const instance=map.current,point=L.latLng(s.latitude,s.longitude),animate=!matchMedia('(prefers-reduced-motion: reduce)').matches;instance.panInside(point,{...cameraPadding(instance),animate});}
   }, [selected]);
 
   function fit() {
@@ -142,6 +146,7 @@ function StationMap({ demo=false, stations, location, radius, selected, onSelect
     <div ref={container} className="station-map" role="region" aria-label="Interactive station price map"/>
     <div className="map-actions"><div className="map-zoom"><button className="icon-button" aria-label="Zoom in" onClick={()=>zoomControl.current?.change(.5)}><Plus size={20}/></button><button className="icon-button" aria-label="Zoom out" onClick={()=>zoomControl.current?.change(-.5)}><Minus size={20}/></button></div><button className="icon-button" aria-label="Reset UK view" title="Reset UK view" onClick={resetUK}><RotateCcw size={20}/></button><button className="icon-button" aria-label="Fit all results on map" title="Fit results" onClick={fit} disabled={!stations.length}><Expand size={20}/></button><button data-sound="none" className="icon-button" aria-label="Recenter on my current location" title="Use my current location" onClick={onLocate} disabled={locating}><LocateFixed size={20}/></button></div>
     <MobileMapTools locating={locating} canFit={!!stations.length} onLocate={onLocate} onReset={resetUK} onFit={fit} onZoom={delta=>zoomControl.current?.change(delta)}/>
+    {choices&&<ClusterChoices stations={choiceStations} count={choices.count} demo={demo} onClose={()=>setChoices(null)} onSelect={station=>{setChoices(null);selectLatest(station);}}/>}
     <div className="map-unit">Prices in pence / litre</div>
     {tileError && <div className="map-error" role="status">Map style unavailable. Using standard streets where possible; station browsing remains available.</div>}
   </div>;
