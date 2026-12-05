@@ -53,7 +53,7 @@ export default function App() {
   const panels=usePanelNavigation<Exclude<Modal,null>>();
   const modal=panels.panel,setModal=panels.open;
   const welcomeChecked=useRef(false),focusSearch=useRef(false);
-  useEffect(()=>{if(welcomeChecked.current)return;welcomeChecked.current=true;try{if(offerWelcome(localStorage,window.location.search))setModal('welcome');}catch{/* Browsing remains available without storage. */}},[setModal]);
+  useEffect(()=>{if(welcomeChecked.current)return;welcomeChecked.current=true;if(new URLSearchParams(window.location.search).get('debug')==='motion'){setModal('settings');return;}try{if(offerWelcome(localStorage,window.location.search))setModal('welcome');}catch{/* Browsing remains available without storage. */}},[setModal]);
   useEffect(()=>{if(modal||!focusSearch.current)return;focusSearch.current=false;const frame=requestAnimationFrame(()=>searchInput.current?.focus());return()=>cancelAnimationFrame(frame);},[modal]);
   const [location, setLocation] = useState<Location | null>(readArea);
   const [settings, setSettings] = useState(readSettings);

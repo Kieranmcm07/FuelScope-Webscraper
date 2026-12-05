@@ -47,6 +47,12 @@ test('Settings and milestones render accessible controls; unsupported Touch does
     const html=renderToStaticMarkup(createElement(Settings,{settings:defaults,onChange(){}}));
     assert.doesNotMatch(html,/href="#settings-/);assert.match(html,/type="button" aria-controls="settings-appearance" aria-current="location"/);
     assert.doesNotMatch(html,/id="settings-haptics"|aria-controls="settings-haptics"/);assert.match(html,/id="settings-audio"/);
+    assert.match(html,/Animation diagnostics/);assert.match(html,/Test button movement/);assert.match(html,/Test icon movement/);assert.match(html,/Check deployed version/);
+    const {default:SmartSavings}=await server.ssrLoadModule('/src/components/SmartSavings.tsx');
+    const savingsStations=[{id:'near',name:'Near',brand:'Independent',fuel:'E10',price:150,distance:1,latitude:55,longitude:-3,updated_at:null},{id:'cheap',name:'Cheaper',brand:'Independent',fuel:'E10',price:140,distance:3,latitude:55,longitude:-3,updated_at:null}];
+    const savingsProps={fuel:'E10',onGarage(){},data:{stations:savingsStations,status:{mode:'demo',last_success:null,stale:true}}};
+    const demoSavings=renderToStaticMarkup(createElement(SmartSavings,savingsProps));assert.doesNotMatch(demoSavings,/api=1/);assert.match(demoSavings,/not a measured driving route/);
+    const liveSavings=renderToStaticMarkup(createElement(SmartSavings,{...savingsProps,data:{...savingsProps.data,status:{...savingsProps.data.status,mode:'live'}}}));assert.match(liveSavings,/api=1/);
     const {default:Disclosure}=await server.ssrLoadModule('/src/components/Disclosure.tsx');
     const disclosure=renderToStaticMarkup(createElement(Disclosure,{title:'Savings Milestones'},createElement('button',null,'Child action')));
     assert.match(disclosure,/aria-expanded="false"/);assert.match(disclosure,/aria-hidden="true" inert=""/);assert.match(disclosure,/disclosure-chevron/);

@@ -1,3 +1,45 @@
+# Release quality and local phone diagnostics - 5 December 2026
+
+Completed in this patch:
+- Optional Settings > Animation diagnostics and `?debug=motion` entry point.
+  Shows running build, motion preferences, pointer delivery, listener installation,
+  Web Animations/independent-scale support and animation lifecycle. Samples computed
+  transforms, scale, geometry and DOM attachment across frames. Independent button
+  and icon movement tests isolate delegated feedback from browser rendering.
+  Tracing is local, bounded, opt-in and cleans up listeners/animation frames.
+- Public per-build release identifier and same-origin manual deployed-version check.
+  Release metadata is not cached; theme initialization revalidates. Existing service
+  worker caches only the offline page. No forced reload or added polling loop.
+- Smart Savings binds entered road mileage to its comparison, rather than silently
+  applying it when the candidate, reference, fuel, journey or origin distances change.
+  Ordinary price polling preserves matching mileage. Added clearer net-saving outcomes
+  and removed directions to fictional demo stations. Existing maths/defaults retained.
+- National chart area now uses matching theme surfaces and text inside the amber
+  sign, fixing light-theme contrast. Narrow-screen controls wrap; LED prices unchanged.
+- Added canonical/sharing metadata using existing local branding; corrected an invalid
+  character in the animation preference help text. Security headers preserved.
+
+Validation:
+- Frontend suite: 103 passed, 0 failed, 0 skipped. Includes new diagnostic lifecycle,
+  release validation, comparison mileage, demo-directions and rendered Settings tests.
+- Production build / TypeScript: passed. Existing large-chunk warning remains for
+  application/chart/vector-map bundles; no new dependencies were introduced.
+- Tests are Node logic/DOM mocks and server-rendered markup, not a real browser.
+  No connected browser was available. Production fetch also failed in this environment.
+  Samsung/Chrome/iPhone rendering, gesture playback, actual audio and before/after
+  screenshots remain unverified. No measured FPS or physical-phone fix is claimed.
+- Samsung animation root cause is NOT established. Existing ordinary touch playback
+  is retained and instrumented, not speculatively replaced again. Follow
+  [the phone diagnostic procedure](MOBILE_DIAGNOSTICS.md) after frontend deployment.
+
+Scope and deployment:
+- Frontend-only; Oracle redeployment is not required for this patch. No backend tests
+  rerun because backend files are unchanged. No government requests, secrets, email
+  delivery, database records, security policies or verification files were changed.
+- Existing map, notification deduplication, sound preferences, onboarding and personal
+  features retained. Full visual redesign, Trip Mode and speculative map/sound rewrites
+  were deliberately not started. Nothing committed, pushed or deployed by this task.
+
 # Experience and national statistics update - 4 December 2026
 
 Completed:

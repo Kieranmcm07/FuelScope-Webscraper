@@ -10,3 +10,7 @@
   Cache-Control: no-cache
 /assets/manifest.webmanifest
   Cache-Control: no-cache
+/release.json
+  Cache-Control: no-store
+/theme-init.js
+  Cache-Control: no-cache
