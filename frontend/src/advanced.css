@@ -91,7 +91,10 @@ input[type=radio]{accent-color:var(--action)}input[type=number]{transition:borde
 @media(prefers-reduced-motion:no-preference){
  :is(button,a,summary).touch-pressed{background-color:var(--blue-soft);transition:background-color 120ms ease-out}
  svg.lucide{transform-box:fill-box;transform-origin:center}
- label.touch-pressed .theme-preview{transform:scale(.97);transition:transform 120ms ease-out}
+ /* The touch handler owns movement. Avoid stacked :active/hover animations. */
+ .touch-pressed:not(.price-pin){transform:none!important}
+ .touch-pressed svg.lucide,.touch-pressed .theme-preview{animation:none!important;transition:none!important}
+ label.touch-pressed .theme-preview{transform:none}
 }
 .mobile-cluster-choices{width:100%;min-width:0}
 .mobile-cluster-choice{padding:10px 0;border-bottom:1px solid var(--line)}

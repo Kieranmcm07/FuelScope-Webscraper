@@ -40,6 +40,8 @@ test('touch feedback handles tap release, cancel, drag, reduced motion and clean
  const press=()=>events.get('pointerdown')(event);
  press();assert.ok(classes.has('touch-pressed'));events.get('pointerup')(event);assert.ok(classes.has('touch-pressed'));
  assert.equal(played.length,3);assert.equal(played[2].options.duration,320);
+ assert.equal(played[0].frames[1].scale,'.91');assert.equal(played[1].options.duration,300);
+ assert.equal(played[1].frames[1].scale,'1.035');assert.equal(played[2].frames[1].scale,'1.16');
  classes.clear();events.get('scroll')();assert.equal(played[2].cancelled,false,'React class changes and programmatic scrolling must not cancel release feedback');
  await new Promise(resolve=>setTimeout(resolve,390));assert.equal(classes.size,0);
  press();events.get('pointercancel')();assert.equal(classes.size,0);
@@ -48,6 +50,36 @@ test('touch feedback handles tap release, cancel, drag, reduced motion and clean
  reduced=true;press();assert.equal(classes.size,0);reduced=false;disabled=true;press();assert.equal(classes.size,0);disabled=false;
  events.get('pointerdown')({...event,pointerType:'mouse'});assert.equal(classes.size,0);
  press();events.get('pointerup')(event);dispose();assert.equal(classes.size,0);assert.equal(events.size,0);
+});
+
+test('removed touch targets transfer release once to visible navigation; text-only controls still bounce',()=>{
+ const events=new Map(),played=[],observers=[];
+ const button=name=>({name,tagName:'BUTTON',isConnected:true,classList:{add(){},remove(){}},matches:()=>false,closest:()=>null,getClientRects:()=>[{}],querySelector:()=>null,
+  animate(frames,options){const animation={name,frames,options,cancelled:false,cancel(){this.cancelled=true;}};played.push(animation);return animation;}});
+ const original=button('original'),destination=button('destination'),hidden=button('hidden');hidden.getClientRects=()=>[];
+ class Observer{constructor(callback){this.callback=callback;this.disconnected=false;observers.push(this);}observe(){}disconnect(){this.disconnected=true;}}
+ const view={MutationObserver:Observer,matchMedia:()=>({addEventListener(){},removeEventListener(){}}),addEventListener(){},removeEventListener(){}};
+ let pendingDialog=false;
+ const root={ownerDocument:{defaultView:view,addEventListener(){},removeEventListener(){}},querySelector:()=>pendingDialog?{}:null,querySelectorAll:()=>[hidden,destination],addEventListener:(type,fn)=>events.set(type,fn),removeEventListener:type=>events.delete(type)};
+ let reduced=false;const dispose=installTouchFeedback(root,()=>reduced);
+ const event={pointerType:'touch',button:0,pointerId:1,clientX:20,clientY:20,target:{closest:()=>original}};
+ try{
+  events.get('pointerdown')(event);events.get('pointerup')(event);
+  assert.equal(played.length,2,'text-only controls need no SVG');assert.equal(played[1].options.duration,300);
+  observers[0].callback();assert.equal(played.length,2,'connected buttons keep their own release');
+  original.isConnected=false;pendingDialog=true;observers[0].callback();assert.equal(played.length,2,'wait for showModal rather than bouncing obscured navigation');
+  pendingDialog=false;observers[0].callback();assert.equal(played.length,3);assert.equal(played[2].name,'destination');assert.equal(observers[0].disconnected,true);assert.equal(played[1].cancelled,true);
+  original.isConnected=true;events.get('pointerdown')(event);assert.equal(played[2].cancelled,true,'rapid taps cancel previous feedback');events.get('pointerup')(event);
+  original.isConnected=false;reduced=true;observers[1].callback();assert.equal(observers[1].disconnected,true);assert.equal(played.at(-1).cancelled,true);
+ }finally{dispose();}
+ assert.equal(events.size,0);assert.ok(observers.every(o=>o.disconnected));
+});
+
+test('touch motion owns active transforms without changing desktop hover rules or Leaflet positioning',()=>{
+ const css=readFileSync(new URL('../src/advanced.css',import.meta.url),'utf8');
+ assert.match(css,/\.touch-pressed:not\(\.price-pin\)\{transform:none!important\}/);
+ assert.match(css,/\.touch-pressed svg\.lucide,\.touch-pressed \.theme-preview\{animation:none!important;transition:none!important\}/);
+ assert.match(css,/@media\(hover:hover\) and \(pointer:fine\)/);
 });
 
 test('markers retain local logos and separate popup creation from Leaflet marker toggle handlers',()=>{

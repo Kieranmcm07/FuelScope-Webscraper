@@ -1,3 +1,21 @@
+# Focused mobile feedback adjustment - 5 December 2026
+
+- Samsung diagnostics supplied by the user establish that current code and Web
+  Animations work; ordinary feedback was too subtle and departing elements vanished.
+- Touch press now reaches 0.91 scale over 90ms. Release uses a 300ms ease-in-out
+  bounce through 1.035; icons use a 320ms scale/rotation response. Text-only buttons
+  retain the button feedback without missing-icon diagnostic noise.
+- Touch-only state suppresses competing CSS transforms/animations; desktop hover
+  rules and Leaflet marker positioning are preserved. No sound changes.
+- A short-lived child-list observer transfers feedback once to a visible destination
+  navigation control if React removes the original. Navigation is never delayed;
+  no cloned controls or page animations. Cleanup handles rapid taps, cancelled
+  gestures, reduced motion and component teardown. Non-control pointer logs filtered.
+- Validation: 8 mobile-interaction and 5 diagnostic/release tests passed; TypeScript
+  and final production build passed (existing bundle-size warning only). Physical
+  Samsung playback still needs confirmation after deploying this
+  frontend. No backend/Oracle changes, dependencies or deployment performed.
+
 # Release quality and local phone diagnostics - 5 December 2026
 
 Completed in this patch:
