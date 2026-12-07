@@ -130,5 +130,22 @@ input[type=radio]{accent-color:var(--action)}input[type=number]{transition:borde
 .board-trends-button{margin:12px 0;min-height:44px}.dashboard-changes .trend-down{color:#238750}.dashboard-changes .trend-up{color:#d94c55}.uk-price-board .dashboard-changes{grid-template-columns:repeat(3,minmax(0,1fr))}.uk-price-board .dashboard-changes strong{font-size:17px}.sync-indicator{flex-wrap:wrap;text-align:left;gap:4px}
 @media(max-width:380px){.uk-price-board .dashboard-changes{grid-template-columns:1fr}.dashboard-changes>div{padding:6px 0}}
 
-.result-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:2px 16px;border-bottom:1px solid var(--line);font-size:12px}.result-tools button{min-height:44px}.result-tools span{color:var(--muted)}.filter-checks{display:grid;gap:6px}.filter-checks label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;overflow-wrap:anywhere}.station-comparison{display:grid;gap:20px}.station-comparison article{min-width:0;border-top:1px solid var(--line);padding-top:16px}.station-comparison header{display:flex;align-items:center;gap:10px}.station-comparison h3{flex:1;overflow-wrap:anywhere;font-size:16px}.station-comparison p{overflow-wrap:anywhere}.comparison-price{font-size:28px;font-variant-numeric:tabular-nums}.comparison-price small{font-size:12px;font-weight:400}.station-comparison dl{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px}.station-comparison dd{margin:0;overflow-wrap:anywhere}.station-comparison input,.station-comparison select{max-width:100%}
+.result-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:2px 16px;border-bottom:1px solid var(--line);font-size:12px}.result-tools button{min-height:44px}.result-tools span{color:var(--muted)}.filter-checks{display:grid;gap:6px}.filter-checks label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;overflow-wrap:anywhere}.station-comparison{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}.station-comparison article{min-width:0;border-top:1px solid var(--line);padding-top:16px}.station-comparison header{display:flex;align-items:center;gap:10px}.station-comparison h3{flex:1;min-width:0;overflow-wrap:anywhere;font-size:16px}.station-comparison p{overflow-wrap:anywhere}.comparison-price{font-size:28px;font-variant-numeric:tabular-nums}.comparison-price small{font-size:12px;font-weight:400}.station-comparison dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;font-size:13px}.station-comparison dd{margin:0;overflow-wrap:anywhere}.station-comparison input,.station-comparison select{max-width:100%}
 @media(min-width:900px){.station-comparison{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}}
+
+/* Shrink intrinsic form/grid content instead of clipping the comparison sheet. */
+.comparison-panel,.smart-savings-panel{grid-template-columns:minmax(0,1fr);max-width:100%;overflow-wrap:anywhere}
+.comparison-panel>*,.smart-savings-panel>*,.station-comparison article>*,.station-comparison :is(dt,dd){min-width:0;max-width:100%}
+.comparison-panel>label,.comparison-panel .personal-details>label{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+.comparison-panel :is(input,select){width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.comparison-panel :is(button,a.primary){min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.station-comparison header>.icon-button{flex-shrink:0}
+.station-comparison header>:is(.retailer-logo,.retailer-badge),.station-comparison .personal-actions svg{flex-shrink:0}
+.comparison-panel>button{width:100%}
+@media(max-width:430px){
+ .comparison-panel .personal-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .comparison-panel .personal-actions>*{width:100%;min-height:44px;padding-inline:12px}
+}
+@media(max-width:360px){.comparison-panel .personal-actions{grid-template-columns:minmax(0,1fr)}}
+
+@media(max-width:767px){.station-comparison header>.icon-button{flex:0 0 44px;width:44px;height:44px}}

@@ -1,3 +1,14 @@
+# Comparison mobile overflow patch - 7 December 2026
+
+- Constrained comparison and related Smart Savings intrinsic grid widths; names,
+  addresses, definition-list values and form controls can shrink/wrap. Kept remove
+  controls visible and stacked comparison actions at <=360px. Desktop columns retained.
+- No new clipping rule, calculations, themes, animations or backend changes.
+- Validation: 7 panel/markup tests and 1 responsive CSS-contract test passed;
+  TypeScript and production build passed (existing bundle warning). Contracts cover
+  320/360/390/412px; no connected browser or physical phone was available, so rendered
+  viewport sizing still needs a phone check. Oracle redeployment is not required.
+
 # Audio reliability and useful driving features - 7 December 2026
 
 - Fixed unbounded AudioContext resume queue blocking and reuse of closed contexts.

@@ -57,6 +57,12 @@ test('Settings and milestones render accessible controls; unsupported Touch does
     const comparisonData={...savingsProps.data,stations:savingsStations.map(s=>({...s,address:'Test road',postcode:'TEST',amenities:[],prices:[{fuel:'E10',price:s.price}],opening_times:{}}))};
     const comparison=renderToStaticMarkup(createElement(Compare,{data:comparisonData,fuel:'E10',saved:[],onSave(){},onSmart(){}}));
     assert.match(comparison,/75.00/);assert.match(comparison,/70.00/);assert.match(comparison,/5.00/);assert.match(comparison,/not a measured driving route/);assert.match(comparison,/Opening hours not supplied/);assert.doesNotMatch(comparison,/api=1|NaN|undefined/);
+    const longName='LongRetailerNameWithoutSpaces'.repeat(6),longAddress='LongAddressWithoutSpaces'.repeat(8);
+    const longData={...comparisonData,status:{...comparisonData.status,mode:'live'},stations:comparisonData.stations.map(s=>({...s,name:longName,address:longAddress}))};
+    const longComparison=renderToStaticMarkup(createElement(Compare,{data:longData,fuel:'E10',saved:[],onSave(){},onSmart(){}}));
+    assert.match(longComparison,/personal-panel comparison-panel/);assert.ok(longComparison.includes(longName));assert.ok(longComparison.includes(longAddress));
+    assert.equal((longComparison.match(/>Directions<\/a>/g)??[]).length,2);assert.match(longComparison,/Open Smart Savings calculator/);assert.match(longComparison,/Remove .* from comparison/);
+    assert.match(liveSavings,/personal-panel smart-savings-panel/);
     const {default:FilterPanel}=await server.ssrLoadModule('/src/components/StationFilters.tsx');
     const {emptyStationFilters}=await server.ssrLoadModule('/src/stationFilters.ts');
     const filters=renderToStaticMarkup(createElement(FilterPanel,{value:emptyStationFilters,onChange(){},stations:comparisonData.stations,available:false}));

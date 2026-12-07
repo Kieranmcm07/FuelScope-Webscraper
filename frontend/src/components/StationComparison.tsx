@@ -13,7 +13,7 @@ export default function StationComparison({data,fuel,saved,onSave,onSmart}:{data
  const [mileage,setMileage]=useState<Record<string,{key:string;value:string}>>({});
  const stations=ids.map(id=>options.find(s=>s.id===id)).filter(s=>!!s),reference=stations[0];
  const validLitres=Number.isFinite(Number(litres))&&Number(litres)>0&&Number(litres)<=200;
- return <section className="personal-panel">
+ return <section className="personal-panel comparison-panel">
  <p>Compare up to three loaded {fuelName[fuel].toLowerCase()} stations. The first station is your comparison baseline. Filters also apply here.</p>
  {data?.status.mode==='demo'&&<p className="data-warning">Fictional demo prices. Not for journey planning.</p>}
  {data?.status.stale&&<p className="data-warning">Retained prices may be out of date. Check current pump prices.</p>}
