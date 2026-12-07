@@ -100,7 +100,9 @@ test('shared motion respects reduced motion and exit CSS matches the controller 
   const css=readFileSync(new URL('../src/motion.css',import.meta.url),'utf8');
   assert.ok(css.includes(`--exit-time:${PANEL_EXIT_MS}ms`));assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
   assert.match(css,/\.disclosure\[data-open=true\]>\.disclosure-body\{grid-template-rows:1fr/);
-  assert.match(css,/@media\(hover:hover\) and \(pointer:fine\)/);assert.doesNotMatch(css,/animation:[^;}]*infinite/);
+  assert.match(css,/@media\(hover:hover\) and \(pointer:fine\)/);
+  // Ambient lighting is intentionally continuous; interaction animations stay finite.
+  for(const [,name] of css.matchAll(/animation:([\w-]+)[^;}]*infinite/g))assert.ok(['ambient-flow','energy-travel','energy-settle'].includes(name),`Unexpected looping interaction: ${name}`);
 });
 
 test('PWA icons have correct local PNG dimensions and a separate maskable asset',()=>{

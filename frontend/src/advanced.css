@@ -50,7 +50,7 @@ input[type=radio]{accent-color:var(--action)}input[type=number]{transition:borde
   :is(button,a):hover:not(:disabled) .lucide-arrow-left{animation:icon-back 260ms ease-out}
   :is(button,a):hover:not(:disabled) .lucide-navigation{animation:icon-arrow 260ms ease-out}
   :is(button,a):hover:not(:disabled) :is(.lucide-locate-fixed,.lucide-plus,.lucide-minus,.lucide-expand){animation:icon-press 260ms ease-out}
-  :is(button,a):hover:not(:disabled) .lucide-rotate-ccw{animation:icon-gear 280ms ease-out}
+  :is(button,a):hover:not(:disabled) :is(.lucide-rotate-ccw,.lucide-x){animation:icon-gear 280ms ease-out}
   :is(button,a):hover:not(:disabled) .lucide-mail path{animation:icon-dot 260ms ease-out}
   :is(button,a):hover:not(:disabled) .lucide-award{animation:scope-bookmark 260ms ease-out}
  }
@@ -76,15 +76,10 @@ input[type=radio]{accent-color:var(--action)}input[type=number]{transition:borde
 .appearance-options .theme-preview{width:78px;height:44px;background:var(--surface-wash),var(--surface);border-radius:var(--control-radius);border-color:var(--line);box-shadow:var(--control-shadow)}
 .theme-preview>svg{display:block;width:100%;height:100%}.preview-nav,.preview-marker{fill:var(--blue)}.preview-card{fill:var(--subtle);stroke:var(--line)}.preview-road{stroke:var(--muted);stroke-width:1.5;opacity:.55}.preview-price{stroke:var(--accent-2);stroke-width:2}
 @media(hover:hover) and (pointer:fine){.more-menu button:hover{background:var(--card-wash),var(--subtle)}}
-@media(prefers-reduced-motion:no-preference){.app-header,.search-controls,.station-pane,.overlay-inner,.primary,.secondary,.more-menu button,.personal-fields input,.personal-fields select{transition:background-color 180ms,color 180ms,border-color 180ms,box-shadow 180ms}}
+@media(prefers-reduced-motion:no-preference){.app-header,.search-controls,.station-pane,.overlay-inner,.primary,.secondary,.more-menu button,.personal-fields input,.personal-fields select{transition:transform 240ms var(--ease-out),background-color 240ms,color 240ms,border-color 240ms}}
 
 .toolbar-drive{display:none;position:absolute;right:20px;top:50%;transform:translateY(-50%);width:190px;height:48px;pointer-events:none;overflow:hidden}
 .toolbar-drive.drive-visible{display:block}.toolbar-drive svg{width:100%;height:100%}
-@media(prefers-reduced-motion:no-preference){
- .drive-road{animation:drive-road 1.6s linear infinite}.drive-wheel{transform-box:fill-box;transform-origin:center;animation:drive-wheel 1.2s linear infinite}.drive-car{animation:drive-cruise 5s ease-in-out infinite}
- .toolbar-drive :is(.drive-road,.drive-wheel,.drive-car){animation-play-state:paused}.toolbar-drive.drive-awake.drive-visible :is(.drive-road,.drive-wheel,.drive-car){animation-play-state:running}
-}
-@keyframes drive-road{to{stroke-dashoffset:44}}@keyframes drive-wheel{to{transform:rotate(360deg)}}@keyframes drive-cruise{50%{transform:translateX(9px)}}
 @media(max-width:1200px){.toolbar-drive.drive-visible{display:none}}
 
 /* Touch input has a short release tail, unlike a hover-dependent animation. */

@@ -1,7 +1,8 @@
 import {readStationFilters,saveStationFilters,cleanStationFilters,filteredResults,filterCount} from './stationFilters';
 import {collectionLabel} from './collectionLabel';
+import {installAmbientVisibility} from './ambientMotion';
 import {release,claimReleaseUpdate} from './release';
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownUp, Bookmark, Calculator as CalculatorIcon, ChevronRight, Database, Fuel as FuelIcon, LocateFixed, MapPin, MoreHorizontal, Search, TrendingDown, X, Settings, Bell, Info, Navigation, Mail, CarFront, Receipt, Gauge } from 'lucide-react';
 import {installTouchFeedback} from './touchFeedback';
 import {usePanelNavigation} from './usePanelNavigation';
@@ -54,6 +55,7 @@ export default function App() {
   const [stationFilters,setStationFilters]=useState(readStationFilters);
   const changeStationFilters=(value:typeof stationFilters)=>{const next=cleanStationFilters(value);setStationFilters(next);saveStationFilters(next);};
   useEffect(()=>installAudioLifecycle(),[]);
+  useEffect(()=>installAmbientVisibility(),[]);
   useEffect(()=>{const root=document.querySelector<HTMLElement>('.app-shell');if(root)return installTouchFeedback(root);},[]);
   const [calculatorSmart,setCalculatorSmart]=useState(false);
   const [searchRequest,setSearchRequest]=useState(0);
@@ -180,7 +182,7 @@ export default function App() {
   useEffect(()=>{if(document.hidden)return;const ctrl=new AbortController();void fetch('/release.json',{signal:ctrl.signal,cache:'no-store'}).then(r=>r.ok?r.json():null).then(r=>{if(ctrl.signal.aborted)return;try{if(claimReleaseUpdate(r,release,localStorage)){notify('FuelScope update available','Refresh the page when convenient to load the latest interface.',false,'info',{category:'app',action:'reload'});playSound('update');}}catch{/* Optional update information. */}}).catch(()=>{});return()=>ctrl.abort();},[reload,notify]);
   function updateSettings(next:UserSettings){setSettings(next);setFillLitres(next.litres);if(!saveSettings(next))setStorageError('Settings will last for this session only because browser storage is unavailable.');}
   function addAlert(rule:PriceAlert){setAlerts(prev=>{const existing=prev.find(a=>a.id===rule.id);return [...prev.filter(a=>a.id!==rule.id),existing?.threshold===rule.threshold?{...existing,paused:rule.paused??existing.paused}:rule].slice(-30);});notify('Price alert set',`${rule.stationName}: below ${rule.threshold}p/l ${fuelName[rule.fuel]}. Checks while FuelScope is open.`,false,'success');playSound('confirmation');}
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.mode = mode;
     const colour=getComputedStyle(document.documentElement).getPropertyValue('--surface').trim();
     document.documentElement.style.backgroundColor=colour;

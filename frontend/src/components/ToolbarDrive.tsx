@@ -1,25 +1,23 @@
 import {useEffect,useRef,useState} from 'react';
+import {toolbarVisualFits} from '../ambientMotion';
 
 /** Decorative only: never represents a route, collection or live vehicle. */
 export default function ToolbarDrive(){
- const root=useRef<HTMLDivElement>(null),[visible,setVisible]=useState(false),[awake,setAwake]=useState(!document.hidden);
+ const root=useRef<HTMLDivElement>(null),[visible,setVisible]=useState(false);
  useEffect(()=>{
   const parent=root.current?.parentElement;if(!parent)return;let frame=0;
-  const measure=()=>{frame=0;const end=parent.getBoundingClientRect().right,controls=parent.querySelector('.filter-line')?.getBoundingClientRect();setVisible(!!controls&&end-controls.right>220&&innerWidth>1200);};
+  const measure=()=>{frame=0;const end=parent.getBoundingClientRect().right,controls=parent.querySelector('.filter-line')?.getBoundingClientRect();setVisible(!!controls&&toolbarVisualFits(innerWidth,end-controls.right));};
   const resize=()=>{if(!frame)frame=requestAnimationFrame(measure);};const observer=new ResizeObserver(resize);observer.observe(parent);for(const el of parent.querySelectorAll('.search-line,.filter-line'))observer.observe(el);
-  const wake=()=>setAwake(!document.hidden);document.addEventListener('visibilitychange',wake);resize();
-  return()=>{cancelAnimationFrame(frame);observer.disconnect();document.removeEventListener('visibilitychange',wake);};
+  resize();
+  return()=>{cancelAnimationFrame(frame);observer.disconnect();};
  },[]);
- return <div ref={root} className={`toolbar-drive ${visible?'drive-visible':''} ${awake?'drive-awake':''}`} aria-hidden="true">
-  <svg viewBox="0 0 190 48" width="190" height="48">
-   <path d="M5 42H184" stroke="var(--line)"/><path className="drive-road" d="M8 45H128" stroke="var(--muted)" strokeDasharray="10 12" opacity=".4"/>
-   <g className="drive-car"><path d="M15 30L25 26L38 14Q42 11 54 11H70L86 24L110 28Q116 30 116 36H13Z" fill="var(--car-paint)" stroke="var(--car-highlight)" strokeWidth="1.3"/>
-    <path d="M33 24L42 15H54V24ZM58 15H69L80 24H58Z" fill="var(--car-shadow)"/><path d="M61 29H68M104 29H113" stroke="var(--car-highlight)" strokeWidth="2" strokeLinecap="round"/>
-    {[34,94].map(x=><g key={x}><circle cx={x} cy="35" r="7" fill="var(--car-shadow)" stroke="var(--car-highlight)"/><g className="drive-wheel"><path d={`M${x-4} 35H${x+4}M${x} 31V39`} stroke="var(--car-highlight)" strokeWidth="1.4"/></g></g>)}
-   </g>
-   <path d="M158 39V9Q158 6 161 6H173Q176 6 176 9V39M155 40H179" fill="var(--subtle)" stroke="var(--blue)" strokeWidth="1.6"/>
-   <rect x="162" y="11" width="10" height="8" rx="1" fill="var(--blue-soft)" stroke="var(--blue)"/>
-   <path d="M176 13L183 20V32Q183 37 179 32V27H176" fill="none" stroke="var(--accent-2)" strokeWidth="1.5"/>
+ return <div ref={root} className={`toolbar-drive ${visible?'drive-visible':''}`} aria-hidden="true">
+  <svg viewBox="0 0 190 48" width="190" height="48" fill="none" focusable="false">
+   <path d="M0 40C55 40 62 5 112 8S158 36 190 16" stroke="var(--line)" strokeWidth="1"/>
+   <path d="M0 45C56 45 73 10 116 13S159 40 190 22" stroke="var(--line)" strokeWidth="1"/>
+   <g className="energy-track energy-track-back"><path d="M-80 40C-25 40 -18 5 32 8S78 36 110 16S166 8 212 20S270 38 300 10" stroke="var(--ambient-a)" strokeWidth="2.5"/><path d="M-80 45C-24 45 -7 10 36 13S79 40 110 22S166 14 212 26S270 44 300 16" stroke="var(--ambient-b)" strokeWidth="1.5"/></g>
+   <g className="energy-core"><path d="M136 8C132 14 124 21 124 28a12 12 0 0 0 24 0c0-7-8-14-12-20Z" fill="var(--surface)" stroke="var(--blue)" strokeWidth="1.5"/><path d="M138 19l-7 10h6l-3 8 9-12h-6Z" fill="var(--accent-2)"/></g>
+   <path d="M6 5H41M6 8H23" stroke="var(--muted)" opacity=".3"/>
   </svg>
  </div>;
 }

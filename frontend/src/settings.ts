@@ -1,6 +1,6 @@
 import type { MapStyle } from './mapStyles';
-export const appearanceOptions = { system:'System default', light:'Classic Light', dark:'Graphite', amoled:'AMOLED Black', forest:'British Racing Green', arctic:'Arctic', sunset:'Ember', aurora:'Aurora' } as const;
-export const themeAliases:Record<string,string>={purple:'aurora',graphite:'dark',midnight:'dark',emerald:'forest','racing-green':'forest',ember:'sunset'};
+export const appearanceOptions = { system:'System default', light:'Pearl', dark:'Midnight', amoled:'AMOLED Black', forest:'British Racing', arctic:'Arctic', sunset:'Ember', aurora:'Aurora', velocity:'Velocity' } as const;
+export const themeAliases:Record<string,string>={purple:'aurora',graphite:'dark',midnight:'dark',emerald:'forest','racing-green':'forest',ember:'sunset',pearl:'light','british-racing':'forest'};
 export type Appearance = keyof typeof appearanceOptions;
 export type UserSettings = { appearance:Appearance; mapStyle:MapStyle; sound:boolean; interactionSounds:boolean; notificationSounds:boolean; startupSound:boolean; haptics:boolean; animations:boolean; volume:number; litres:number };
 export const defaults:UserSettings = {appearance:'system',mapStyle:'auto',sound:false,interactionSounds:true,notificationSounds:true,startupSound:false,haptics:false,animations:true,volume:.15,litres:50};

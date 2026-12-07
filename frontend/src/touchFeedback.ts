@@ -7,7 +7,7 @@ export function installTouchFeedback(root:HTMLElement,reduced:()=>boolean=()=>do
  const actionable='button,a[href],summary,[role=button],label';
  const stopAnimations=()=>{for(const animation of animations){motionLog('cancel-request',`cleanup; previous state=${animation.playState}`);animation.cancel();}animations=[];for(const stop of observers)stop();observers=[];};
  const clear=(reason:string|Event='cleanup')=>{if(control)motionLog('clear',typeof reason==='string'?reason:reason.type);clearTimeout(timer);replacement?.disconnect();replacement=undefined;stopAnimations();control?.classList.remove('touch-pressed');control=null;pointer=-1;};
- const animate=(element:Element|null,frames:Keyframe[],duration:number,fill:FillMode='none')=>{if(!element)return;if(!element.animate){motionLog('unsupported',`Animation API unavailable: ${describeControl(element)}`);return;}try{const animation=element.animate(frames,{duration,fill,easing:'ease-in-out'});animations.push(animation);observers.push(observeAnimation(animation,element,`${describeControl(element)} ${duration}ms`));}catch{motionLog('error','Animation call failed');}};
+ const animate=(element:Element|null,frames:Keyframe[],duration:number,fill:FillMode='none')=>{if(!element)return;if(!element.animate){motionLog('unsupported',`Animation API unavailable: ${describeControl(element)}`);return;}try{const animation=element.animate(frames,{duration,fill,easing:'cubic-bezier(.2,.75,.25,1)'});animations.push(animation);observers.push(observeAnimation(animation,element,`${describeControl(element)} ${duration}ms`));}catch{motionLog('error','Animation call failed');}};
  const down=(event:PointerEvent)=>{
   clear('new pointer');
   const target=(event.target as Element)?.closest<HTMLElement>(actionable);
