@@ -1,3 +1,24 @@
+# Focused recovery and loading polish - 7 December 2026
+
+- Recovery previously aborted if stopping/removing a failed replacement raised an
+  error. Now checks actual stopped state after a failed stop, preserves a stopped
+  failed release under fuelscope-failed-<timestamp> when removal fails, restores the
+  previous restart policy and verifies it is running. Never starts the old collector
+  while a replacement is known to be running. Inventory failure can use already
+  completed deployment steps. Existing Python 3.10 timestamp correction preserved.
+- This establishes a code-level failure path, not the exact cause of the earlier
+  production incident; live Docker logs/state were not inspected.
+- Prevented initial empty-search flash; unavailable live snapshots now explain that
+  unavailable prices do not mean no stations exist. Corrected loading labels.
+- Existing theme/motion, PWA manifest/offline strategy and accessibility guards
+  reviewed without another redesign. No demonstrated PWA defect changed.
+- Tests: 9 mocked deployment tests, 128 frontend tests, TypeScript and production
+  build passed. Existing large-chunk warning remains. No browser or physical-device
+  testing; no live deployment. No backend application/configuration/data changes.
+- Pulling the updated maintenance script applies recovery changes; no Oracle image
+  rebuild is needed for this patch. Review any fuelscope-failed-* containers manually;
+  they are intentionally preserved, not included in automatic retention.
+
 # Production readiness and maintenance - 7 December 2026
 
 - Confirmed: ordinary folder ZIPs bypass Git exclusions; stopped rollback containers

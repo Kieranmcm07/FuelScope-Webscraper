@@ -315,11 +315,11 @@ export default function App() {
           {storageError && <div className="data-warning">{storageError}<button onClick={() => setStorageError('')}>Dismiss</button></div>}
         </div>
         {data && data.count > 0 && <div className="price-summary"><span>Lowest <strong>{formatPrice(data.cheapest!.price)}p</strong></span><span>{activeFilters&&filtersAvailable?'Filtered average':'Average'} <strong>{data.average?.toFixed(1)}p</strong></span><span>{fuelName[fuel]}</span></div>}
-        <div className="station-list" id="station-results" tabIndex={-1} ref={list} aria-busy={loading||movingView}>{movingView&&<div className="viewport-updating" role="status">Updating this map area?</div>}
+        <div className="station-list" id="station-results" tabIndex={-1} ref={list} aria-busy={loading||movingView}>{movingView&&<div className="viewport-updating" role="status">Updating this map area...</div>}
           {!location&&!isSaved&&modal!=='ukprices'&&<UKPriceBoard/>}
           {data && location && !isSaved && <CheapestNearby filtered={activeFilters>0&&filtersAvailable} data={data} fuel={fuel} litres={fillLitres} onLitres={n=>{setFillLitres(n);if(n>=1&&n<=200){const next={...settings,litres:n};setSettings(next);saveSettings(next);}}} saved={saved} onSave={toggleSaved} onSelect={selectStation} onEmail={openEmail}/>}
-          {loading && !data ? <div className="loading-list" role="status" aria-label="Loading stations">{[1,2,3,4].map(n => <div className="skeleton-row" key={n}><span/><div/><span/></div>)}</div>
-          : !data && error ? <div className="empty" role="alert"><h2>Couldn’t load stations</h2><p>{error}</p><button className="primary" onClick={() => setReload(n => n+1)}>Try again</button></div>
+          {!data && !error ? <div className="loading-list" role="status" aria-label="Loading stations">{[1,2,3,4].map(n => <div className="skeleton-row" key={n}><span/><div/><span/></div>)}</div>
+          : (!data && error) || (data?.status.mode==='live'&&!data.status.last_success) ? <div className="empty" role="alert"><h2>Fuel prices are unavailable</h2><p>FuelScope cannot load a valid price snapshot right now. This does not mean there are no stations in your area. Please try again shortly.</p><button className="primary" onClick={() => setReload(n => n+1)}>Try again</button></div>
           : data?.stations.length ? resultRows(data.stations,location&&!isSaved?recommendation?.id??null:null).map(s => <StationRow key={s.id} station={s} active={s.id === selected} best={s.price === data.cheapest?.price} saved={saved.includes(s.id)} onSelect={rowSelect} onSave={rowSave} onEmail={rowEmail} demo={!!demo}/>)
           : <div className="empty"><Bookmark size={27}/><h2>{isSaved ? 'No saved stations' : 'No matching stations in this view'}</h2><p>{isSaved ? 'Use the bookmark button to save a station.' : activeFilters&&filtersAvailable?'No stations match your filters. Adjust or reset Filters above.':location?'Try a wider radius or another fuel.':'Zoom out or move the map. Closed stations and missing prices are excluded.'}</p>{isSaved && <button className="primary" onClick={() => navigate('search')}>Find fuel</button>}</div>}
           {data?.listing_limited && <p className="comparison-notes">Showing the 80 lowest-priced results in this map view. Zoom in to explore all stations.</p>}
@@ -332,7 +332,7 @@ export default function App() {
     {toast&&!modal&&<Toast key={toast.id} notice={toast} onDismiss={()=>setToast(null)} onRetry={()=>{setReload(n=>n+1);searchInput.current?.focus();}}/>}
     {modal && <Overlay title={modalTitle[modal]} onClose={() => setModal(null)} onBack={panels.canBack?panels.back:undefined} direction={panels.direction}>
       {toast&&<Toast key={toast.id} notice={toast} onDismiss={()=>setToast(null)} inline/>}
-      <Suspense fallback={<div className="panel-loading" role="status">Loading?</div>}>{modal === 'settings' && <SettingsPanel settings={settings} onChange={updateSettings}/>}
+      <Suspense fallback={<div className="panel-loading" role="status">Loading panel...</div>}>{modal === 'settings' && <SettingsPanel settings={settings} onChange={updateSettings}/>}
       {modal === 'about' && <About/>}
       {modal === 'garage' && <MyGarage onCalculator={()=>setModal('calculator')} onFuel={setFuel}/>}
       {modal === 'tracker' && <SavingsTracker onCalculator={()=>{setCalculatorSmart(true);setModal('calculator');}}/>}

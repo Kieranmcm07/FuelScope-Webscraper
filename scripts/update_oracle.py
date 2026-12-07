@@ -267,6 +267,33 @@ def rollback(record):
     health(name, info['port'])
     print('Previous image restored; existing database/history retained.')
 
+def stop_for_recovery(name):
+    """A failed/timed-out stop may already have stopped the container."""
+    try:
+        docker('stop', '--time', '60', name)
+    except (subprocess.SubprocessError, OSError):
+        if inspect(name)['State']['Running']:
+            raise RuntimeError('Recovery blocked: replacement is still running; previous collector was not started.') from None
+
+
+def restore_previous(name, old, policy, created, renamed):
+    if created:
+        stop_for_recovery(name)
+        try:
+            docker('rm', name)
+        except (subprocess.SubprocessError, OSError):
+            # Keep a stopped failed release for inspection if removal is unavailable.
+            failed = old.replace('fuelscope-rollback-', 'fuelscope-failed-')
+            docker('update', '--restart', 'no', name)
+            docker('rename', name, failed)
+    if renamed:
+        docker('rename', old, name)
+    docker('update', '--restart', policy, name)
+    docker('start', name)
+    if not inspect(name)['State']['Running']:
+        raise RuntimeError('Previous container was restored but is not running. Inspect its state before retrying.')
+
+
 def update():
     name = 'fuelscope'
     original = inspect(name)
@@ -362,17 +389,18 @@ assert count, 'No SQLite database found in the expected volume'
         except BaseException:
             # A signal/CLI timeout can happen after Docker completed a rename or
             # create but before Python set its flag. Reconcile names before recovery.
-            present = set(docker('ps', '-a', '--format', '{{.Names}}', capture=True).splitlines())
+            try:
+                present = set(docker('ps', '-a', '--format', '{{.Names}}', capture=True).splitlines())
+            except (subprocess.SubprocessError, OSError):
+                if not (created and renamed):
+                    raise RuntimeError('Recovery inventory unavailable; retained containers and data preserved. Inspect Docker before retrying.') from None
+                present = set()  # Completed steps are already known.
             renamed = renamed or old in present
             if renamed and not created and name in present:
                 if inspect(name)['Config'].get('Image') != image:
                     raise RuntimeError('Deployment interrupted; unexpected active container. Retained rollback preserved for manual recovery.') from None
                 created = True
-            if created:
-                docker('stop','--time','60',name)
-                docker('rm',name)
-            if renamed: docker('rename',old,name)
-            docker('update','--restart',policy,name);docker('start',name)
+            restore_previous(name, old, policy, created, renamed)
             raise RuntimeError('Update failed; previous container restarted. Database volume retained.') from None
     print('Update running; verification='+str(verification)+'. Backup and rollback metadata: '+str(record))
     print('Rollback: sudo python3 scripts/update_oracle.py --rollback '+str(record))

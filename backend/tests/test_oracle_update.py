@@ -48,6 +48,39 @@ def archives(tmp_path, monkeypatch, retained=(), mounted=()):
 NOW = datetime.datetime(2026, 12, 4, tzinfo=datetime.timezone.utc)
 
 
+@pytest.mark.parametrize('running', [False, True])
+def test_recovery_stop_failure_checks_actual_state(monkeypatch,running):
+    import subprocess
+    calls=[]
+    def docker(*args,**kwargs):
+        calls.append(args)
+        if args[0]=='stop':raise subprocess.CalledProcessError(1,'docker')
+    monkeypatch.setattr(module,'docker',docker)
+    monkeypatch.setattr(module,'inspect',lambda name:{'State':{'Running':running if len(calls)==1 else True}})
+    if running:
+        with pytest.raises(RuntimeError,match='still running'):
+            module.restore_previous('fuelscope','fuelscope-rollback-test','unless-stopped',True,True)
+        assert not any(c[0]=='start' for c in calls)
+    else:
+        module.restore_previous('fuelscope','fuelscope-rollback-test','unless-stopped',True,True)
+        assert calls[-1]==('start','fuelscope')
+
+
+def test_failed_removal_preserves_stopped_release_and_restores_previous(monkeypatch):
+    import subprocess
+    calls=[]
+    def docker(*args,**kwargs):
+        calls.append(args)
+        if args[0]=='rm':raise subprocess.CalledProcessError(1,'docker')
+    monkeypatch.setattr(module,'docker',docker)
+    monkeypatch.setattr(module,'inspect',lambda name:{'State':{'Running':True}})
+    module.restore_previous('fuelscope','fuelscope-rollback-test','unless-stopped',True,True)
+    assert ('rename','fuelscope','fuelscope-failed-test') in calls
+    assert calls.index(('rename','fuelscope','fuelscope-failed-test'))<calls.index(('rename','fuelscope-rollback-test','fuelscope'))
+    assert calls[-1]==('start','fuelscope')
+    assert all('-v' not in c for c in calls)
+
+
 def test_retention_preserves_latest_seven_and_all_container_or_image_rollback_references(tmp_path, monkeypatch):
     paths = archives(tmp_path, monkeypatch, retained=[('fuelscope-rollback-20260101T000000Z', 'old'), ('another-retained', 'fuelscope:release-20260102T000000Z')])
     assert module.prune_backups(report_only=True, now=NOW) == [paths[2].name]
