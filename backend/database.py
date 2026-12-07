@@ -1,3 +1,4 @@
+import hashlib
 import json
 import math
 import sqlite3
@@ -37,6 +38,9 @@ class Database:
                     id INTEGER PRIMARY KEY, started_at TEXT NOT NULL, finished_at TEXT,
                     outcome TEXT NOT NULL, duration_seconds REAL, request_count INTEGER,
                     station_count INTEGER, next_attempt TEXT);
+                CREATE TABLE IF NOT EXISTS uk_coverage (
+                    fuel TEXT NOT NULL, observed_at TEXT NOT NULL, cohort_hash TEXT NOT NULL,
+                    PRIMARY KEY(fuel, observed_at));
                 CREATE TABLE IF NOT EXISTS uk_observations (
                     fuel TEXT NOT NULL, observed_at TEXT NOT NULL, eligible_count INTEGER NOT NULL,
                     average REAL, lowest REAL, station TEXT,
@@ -74,6 +78,8 @@ class Database:
             db.execute("INSERT OR REPLACE INTO meta VALUES ('last_success',?)", (observed_at,))
             for fuel in ('E10', 'E5', 'B7_STANDARD'):
                 eligible = [(s, p) for s in stations if not s.closed for p in s.prices if p.fuel == fuel]
+                cohort = hashlib.sha256(json.dumps(sorted(s.id for s, _ in eligible), separators=(',', ':')).encode()).hexdigest()
+                db.execute('INSERT OR REPLACE INTO uk_coverage VALUES (?,?,?)', (fuel, observed_at, cohort))
                 lowest = min(eligible, key=lambda entry: (entry[1].price, entry[0].id)) if eligible else None
                 record = None
                 if lowest:
@@ -83,6 +89,8 @@ class Database:
                 db.execute('INSERT OR REPLACE INTO uk_observations VALUES (?,?,?,?,?,?)',
                            (fuel, observed_at, len(eligible), sum(p.price for _, p in eligible)/len(eligible) if eligible else None,
                             lowest[1].price if lowest else None, record))
+            db.execute('DELETE FROM uk_coverage WHERE observed_at < ?',
+                       ((datetime.now(timezone.utc)-timedelta(days=35)).isoformat(),))
             db.execute('DELETE FROM uk_observations WHERE observed_at < ?',
                        ((datetime.now(timezone.utc)-timedelta(days=35)).isoformat(),))
         with self._cache_lock:

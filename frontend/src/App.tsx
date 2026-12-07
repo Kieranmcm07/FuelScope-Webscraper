@@ -1,3 +1,5 @@
+import {readStationFilters,saveStationFilters,cleanStationFilters,filteredResults,filterCount} from './stationFilters';
+import {collectionLabel} from './collectionLabel';
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownUp, Bookmark, Calculator as CalculatorIcon, ChevronRight, Database, Fuel as FuelIcon, LocateFixed, MapPin, MoreHorizontal, Search, TrendingDown, X, Settings, Bell, Info, Navigation, Mail, CarFront, Receipt, Gauge } from 'lucide-react';
 import {installTouchFeedback} from './touchFeedback';
@@ -20,6 +22,8 @@ import Overlay from './components/Overlay';
 import RetailerLogo from './components/RetailerLogo';
 const StationDetails=lazy(()=>import('./components/StationDetails'));
 const Calculator=lazy(()=>import('./components/Calculator'));
+const StationFiltersPanel=lazy(()=>import('./components/StationFilters'));
+const StationComparison=lazy(()=>import('./components/StationComparison'));
 const MyGarage=lazy(()=>import('./components/MyGarage'));
 const SavingsTracker=lazy(()=>import('./components/SavingsTracker'));
 const FuelQuiz=lazy(()=>import('./components/FuelQuiz'));
@@ -33,12 +37,12 @@ const About=lazy(()=>import('./components/About'));
 const NotificationsPanel=lazy(()=>import('./components/NotificationsPanel'));
 const AlertEditor=lazy(()=>import('./components/NotificationsPanel').then(m=>({default:m.AlertEditor})));
 import { readSettings, saveSettings, effectiveAppearance, type UserSettings } from './settings';
-import { configureSound, unlockSound, playSound, interactionSound } from './sounds';
+import { configureSound, installAudioLifecycle, unlockSound, playSound, interactionSound } from './sounds';
 import { alertTransition, readAlerts, readNotices, consolidateNotices, type Notice, type NoticeKind, type PriceAlert } from './notifications';
 import { deviceArea, readArea, rememberArea } from './preferences';
 import { api, dateTime, formatPrice, fuelName, licenceUrl, type Fuel, type Location, type Results, type Station, type Status, type Viewport } from './types';
 const PriceChart = lazy(() => import('./components/PriceChart'));
-type Modal = 'welcome' | 'details' | 'history' | 'calculator' | 'sources' | 'more' | 'settings' | 'notifications' | 'about' | 'ukprices' | 'email' | 'garage' | 'tracker' | 'quiz' | null;
+type Modal = 'welcome' | 'details' | 'history' | 'calculator' | 'sources' | 'more' | 'settings' | 'notifications' | 'about' | 'ukprices' | 'email' | 'garage' | 'tracker' | 'quiz' | 'filters' | 'compare' | null;
 const noStations: Station[] = [];
 function getSaved(): string[] {
   try { const v: unknown = JSON.parse(localStorage.getItem('fuelscope-favourites') || '[]'); return Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string').slice(0,100) : []; } catch { return []; }
@@ -46,6 +50,9 @@ function getSaved(): string[] {
 
 export default function App() {
   useMobileViewport();
+  const [stationFilters,setStationFilters]=useState(readStationFilters);
+  const changeStationFilters=(value:typeof stationFilters)=>{const next=cleanStationFilters(value);setStationFilters(next);saveStationFilters(next);};
+  useEffect(()=>installAudioLifecycle(),[]);
   useEffect(()=>{const root=document.querySelector<HTMLElement>('.app-shell');if(root)return installTouchFeedback(root);},[]);
   const [calculatorSmart,setCalculatorSmart]=useState(false);
   const [searchRequest,setSearchRequest]=useState(0);
@@ -116,8 +123,11 @@ export default function App() {
   const demo = status?.mode === 'demo';
   const requestKey=stationRequest(location,{fuel,radius,sort},savedFilter,viewport);
   const activeRequest=useRef(requestKey);activeRequest.current=requestKey;
-  const data=response&&compatibleViewport(response.key,requestKey)?response.result:null;
-  const movingView=!!data&&response?.key!==requestKey;
+  const rawData=response&&compatibleViewport(response.key,requestKey)?response.result:null;
+  const filtersAvailable=(!!location||isSaved)&&!rawData?.listing_limited;
+  const activeFilters=filterCount(stationFilters);
+  const data=useMemo(()=>filtersAvailable?filteredResults(rawData,stationFilters,saved):rawData,[rawData,stationFilters,saved,filtersAvailable,reload]);
+  const movingView=!!rawData&&response?.key!==requestKey;
   const station = data?.stations.find(s => s.id === selected) || (markerStation?.id===selected&&markerStation.fuel===fuel?markerStation:null);
   const historyStation = station || data?.stations[0] || null;
   useEffect(()=>{if(!modal)setSelected(null);},[modal]);
@@ -272,7 +282,7 @@ export default function App() {
   function navigate(next: 'search' | 'saved') { setView(next); setModal(null); }
   const recommendation=useMemo(()=>cheapestEligible(data?.stations??[])?.station??null,[data?.stations]);
   const sheetTitle = isSaved ? `Saved stations${data ? ` (${data.count})` : ''}` : data ? `${data.count} ${location?'nearby stations':'stations in map view'}` : location?'Nearby stations':'Explore UK stations';
-  const modalTitle = { welcome:'Welcome to FuelScope', details: 'Station details', history: 'Price history', calculator: 'Fuel calculator', sources: 'Data & sources', more: 'More', settings:'Settings',notifications:'Notifications',about:'About FuelScope',ukprices:'UK Fuel Prices',email:'Email price alerts',garage:'My Garage',tracker:'Savings Tracker',quiz:'Fuel Price Quiz' };
+  const modalTitle = { welcome:'Welcome to FuelScope', details: 'Station details', history: 'Price history', calculator: 'Fuel calculator', sources: 'Data & sources', more: 'More', settings:'Settings',notifications:'Notifications',about:'About FuelScope',ukprices:'UK Fuel Prices',email:'Email price alerts',garage:'My Garage',tracker:'Savings Tracker',quiz:'Fuel Price Quiz',filters:'Station filters',compare:'Compare stations' };
   const unavailable = !status?.last_success && status && !demo;
   const staleSnapshot=status?.stale || (!!status?.last_success && Date.now()-new Date(status.last_success).getTime()>15*60*1000 && !demo);
 
@@ -291,27 +301,28 @@ export default function App() {
         {places.length > 0 && <div className="search-results"><div className="search-results-title">Choose a location<button className="icon-button" onClick={() => setPlaces([])} aria-label="Close location results"><X size={17}/></button></div>{places.map((p, i) => <button key={i} onClick={() => chooseArea({...p, source: 'search'})}><MapPin size={17}/>{p.name}</button>)}</div>}
         {searchError && <div className="search-message"><Toast key={searchError} notice={{id:searchError,title:'Location search',message:searchError,created:'',read:true,kind:'warning'}} onDismiss={()=>setSearchError('')} inline compact/></div>}
       </section>
-      <StationMap demo={!!demo} stations={data?.stations || noStations} location={location} radius={radius} selected={selected} onSelect={selectStation} tileUrl={status?.tile_url || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'} onLocate={mapLocate} locating={locating} clusters={!location&&!isSaved?data?.clusters:undefined} onViewport={setViewport} onResetUK={mapReset} mapStyle={settings.mapStyle==='auto'?((mode==='light'||mode==='arctic')?'light':mode==='amoled'?'amoled':'dark'):settings.mapStyle} cartoKey={cartoKey}/>
+      <StationMap resultsReady={!!data&&!movingView} demo={!!demo} stations={data?.stations || noStations} location={location} radius={radius} selected={selected} onSelect={selectStation} tileUrl={status?.tile_url || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'} onLocate={mapLocate} locating={locating} clusters={!location&&!isSaved?data?.clusters:undefined} onViewport={setViewport} onResetUK={mapReset} mapStyle={settings.mapStyle==='auto'?((mode==='light'||mode==='arctic')?'light':mode==='amoled'?'amoled':'dark'):settings.mapStyle} cartoKey={cartoKey}/>
       <BottomSheet searchRequest={searchRequest} warning={!online?'Offline / last loaded prices':unavailable?'Prices unavailable':staleSnapshot?'Collection delayed':undefined} revealKey={isSaved?'saved':location?`${location.latitude},${location.longitude}`:'search'} title={sheetTitle} lowest={data?.cheapest?.price} demo={!!demo}>
         <div className="results-heading"><div><h1>{isSaved ? 'Saved stations' : location?'Nearby stations':'Explore UK stations'}{data && <span className="result-count">{data.count}</span>}</h1><p>{location ? <><MapPin size={12}/>{location.name}{location.source === 'device' && ` · ±${Math.round(location.accuracy || 0).toLocaleString()} m`}<button className="clear-area" onClick={() => chooseArea(null)} aria-label="Clear saved search area" title="Clear area"><X size={12}/></button></> : 'Browse the map or search a town or postcode'}</p></div><label className="sort-label"><ArrowDownUp size={15}/><select aria-label="Sort stations" value={location?sort:'price'} onChange={e => setSort(e.target.value as Filters['sort'])}><option value="price">Price</option><option value="distance" disabled={!location}>Distance</option></select></label></div>
+        <div className="result-tools"><button className="text-button" onClick={()=>setModal('filters')}>Filters{activeFilters?` (${activeFilters})`:''}</button>{activeFilters>0&&<span>{filtersAvailable?`${data?.count??0} of ${rawData?.count??0} stations match`:'Apply after a location search'}</span>}<button className="text-button" onClick={()=>setModal('compare')}>Compare stations</button></div>
         <div className="list-notices" aria-live="polite">
           {demo && <div className="demo-notice"><strong>Demo · fictional prices</strong><span>Not for journey planning.</span></div>}
           {!online && <div className="data-warning" role="alert">Offline. Previously loaded prices may have changed. Reconnect to refresh.</div>}
           {(staleSnapshot || unavailable) && <div className="data-warning" role="alert">{unavailable ? 'Live prices are not available yet.' : 'Price collection is delayed. These are the last available prices.'} <button onClick={() => setModal('sources')}>Data status</button></div>}
           {storageError && <div className="data-warning">{storageError}<button onClick={() => setStorageError('')}>Dismiss</button></div>}
         </div>
-        {data && data.count > 0 && <div className="price-summary"><span>Lowest <strong>{formatPrice(data.cheapest!.price)}p</strong></span><span>Average <strong>{data.average?.toFixed(1)}p</strong></span><span>{fuelName[fuel]}</span></div>}
+        {data && data.count > 0 && <div className="price-summary"><span>Lowest <strong>{formatPrice(data.cheapest!.price)}p</strong></span><span>{activeFilters&&filtersAvailable?'Filtered average':'Average'} <strong>{data.average?.toFixed(1)}p</strong></span><span>{fuelName[fuel]}</span></div>}
         <div className="station-list" id="station-results" tabIndex={-1} ref={list} aria-busy={loading||movingView}>{movingView&&<div className="viewport-updating" role="status">Updating this map area?</div>}
           {!location&&!isSaved&&modal!=='ukprices'&&<UKPriceBoard/>}
-          {data && location && !isSaved && <CheapestNearby data={data} fuel={fuel} litres={fillLitres} onLitres={n=>{setFillLitres(n);if(n>=1&&n<=200){const next={...settings,litres:n};setSettings(next);saveSettings(next);}}} saved={saved} onSave={toggleSaved} onSelect={selectStation} onEmail={openEmail}/>}
+          {data && location && !isSaved && <CheapestNearby filtered={activeFilters>0&&filtersAvailable} data={data} fuel={fuel} litres={fillLitres} onLitres={n=>{setFillLitres(n);if(n>=1&&n<=200){const next={...settings,litres:n};setSettings(next);saveSettings(next);}}} saved={saved} onSave={toggleSaved} onSelect={selectStation} onEmail={openEmail}/>}
           {loading && !data ? <div className="loading-list" role="status" aria-label="Loading stations">{[1,2,3,4].map(n => <div className="skeleton-row" key={n}><span/><div/><span/></div>)}</div>
           : !data && error ? <div className="empty" role="alert"><h2>Couldn’t load stations</h2><p>{error}</p><button className="primary" onClick={() => setReload(n => n+1)}>Try again</button></div>
           : data?.stations.length ? resultRows(data.stations,location&&!isSaved?recommendation?.id??null:null).map(s => <StationRow key={s.id} station={s} active={s.id === selected} best={s.price === data.cheapest?.price} saved={saved.includes(s.id)} onSelect={rowSelect} onSave={rowSave} onEmail={rowEmail} demo={!!demo}/>)
-          : <div className="empty"><Bookmark size={27}/><h2>{isSaved ? 'No saved stations' : 'No matching stations in this view'}</h2><p>{isSaved ? 'Use the bookmark button to save a station.' : location?'Try a wider radius or another fuel.':'Zoom out or move the map. Closed stations and missing prices are excluded.'}</p>{isSaved && <button className="primary" onClick={() => navigate('search')}>Find fuel</button>}</div>}
+          : <div className="empty"><Bookmark size={27}/><h2>{isSaved ? 'No saved stations' : 'No matching stations in this view'}</h2><p>{isSaved ? 'Use the bookmark button to save a station.' : activeFilters&&filtersAvailable?'No stations match your filters. Adjust or reset Filters above.':location?'Try a wider radius or another fuel.':'Zoom out or move the map. Closed stations and missing prices are excluded.'}</p>{isSaved && <button className="primary" onClick={() => navigate('search')}>Find fuel</button>}</div>}
           {data?.listing_limited && <p className="comparison-notes">Showing the 80 lowest-priced results in this map view. Zoom in to explore all stations.</p>}
           {data && <div className="comparison-notes">{isSaved ? 'Saved stations across the UK. Radius is not applied.' : location?`Within ${radius} miles of your search area.`:'Results within the visible map area.'} {location?'Distances are straight-line.':'No location or distances assumed.'}<br/>{data.scope.excluded_closed} closed · {data.scope.excluded_without_price} without a usable {fuelName[fuel].toLowerCase()} price. <button onClick={() => setModal('sources')}>How we compare</button></div>}
         </div>
-        <footer className="results-footer"><button className="sync-indicator" onClick={() => setModal('sources')} title={dateTime(status?.last_success || null)}><span className={`sync-dot ${staleSnapshot || unavailable || connectionError ? 'delayed' : ''}`}/>{demo ? 'Demo data' : status?.last_success ? `Synced ${dateTime(status.last_success)}` : 'Data status'}<ChevronRight size={13}/></button><div>Source: UK Government Fuel Finder · <a href={licenceUrl} target="_blank" rel="noreferrer">OGL v3.0</a></div></footer>
+        <footer className="results-footer"><button className="sync-indicator" onClick={() => setModal('sources')} title={dateTime(status?.last_success || null)}><span className={`sync-dot ${staleSnapshot || unavailable || connectionError || status?.error ? 'delayed' : ''}`}/>{collectionLabel(status,!online,!!connectionError)}{status?.last_success&&!demo&&<span> / {dateTime(status.last_success)}</span>}<ChevronRight size={13}/></button><div>Source: UK Government Fuel Finder · <a href={licenceUrl} target="_blank" rel="noreferrer">OGL v3.0</a></div></footer>
       </BottomSheet>
     </main>
     <EmailAction/><nav className="mobile-nav" aria-label="Mobile navigation"><button className={view === 'search' && !modal ? 'active' : ''} onClick={() => navigate('search')}><Search size={22}/>Search</button><button className={isSaved && !modal ? 'active' : ''} onClick={() => navigate('saved')}><Bookmark size={22}/>Saved</button><button className={modal==='calculator'?'active':''} onClick={() => setModal('calculator')}><CalculatorIcon size={22}/>Calculator</button><button className={modal&&modal!=='calculator'?'active':''} onClick={() => setModal('more')}><MoreHorizontal size={22}/>More</button></nav>
@@ -331,7 +342,9 @@ export default function App() {
       {modal === 'history' && <><label className="station-selector">Station<select aria-label="Station for price history" value={historyStation?.id || ''} onChange={e => setSelected(e.target.value)}>{!data?.stations.length && <option value="">Search for stations first</option>}{data?.stations.map(s => <option key={s.id} value={s.id}>{s.name} · {formatPrice(s.price)}p</option>)}</select></label><Suspense fallback={<div className="empty">Loading chart…</div>}><PriceChart station={historyStation} fuel={fuel} demo={!!demo}/></Suspense></>}
       {modal === 'calculator' && <Calculator initialSmart={calculatorSmart} data={data} fuel={fuel} onGarage={()=>setModal('garage')}/>}
       {modal === 'sources' && <><Sources demo={!!demo} status={status}/>{(connectionError || error) && <p className="data-warning">Latest browser request: {connectionError || error}</p>}</>}
-      {modal === 'more' && <div className="more-menu"><button onClick={()=>setModal('welcome')}><Search/><span>Quick start<small>Find nearby fuel in three steps</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('garage')}><CarFront/><span>My Garage<small>Your vehicle and calculator defaults</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('tracker')}><Receipt/><span>Savings Tracker<small>Manually recorded refuels and estimates</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('quiz')}><Gauge/><span>Fuel Price Quiz<small>A daily guess at the UK average</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('ukprices')}><FuelIcon/><span>UK Fuel Prices<small>UK averages, trends and recorded prices</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('settings')}><Settings/><span>Settings<small>Appearance, maps and sounds</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('notifications')}><Bell/><span>Notifications<small>Saved-station price alerts and activity</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('about')}><Info/><span>About FuelScope<small>Privacy, feedback and the project</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('history')}><TrendingDown/><span>Price history<small>See collected prices over time</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('calculator')}><CalculatorIcon/><span>Fuel calculator<small>Quick estimates and Smart Savings</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('sources')}><Database/><span>Data & sources<small>Freshness, licences and reporting</small></span><ChevronRight size={18}/></button><p>Free to use. No advertisements, subscriptions or sponsored rankings.</p></div>}
+      {modal === 'filters'&&<StationFiltersPanel value={stationFilters} onChange={changeStationFilters} stations={rawData?.stations??[]} available={filtersAvailable}/>}
+      {modal === 'compare'&&<StationComparison key={fuel} data={data} fuel={fuel} saved={saved} onSave={toggleSaved} onSmart={()=>{setCalculatorSmart(true);setModal('calculator');}}/>}
+      {modal === 'more' && <div className="more-menu"><button onClick={()=>setModal('filters')}><Search/><span>Station filters<small>Retailers, prices and reported facilities</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('compare')}><ArrowDownUp/><span>Compare stations<small>Two or three stations, including travel estimates</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('welcome')}><Search/><span>Quick start<small>Find nearby fuel in three steps</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('garage')}><CarFront/><span>My Garage<small>Your vehicle and calculator defaults</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('tracker')}><Receipt/><span>Savings Tracker<small>Manually recorded refuels and estimates</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('quiz')}><Gauge/><span>Fuel Price Quiz<small>A daily guess at the UK average</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('ukprices')}><FuelIcon/><span>UK Fuel Prices<small>UK averages, trends and recorded prices</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('settings')}><Settings/><span>Settings<small>Appearance, maps and sounds</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('notifications')}><Bell/><span>Notifications<small>Saved-station price alerts and activity</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('about')}><Info/><span>About FuelScope<small>Privacy, feedback and the project</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('history')}><TrendingDown/><span>Price history<small>See collected prices over time</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('calculator')}><CalculatorIcon/><span>Fuel calculator<small>Quick estimates and Smart Savings</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('sources')}><Database/><span>Data & sources<small>Freshness, licences and reporting</small></span><ChevronRight size={18}/></button><p>Free to use. No advertisements, subscriptions or sponsored rankings.</p></div>}
     </Suspense></Overlay>}
   </div>;
 }

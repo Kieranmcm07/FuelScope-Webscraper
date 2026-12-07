@@ -1,3 +1,29 @@
+# Audio reliability and useful driving features - 7 December 2026
+
+- Fixed unbounded AudioContext resume queue blocking and reuse of closed contexts.
+  Added bounded recovery, context-owned cleanup, stale-cue expiry and local audio
+  diagnostics. The palette, gain, preferences and existing animations are unchanged.
+- Local map search frames nearest choices plus the cheapest station; local groups
+  use size-aware collision checks with compact clusters. National clustering and
+  one-click station choices remain available. Ordinary polling does not reframe.
+- Added complete-result station filters and a lazy two/three-station comparison,
+  reusing My Garage and Smart Savings. National samples are not filtered as if they
+  were complete; notification baselines and national averages remain independent.
+- Added verified yesterday/7-day/30-day trend comparisons, additive station-set
+  coverage metadata, coverage caveats and a View price trends action. Existing
+  history is preserved; missing coverage is not backfilled. Oracle update required.
+- Improved compact collection status labels. BP artwork and Trip Mode remain
+  deferred pending verified redistribution terms / a sustainable routing arrangement.
+- Validation: 117 frontend tests and 57 backend tests passed, including mocked email
+  tests. New comparison/filter panel markup checks also passed. TypeScript and Vite
+  production build passed; existing large-bundle and Starlette deprecation warnings
+  remain. Final verification is recorded in the task completion report.
+- No connected browser or physical phone was available. No rendered viewport, touch
+  gesture or real-device audio validation is claimed. No paid services, new
+  dependencies, production data edits, credentials changes, commits or deployments.
+
+See [release details, limitations and deployment commands](FEATURES_2026_12.md).
+
 # Focused mobile feedback adjustment - 5 December 2026
 
 - Samsung diagnostics supplied by the user establish that current code and Web

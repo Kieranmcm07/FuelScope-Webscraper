@@ -3,18 +3,19 @@ import json
 import threading
 import time
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 
 def dashboard_history(records, now):
     """Actual hourly endpoint observations, with explicit gaps; no interpolated prices."""
     valid = [r for r in records if r['eligible_count'] > 0 and r['average'] is not None]
-    changes = {'24h': None, '7d': None}
+    changes = {'24h': None, '7d': None, '30d': None}
     if valid and valid[-1] is records[-1]:
         latest = valid[-1]
         end = datetime.fromisoformat(latest['observed_at'])
         if 0 <= (now-end).total_seconds() <= 600:
-            for label, days in [('24h', 1), ('7d', 7)]:
-                target = end-timedelta(days=days)
+            for label, days in [('24h', 1), ('7d', 7), ('30d', 30)]:
+                target = (end.astimezone(ZoneInfo('Europe/London'))-timedelta(days=days)).astimezone(timezone.utc)
                 before = [r for r in valid if datetime.fromisoformat(r['observed_at']) <= target]
                 if not before:
                     continue
@@ -23,8 +24,9 @@ def dashboard_history(records, now):
                 span = [r for r in records if baseline['observed_at'] <= r['observed_at'] <= latest['observed_at']]
                 times = [datetime.fromisoformat(r['observed_at']) for r in span]
                 if ((target-start).total_seconds() <= 600 and all(r['eligible_count'] > 0 and r['average'] is not None for r in span)
-                        and all((b-a).total_seconds() <= 600 for a,b in zip(times,times[1:]))):
-                    changes[label] = {'difference': latest['average']-baseline['average'],
+                        and all((b-a).total_seconds() <= 600 for a,b in zip(times,times[1:]))
+                        and latest.get('cohort_hash') and all(r.get('cohort_hash') == latest['cohort_hash'] for r in span)):
+                    changes[label] = {'coverage_verified': True, 'difference': latest['average']-baseline['average'],
                                       'from': baseline['observed_at'], 'to': latest['observed_at'],
                                       'from_count': baseline['eligible_count'], 'to_count': latest['eligible_count']}
     hourly = {}
@@ -58,12 +60,17 @@ class UKStatistics:
                 return self.cached
             now = datetime.now(timezone.utc)
             since = now-timedelta(days=7)
+            history_since = now-timedelta(days=30, hours=2)
             fuels = {}
             for fuel in ('E10', 'B7_STANDARD', 'E5'):
                 current = self.db.search(None, None, 50, fuel, 'price')
                 with self.db.connect() as conn:
-                    rows = [dict(r) for r in conn.execute('SELECT * FROM uk_observations WHERE fuel=? AND observed_at>=? ORDER BY observed_at', (fuel, since.isoformat()))]
-                    before = conn.execute('SELECT * FROM uk_observations WHERE fuel=? AND observed_at<? ORDER BY observed_at DESC LIMIT 1', (fuel, since.isoformat())).fetchone()
+                    recorded = [dict(r) for r in conn.execute('''SELECT o.*, c.cohort_hash FROM uk_observations o
+                        LEFT JOIN uk_coverage c ON c.fuel=o.fuel AND c.observed_at=o.observed_at
+                        WHERE o.fuel=? AND o.observed_at>=? ORDER BY o.observed_at''', (fuel, history_since.isoformat()))]
+                rows = [r for r in recorded if r['observed_at'] >= since.isoformat()]
+                earlier = [r for r in recorded if r['observed_at'] < since.isoformat()]
+                before = earlier[-1] if earlier else None
                 times = [datetime.fromisoformat(r['observed_at']) for r in rows]
                 coverage = [datetime.fromisoformat(before['observed_at'])] if before else []
                 coverage += times + [now]
@@ -71,8 +78,7 @@ class UKStatistics:
                                 max((b-a).total_seconds() for a,b in zip(coverage,coverage[1:])) <= 600)
                 candidates = [r for r in rows if r['lowest'] is not None]
                 low = min(candidates, key=lambda r: (r['lowest'], r['observed_at'])) if candidates else None
-                recent_before = before and datetime.fromisoformat(before['observed_at']) >= since-timedelta(minutes=10)
-                changes, history = dashboard_history(([dict(before)] if recent_before else [])+rows, now)
+                changes, history = dashboard_history(recorded, now)
                 def extreme(index):
                     if not current:
                         return None
@@ -81,6 +87,7 @@ class UKStatistics:
                             'tied_count': sum(s['price'] == station['price'] for s in current)}
                 fuels[fuel] = {'average': sum(s['price'] for s in current)/len(current) if current else None,
                                'changes': changes, 'history': history,
+                               'comparison_note': 'Changes require fresh, continuous observations and the same verified eligible station set throughout. Older records without station-set verification are not comparable.',
                                'current_lowest': extreme(0), 'current_highest': extreme(-1),
                                'count': len(current), 'complete_seven_days': complete,
                                'observed_from': rows[0]['observed_at'] if rows else None,

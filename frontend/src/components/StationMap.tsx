@@ -9,12 +9,12 @@ import {markerKey} from '../mapPerformance';
 import {installMapZoom} from '../mapZoom';
 import { formatPrice, type Location, type Station, type MapCluster, type Viewport } from '../types';
 import { logoPath, retailerFor, badgeText } from '../brands';
-import { clusterPoints,declutterServerClusters,markerDimensions,nearbyMarkerDimensions,immediateClusterChoices } from '../mapClusters';
+import { clusterPoints,declutterServerClusters,markerDimensions,localMarkerDimensions,clusterNearbyPoints,localFocusStations,immediateClusterChoices } from '../mapClusters';
 import {playSound,interactionSound} from '../sounds';
 import { mapStyleConfig, type MapStyle } from '../mapStyles';
 
-type Props = { demo?:boolean; stations: Station[]; location: Location | null; radius: number; selected: string | null; onSelect: (id: string,station?:Station) => void; clusters?:MapCluster[]; onViewport:(v:Viewport)=>void; onResetUK:()=>void; tileUrl: string; onLocate: () => void; locating: boolean; mapStyle:MapStyle; cartoKey:string };
-function StationMap({ demo=false, stations, location, radius, selected, onSelect, tileUrl, onLocate, locating, mapStyle, cartoKey, clusters, onViewport, onResetUK }: Props) {
+type Props = { resultsReady?:boolean; demo?:boolean; stations: Station[]; location: Location | null; radius: number; selected: string | null; onSelect: (id: string,station?:Station) => void; clusters?:MapCluster[]; onViewport:(v:Viewport)=>void; onResetUK:()=>void; tileUrl: string; onLocate: () => void; locating: boolean; mapStyle:MapStyle; cartoKey:string };
+function StationMap({ resultsReady=false, demo=false, stations, location, radius, selected, onSelect, tileUrl, onLocate, locating, mapStyle, cartoKey, clusters, onViewport, onResetUK }: Props) {
   const [compact,setCompact]=useState(()=>matchMedia(mobileQuery).matches);
   useEffect(()=>{const media=matchMedia(mobileQuery);const update=()=>setCompact(media.matches);media.addEventListener('change',update);return()=>media.removeEventListener('change',update);},[]);
   const container = useRef<HTMLDivElement>(null);
@@ -32,6 +32,7 @@ function StationMap({ demo=false, stations, location, radius, selected, onSelect
   const viewportChange=useRef(onViewport);viewportChange.current=onViewport;
   const markers=useRef(new Map<string,{marker:L.Marker;group:MapCluster;signature:string;selected:boolean;lowest:boolean}>());
   const zoomControl=useRef<ReturnType<typeof installMapZoom>|null>(null);
+  const focusedSearch=useRef(''),manualCamera=useRef(false);
   const draw = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -45,7 +46,7 @@ function StationMap({ demo=false, stations, location, radius, selected, onSelect
     let drawTimer:ReturnType<typeof setTimeout>;const redraw=()=>{clearTimeout(drawTimer);drawTimer=setTimeout(()=>draw.current(),100);};instance.on('zoomend moveend',redraw);
     let timer:ReturnType<typeof setTimeout>;
     const report=()=>{clearTimeout(timer);timer=setTimeout(()=>{const b=instance.getBounds();viewportChange.current({south:Math.max(48,b.getSouth()),west:Math.max(-13,b.getWest()),north:Math.min(63,b.getNorth()),east:Math.min(6,b.getEast()),zoom:Math.floor(instance.getZoom())});},180);};
-    instance.on('moveend',report);report();
+    instance.on('moveend',report);instance.on('dragstart',()=>{manualCamera.current=true;});report();
     return () => { clearTimeout(timer);clearTimeout(drawTimer);zoomControl.current?.dispose();markers.current.clear();container.current?.removeEventListener('click',soundClick,true);resize.disconnect(); instance.remove(); map.current = null; };
   }, []);
   useEffect(() => {
@@ -66,9 +67,20 @@ function StationMap({ demo=false, stations, location, radius, selected, onSelect
     if (!instance || !location) return;
     const circle = L.circle([location.latitude, location.longitude], { radius: radius * 1609.344, color: '#3277df', weight: 1, fillOpacity: .025, dashArray: '4 7', interactive: false }).addTo(instance);
     const point = L.circleMarker([location.latitude, location.longitude], { radius: 6, color: '#fff', weight: 3, fillColor: '#2373e8', fillOpacity: 1 }).bindTooltip(location.name).addTo(instance);
-    zoomControl.current?.stop();const frame=requestAnimationFrame(()=>instance.fitBounds(circle.getBounds(), { ...cameraPadding(instance,28,true), maxZoom: 14, animate: false }));
-    return () => { cancelAnimationFrame(frame);circle.remove(); point.remove(); };
+    manualCamera.current=false;focusedSearch.current='';
+    return () => { circle.remove(); point.remove(); };
   }, [location, radius, ready]);
+
+  useEffect(()=>{
+    if(!location){focusedSearch.current='';return;}
+    const instance=map.current,key=JSON.stringify([location.latitude,location.longitude,radius]);
+    if(!instance||!resultsReady||focusedSearch.current===key)return;
+    if(manualCamera.current){focusedSearch.current=key;return;}
+    const origin=L.latLng(location.latitude,location.longitude),nearby=localFocusStations(stations);
+    const bounds=nearby.length?L.latLngBounds([origin,...nearby.map(s=>L.latLng(s.latitude,s.longitude))]):origin.toBounds(radius*1609.344*2);
+    const frame=requestAnimationFrame(()=>{focusedSearch.current=key;zoomControl.current?.stop();instance.fitBounds(bounds,{...cameraPadding(instance,28,true),maxZoom:15,animate:false});});
+    return()=>cancelAnimationFrame(frame);
+  },[location,radius,ready,resultsReady,stations]);
 
   function cameraPadding(instance:L.Map,desktop=28,initial=false){
     if(!matchMedia(mobileQuery).matches)return {paddingTopLeft:L.point(desktop,desktop),paddingBottomRight:L.point(desktop,desktop)};
@@ -88,8 +100,8 @@ function StationMap({ demo=false, stations, location, radius, selected, onSelect
     const projected=serverClusters?[]:items.filter(station=>visibleBounds.contains([station.latitude,station.longitude])).map(station=>{const p=instance.project([station.latitude,station.longitude],instance.getZoom());return {id:station.id,station,x:p.x,y:p.y};});
     // Always reserve the actual logo-and-price footprint, including at local low zoom.
     const priceOnly=false;
-    const dimensions=local?nearbyMarkerDimensions(priceOnly):markerDimensions(small);
-    const groups:MapCluster[]=serverClusters?declutterServerClusters(serverClusters,(lat,lng)=>instance.project([lat,lng],instance.getZoom()),(x,y)=>instance.unproject([x,y],instance.getZoom()),small):clusterPoints(projected,dimensions.gapX,dimensions.gapY,local).map((g,i)=>{
+    const dimensions=local?localMarkerDimensions(true,small,instance.getZoom()):markerDimensions(small);
+    const groups:MapCluster[]=serverClusters?declutterServerClusters(serverClusters,(lat,lng)=>instance.project([lat,lng],instance.getZoom()),(x,y)=>instance.unproject([x,y],instance.getZoom()),small):(local?clusterNearbyPoints(projected,small,instance.getZoom()):clusterPoints(projected,dimensions.gapX,dimensions.gapY)).map((g,i)=>{
       const members=g.points.map(p=>p.station),point=instance.unproject([g.x,g.y],instance.getZoom()),bounds=L.latLngBounds(members.map(s=>[s.latitude,s.longitude] as [number,number]));
       return {id:String(i),count:members.length,latitude:point.lat,longitude:point.lng,price:Math.min(...members.map(s=>s.price)),station:members.length===1?members[0]:null,members,bounds:[[bounds.getSouth(),bounds.getWest()],[bounds.getNorth(),bounds.getEast()]]};
     });
@@ -98,7 +110,7 @@ function StationMap({ demo=false, stations, location, radius, selected, onSelect
     for(const group of groups){
       const key=markerKey(group);keep.add(key);const existing=markers.current.get(key);
       const single=group.count===1&&group.station;const chosen=single?single.id===active:group.members.some(s=>s.id===active);
-      const signature=JSON.stringify([group.count,group.price,single&&single.brand,single&&single.name,small,local,priceOnly]);
+      const signature=JSON.stringify([group.count,group.price,single&&single.brand,single&&single.name,small,local,priceOnly,local&&instance.getZoom()>=12]);
       const className=`price-pin ${local?'nearby-pin':''} ${priceOnly?'price-only-pin':''} ${single?'':'cluster-pin'} ${chosen?'selected':''} ${group.price===lowest?'lowest-price':''}`;
       if(existing){existing.group=group;const pos=existing.marker.getLatLng();if(pos.lat!==group.latitude||pos.lng!==group.longitude)existing.marker.setLatLng([group.latitude,group.longitude]);const el=existing.marker.getElement();if(existing.selected!==!!chosen){existing.selected=!!chosen;existing.marker.setZIndexOffset(chosen?1000:0);el?.classList.toggle('selected',!!chosen);}if(existing.lowest!==(group.price===lowest)){existing.lowest=group.price===lowest;el?.classList.toggle('lowest-price',existing.lowest);}if(existing.signature===signature)continue;}
       const content=document.createElement('div');content.className='pin-content';
@@ -109,7 +121,7 @@ function StationMap({ demo=false, stations, location, radius, selected, onSelect
       const label=document.createElement('span');label.textContent=single?formatPrice(group.price):small?`${group.count}`:`${group.count} stations`;
       content.append(label);if(!single){const low=document.createElement('small');low.textContent=`from ${formatPrice(group.price)}p`;content.append(low);}
       const title=single?`${single.name}: ${formatPrice(group.price)} pence per litre`:`${group.count} stations, lowest ${formatPrice(group.price)}p`;
-      const box=local?nearbyMarkerDimensions(priceOnly):markerDimensions(small,!!single);
+      const box=local?localMarkerDimensions(!!single,small,instance.getZoom()):markerDimensions(small,!!single);
       const icon=L.divIcon({className,html:content,iconSize:[box.width,box.height],iconAnchor:[box.width/2,box.height/2]});
       if(existing){existing.marker.setIcon(icon);const el=existing.marker.getElement();if(el)el.title=title;existing.signature=signature;continue;}
       const marker=L.marker([group.latitude,group.longitude],{title,zIndexOffset:chosen?1000:0,icon}).addTo(layer);

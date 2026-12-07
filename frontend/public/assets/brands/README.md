@@ -52,3 +52,9 @@ All 12 existing assets retain their prior source records. The logo renderer uses
 explicit contain-fit boxes and neutral, theme-aware backing surfaces. Marker and list
 image failures continue to fall back safely. Independent and ambiguous brands are
 never guessed from the station's name or operator.
+
+## 7 December 2026 review
+
+BP official legal notice was rechecked; no suitable public redistribution grant
+was established. The existing neutral badge and permitted local logo assets remain
+unchanged. See docs/FEATURES_2026_12.md for the source and release limitations.

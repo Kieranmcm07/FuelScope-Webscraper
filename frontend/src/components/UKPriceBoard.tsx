@@ -3,9 +3,9 @@ import {api,dateTime,formatPrice,type Fuel} from '../types';
 import {mobileQuery} from '../mobileLayout';
 import {subscribeRefresh,olderSnapshot} from '../refresh';
 const UKDashboard=lazy(()=>import('./UKDashboard'));
-type Change={difference:number;from:string;to:string;from_count:number;to_count:number};
+type Change={coverage_verified?:boolean;difference:number;from:string;to:string;from_count:number;to_count:number};
 type Extreme={price:number;tied_count:number;station:{name:string;brand:string;city:string;postcode:string;updated_at:string}};
-export type FuelStats={changes?:Record<'24h'|'7d',Change|null>;history?:{observed_at:string;average:number|null;count:number}[];current_lowest?:Extreme|null;current_highest?:Extreme|null;average:number|null;count:number;complete_seven_days:boolean;observed_from:string|null;observed_to:string|null;low:{price:number;station:{name:string;postcode:string;city:string;updated_at:string};observed_at:string}|null};
+export type FuelStats={comparison_note?:string;changes?:Partial<Record<'24h'|'7d'|'30d',Change|null>>;history?:{observed_at:string;average:number|null;count:number}[];current_lowest?:Extreme|null;current_highest?:Extreme|null;average:number|null;count:number;complete_seven_days:boolean;observed_from:string|null;observed_to:string|null;low:{price:number;station:{name:string;postcode:string;city:string;updated_at:string};observed_at:string}|null};
 export type Stats={mode:'demo'|'live';last_success:string|null;fuels:Record<Fuel,FuelStats>};
 const segments:Record<string,string>={'0':'abcdef','1':'bc','2':'abged','3':'abgcd','4':'fgbc','5':'afgcd','6':'afgecd','7':'abc','8':'abcdefg','9':'abfgcd','-':'g'};
 const shapes:Record<string,string>={a:'5,1 21,1 24,4 21,7 5,7 2,4',b:'22,8 25,5 28,8 28,23 25,26 22,23',c:'22,31 25,28 28,31 28,46 25,49 22,46',d:'5,47 21,47 24,50 21,53 5,53 2,50',e:'0,31 3,28 6,31 6,46 3,49 0,46',f:'0,8 3,5 6,8 6,23 3,26 0,23',g:'5,24 21,24 24,27 21,30 5,30 2,27'};
@@ -14,6 +14,7 @@ const Digits=memo(function Digits({value}:{value:string}) {
 });
 function UKPriceBoard({dashboard=false}:{dashboard?:boolean}) {
  const [data,setData]=useState<Stats|null>(null),[error,setError]=useState(''),[attempt,setAttempt]=useState(0);
+ const [showTrends,setShowTrends]=useState(dashboard);
  const [lowsOpen,setLowsOpen]=useState(()=>!matchMedia(mobileQuery).matches);
  useEffect(()=>{const media=matchMedia(mobileQuery),update=()=>setLowsOpen(!media.matches);media.addEventListener('change',update);return()=>media.removeEventListener('change',update);},[]);
  const latest=useRef<Stats|null>(null);
@@ -32,7 +33,7 @@ function UKPriceBoard({dashboard=false}:{dashboard?:boolean}) {
  </div><details className="board-records" open={lowsOpen} onToggle={e=>setLowsOpen(e.currentTarget.open)}><summary>Recorded lows & methodology</summary>
  {(['E10','B7_STANDARD'] as Fuel[]).map(f=>{const item=data?.fuels[f];return <div className="board-low" key={f}><strong>{f==='E10'?'Unleaded':'Diesel'} · {item?.complete_seven_days?'7-day recorded low':'Available recorded low'}</strong>{item?.low?<><span>{formatPrice(item.low.price)}p/l · {item.low.station.name}</span><span>{item.low.station.city} {item.low.station.postcode}</span><small>{item.complete_seven_days?'Past seven days':`Partial observations: ${dateTime(item.observed_from)} to ${dateTime(item.observed_to)}`}</small><small>Retailer updated {dateTime(item.low.station.updated_at)}</small></>:<span>Insufficient recorded history</span>}</div>;})}
  <p className="board-note">Eligible means open stations with a valid price for this fuel. All eligible prices are included, including unusual values. No retailer weighting. Partial records are not a complete seven-day comparison.</p>
- </details>{dashboard&&data&&<Suspense fallback={<p className="board-note">Loading chart...</p>}><UKDashboard data={data}/></Suspense>}<footer>Last collection: {dateTime(data?.last_success??null)}</footer>{error&&<p className="board-note" role="status">{error} {data?'Showing previous figures.':''}<button className="text-button" onClick={()=>setAttempt(n=>n+1)}>Retry</button></p>}
+ </details>{data&&!showTrends&&<button className="board-trends-button secondary" onClick={()=>setShowTrends(true)}>View price trends</button>}{showTrends&&data&&<Suspense fallback={<p className="board-note">Loading chart...</p>}><UKDashboard data={data}/></Suspense>}<footer>Last collection: {dateTime(data?.last_success??null)}</footer>{error&&<p className="board-note" role="status">{error} {data?'Showing previous figures.':''}<button className="text-button" onClick={()=>setAttempt(n=>n+1)}>Retry</button></p>}
  </section>;
 }
 
