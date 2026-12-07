@@ -1,3 +1,22 @@
+# Driver?s Edition checkpoint - 7 December 2026
+
+- Stages One?Four: multi-vehicle garage with safe legacy migration; imperial range
+  estimates; manual refuel log, spending/budgets/charts and full-to-full MPG; validated
+  local JSON export/import with crash recovery; parked-use Driving Mode.
+- Extended existing calculator defaults, savings records and milestones. Existing
+  comparison baselines and timestamps are retained. v2 storage protects new records
+  from older frontend tabs. No backend, API, email, security or infrastructure changes.
+- Stage Five targeted review: lazy panels, memoised summaries, bounded record rendering,
+  responsive intrinsic sizing, accessible chart table, form focus and listener cleanup.
+  No measured performance claims or unrelated redesign.
+- 144 frontend tests passed; TypeScript and production build passed. Existing large
+  vector map chunk warning. No connected browser, so responsive/physical-device visual
+  testing remains manual. New tests use mocked storage, no real personal data.
+- Optional photographs deferred. Stopping before Stages Six?Seven for the requested
+  usage check; the allowance meter is unavailable. No route provider introduced.
+- Full feature, migration, backup policy and verification notes: [Driver?s Edition](DRIVERS_EDITION.md).
+  Frontend-only release; no Oracle redeployment, new dependency or running cost.
+
 # Focused recovery and loading polish - 7 December 2026
 
 - Recovery previously aborted if stopping/removing a failed replacement raised an

@@ -26,6 +26,7 @@ const StationDetails=lazy(()=>import('./components/StationDetails'));
 const Calculator=lazy(()=>import('./components/Calculator'));
 const StationFiltersPanel=lazy(()=>import('./components/StationFilters'));
 const StationComparison=lazy(()=>import('./components/StationComparison'));
+const DrivingMode=lazy(()=>import('./components/DrivingMode'));
 const MyGarage=lazy(()=>import('./components/MyGarage'));
 const SavingsTracker=lazy(()=>import('./components/SavingsTracker'));
 const FuelQuiz=lazy(()=>import('./components/FuelQuiz'));
@@ -44,7 +45,7 @@ import { alertTransition, readAlerts, readNotices, consolidateNotices, type Noti
 import { deviceArea, readArea, rememberArea } from './preferences';
 import { api, dateTime, formatPrice, fuelName, licenceUrl, type Fuel, type Location, type Results, type Station, type Status, type Viewport } from './types';
 const PriceChart = lazy(() => import('./components/PriceChart'));
-type Modal = 'welcome' | 'details' | 'history' | 'calculator' | 'sources' | 'more' | 'settings' | 'notifications' | 'about' | 'ukprices' | 'email' | 'garage' | 'tracker' | 'quiz' | 'filters' | 'compare' | null;
+type Modal = 'welcome' | 'details' | 'history' | 'calculator' | 'sources' | 'more' | 'settings' | 'notifications' | 'about' | 'ukprices' | 'email' | 'garage' | 'tracker' | 'quiz' | 'filters' | 'compare' | 'driving' | null;
 const noStations: Station[] = [];
 function getSaved(): string[] {
   try { const v: unknown = JSON.parse(localStorage.getItem('fuelscope-favourites') || '[]'); return Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string').slice(0,100) : []; } catch { return []; }
@@ -58,6 +59,7 @@ export default function App() {
   useEffect(()=>installAmbientVisibility(),[]);
   useEffect(()=>{const root=document.querySelector<HTMLElement>('.app-shell');if(root)return installTouchFeedback(root);},[]);
   const [calculatorSmart,setCalculatorSmart]=useState(false);
+  const [refuelVehicle,setRefuelVehicle]=useState<string|null>(null);
   const [searchRequest,setSearchRequest]=useState(0);
   const [view, setView] = useState<'search' | 'saved'>('search');
   const panels=usePanelNavigation<Exclude<Modal,null>>();
@@ -285,7 +287,7 @@ export default function App() {
   function navigate(next: 'search' | 'saved') { setView(next); setModal(null); }
   const recommendation=useMemo(()=>cheapestEligible(data?.stations??[])?.station??null,[data?.stations]);
   const sheetTitle = isSaved ? `Saved stations${data ? ` (${data.count})` : ''}` : data ? `${data.count} ${location?'nearby stations':'stations in map view'}` : location?'Nearby stations':'Explore UK stations';
-  const modalTitle = { welcome:'Welcome to FuelScope', details: 'Station details', history: 'Price history', calculator: 'Fuel calculator', sources: 'Data & sources', more: 'More', settings:'Settings',notifications:'Notifications',about:'About FuelScope',ukprices:'UK Fuel Prices',email:'Email price alerts',garage:'My Garage',tracker:'Savings Tracker',quiz:'Fuel Price Quiz',filters:'Station filters',compare:'Compare stations' };
+  const modalTitle = { welcome:'Welcome to FuelScope', details: 'Station details', history: 'Price history', calculator: 'Fuel calculator', sources: 'Data & sources', more: 'More', settings:'Settings',notifications:'Notifications',about:'About FuelScope',ukprices:'UK Fuel Prices',email:'Email price alerts',garage:'My Garage',tracker:'Fuel spending & savings',quiz:'Fuel Price Quiz',filters:'Station filters',compare:'Compare stations',driving:'Driving Mode' };
   const unavailable = !status?.last_success && status && !demo;
   const staleSnapshot=status?.stale || (!!status?.last_success && Date.now()-new Date(status.last_success).getTime()>15*60*1000 && !demo);
 
@@ -334,8 +336,9 @@ export default function App() {
       {toast&&<Toast key={toast.id} notice={toast} onDismiss={()=>setToast(null)} inline/>}
       <Suspense fallback={<div className="panel-loading" role="status">Loading panel...</div>}>{modal === 'settings' && <SettingsPanel settings={settings} onChange={updateSettings}/>}
       {modal === 'about' && <About/>}
-      {modal === 'garage' && <MyGarage onCalculator={()=>setModal('calculator')} onFuel={setFuel}/>}
-      {modal === 'tracker' && <SavingsTracker onCalculator={()=>{setCalculatorSmart(true);setModal('calculator');}}/>}
+      {modal === 'driving' && <DrivingMode data={data} fuel={fuel} onFuel={setFuel} area={location?.name??null} filtered={!!activeFilters&&filtersAvailable} offline={!online} connectionError={!!connectionError||!!error} litres={settings.litres} onExit={()=>{setView('search');setModal(null);}}/>}
+      {modal === 'garage' && <MyGarage data={data} fuel={fuel} onRefuel={id=>{setRefuelVehicle(id);setModal('tracker');}} onCalculator={()=>setModal('calculator')} onFuel={setFuel}/>}
+      {modal === 'tracker' && <SavingsTracker initialVehicleId={refuelVehicle} onCalculator={()=>{setCalculatorSmart(true);setModal('calculator');}}/>}
       {modal === 'quiz' && <FuelQuiz initialFuel={fuel}/>}
       {modal === 'welcome'&&<Welcome onLocate={()=>{setModal(null);void locate();}} onSearch={()=>{focusSearch.current=true;setModal(null);}} onBrowse={()=>setModal(null)}/>}
       {modal === 'ukprices' && <UKPriceBoard dashboard/>}
@@ -347,7 +350,7 @@ export default function App() {
       {modal === 'sources' && <><Sources demo={!!demo} status={status}/>{(connectionError || error) && <p className="data-warning">Latest browser request: {connectionError || error}</p>}</>}
       {modal === 'filters'&&<StationFiltersPanel value={stationFilters} onChange={changeStationFilters} stations={rawData?.stations??[]} available={filtersAvailable}/>}
       {modal === 'compare'&&<StationComparison key={fuel} data={data} fuel={fuel} saved={saved} onSave={toggleSaved} onSmart={()=>{setCalculatorSmart(true);setModal('calculator');}}/>}
-      {modal === 'more' && <div className="more-menu"><button onClick={()=>setModal('filters')}><Search/><span>Station filters<small>Retailers, prices and reported facilities</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('compare')}><ArrowDownUp/><span>Compare stations<small>Two or three stations, including travel estimates</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('welcome')}><Search/><span>Quick start<small>Find nearby fuel in three steps</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('garage')}><CarFront/><span>My Garage<small>Your vehicle and calculator defaults</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('tracker')}><Receipt/><span>Savings Tracker<small>Manually recorded refuels and estimates</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('quiz')}><Gauge/><span>Fuel Price Quiz<small>A daily guess at the UK average</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('ukprices')}><FuelIcon/><span>UK Fuel Prices<small>UK averages, trends and recorded prices</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('settings')}><Settings/><span>Settings<small>Appearance, maps and sounds</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('notifications')}><Bell/><span>Notifications<small>Saved-station price alerts and activity</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('about')}><Info/><span>About FuelScope<small>Privacy, feedback and the project</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('history')}><TrendingDown/><span>Price history<small>See collected prices over time</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('calculator')}><CalculatorIcon/><span>Fuel calculator<small>Quick estimates and Smart Savings</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('sources')}><Database/><span>Data & sources<small>Freshness, licences and reporting</small></span><ChevronRight size={18}/></button><p>Free to use. No advertisements, subscriptions or sponsored rankings.</p></div>}
+      {modal === 'more' && <div className="more-menu"><button onClick={()=>{setView('search');setModal('driving');}}><Navigation/><span>Driving Mode<small>Plan a nearby fuel stop while parked</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('filters')}><Search/><span>Station filters<small>Retailers, prices and reported facilities</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('compare')}><ArrowDownUp/><span>Compare stations<small>Two or three stations, including travel estimates</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('welcome')}><Search/><span>Quick start<small>Find nearby fuel in three steps</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('garage')}><CarFront/><span>My Garage<small>Your vehicle and calculator defaults</small></span><ChevronRight size={18}/></button><button onClick={()=>{setRefuelVehicle(null);setModal('tracker');}}><Receipt/><span>Fuel spending & savings<small>Refuel log, budgets and estimated savings</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('quiz')}><Gauge/><span>Fuel Price Quiz<small>A daily guess at the UK average</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('ukprices')}><FuelIcon/><span>UK Fuel Prices<small>UK averages, trends and recorded prices</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('settings')}><Settings/><span>Settings<small>Appearance, maps and sounds</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('notifications')}><Bell/><span>Notifications<small>Saved-station price alerts and activity</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('about')}><Info/><span>About FuelScope<small>Privacy, feedback and the project</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('history')}><TrendingDown/><span>Price history<small>See collected prices over time</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('calculator')}><CalculatorIcon/><span>Fuel calculator<small>Quick estimates and Smart Savings</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('sources')}><Database/><span>Data & sources<small>Freshness, licences and reporting</small></span><ChevronRight size={18}/></button><p>Free to use. No advertisements, subscriptions or sponsored rankings.</p></div>}
     </Suspense></Overlay>}
   </div>;
 }

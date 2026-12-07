@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
+import PersonalDataPanel from './PersonalDataPanel';
 import AudioDiagnostics from './AudioDiagnostics';
 import MotionDiagnostics from './MotionDiagnostics';
 import { Volume2 } from 'lucide-react';
@@ -13,7 +14,7 @@ export default function SettingsPanel({settings,onChange}:{settings:UserSettings
   const [deviceReduced,setDeviceReduced]=useState(()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(()=>{const media=matchMedia('(prefers-reduced-motion: reduce)'),update=()=>setDeviceReduced(media.matches);media.addEventListener('change',update);return()=>media.removeEventListener('change',update);},[]);
   const touch=supportsHaptics(),{active,navigate}=useSettingsScroll(root,touch);
-  const sections=[['appearance','Appearance'],['map','Map'],['audio','Sounds'],...(touch?[['haptics','Touch']]:[]),['fill','Estimates']];
+  const sections=[['appearance','Appearance'],['map','Map'],['audio','Sounds'],...(touch?[['haptics','Touch']]:[]),['fill','Estimates'],['personal','Personal data']];
   const [audio,setAudio]=useState(()=>({sound:settings.sound,interactionSounds:settings.interactionSounds,notificationSounds:settings.notificationSounds,startupSound:settings.startupSound,volume:settings.volume}));
   const dirty=Object.entries(audio).some(([key,value])=>settings[key as keyof typeof audio]!==value);
   return <div ref={root} className="settings-panel"><nav className="settings-jumps" aria-label="Settings sections">{sections.map(([id,label])=><button key={id} type="button" aria-controls={`settings-${id}`} aria-current={active===id?'location':undefined} onClick={()=>navigate(id)}>{label}</button>)}</nav>
@@ -30,6 +31,7 @@ export default function SettingsPanel({settings,onChange}:{settings:UserSettings
     <details className="sound-auditions"><summary>Preview every sound</summary><div className="sound-library">{soundGroups.map(group=><section key={group.name}><h3>{group.name}</h3><div className="sound-preview-grid">{group.sounds.map(([id,name,description])=><button key={id} className="sound-preview" disabled={audio.volume===0} data-sound="none" onClick={()=>previewSound(id,audio.volume)}><Volume2 size={17}/><span><strong>{name}</strong><small>{description}</small></span></button>)}</div></section>)}</div></details><AudioDiagnostics/></fieldset>
     {touch&&<fieldset id="settings-haptics"><legend>Touch feedback</legend><label className="toggle-setting"><span>Gentle haptics<small>Short vibration when saving a station or vehicle, recording a refuel or completing a quiz. Supported devices only; off by default.</small></span><input type="checkbox" checked={settings.haptics} onChange={e=>onChange({...settings,haptics:e.target.checked})}/></label></fieldset>}
     <fieldset id="settings-fill"><legend>Fill-up estimates</legend><label className="fill-setting">Default fill amount <input type="number" min="1" max="200" value={settings.litres} onChange={e=>{const n=Number(e.target.value);if(n>=1&&n<=200)onChange({...settings,litres:n});}}/> litres</label><p>Used for Cheapest Nearby estimates. Travel costs are excluded.</p></fieldset>
+    <fieldset id="settings-personal"><legend>Personal data</legend><PersonalDataPanel/></fieldset>
     <MotionDiagnostics enabled={settings.animations} reduced={deviceReduced}/>
     <p className="small">Preferences stay in this browser. Your operating system’s reduced-motion setting is respected.</p>
   </div>;

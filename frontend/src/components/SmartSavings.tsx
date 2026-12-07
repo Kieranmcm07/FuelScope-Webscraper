@@ -4,7 +4,7 @@ import {Info,Navigation,BookmarkPlus} from 'lucide-react';
 import {dateTime,formatPrice,fuelName,money,type Fuel,type Results} from '../types';
 import {directionsUrl} from '../recommendations';
 import {smartSavings,comparisonMileage,mileageComparisonKey,savingsOutcome,type Journey} from '../smartSavings';
-import {personalKeys,putRefuel,readRefuels,readVehicle,ukDay,writeLocal,type Refuel} from '../personalData';
+import {personalKeys,putRefuel,readRefuels,readVehicle,readGarage,ukDay,writeLocal,type Refuel} from '../personalData';
 import RetailerLogo from './RetailerLogo';
 
 export default function SmartSavings({data,fuel,onGarage}:{data:Results|null;fuel:Fuel;onGarage:()=>void}) {
@@ -24,7 +24,7 @@ export default function SmartSavings({data,fuel,onGarage}:{data:Results|null;fue
   const extra=candidate?extraFor(candidate):'';
   function setExtra(value:string){setMileage({key:candidate?mileageKey(candidate):'',value});}
   const fresh=!!data?.status.last_success&&!data.status.stale&&Date.now()-Date.parse(data.status.last_success)<=15*60*1000;
-  function startRecord(){if(!result||!candidate||!reference||!data?.status.last_success)return;setMessage('');setConfirmed(false);setDraft({id:crypto.randomUUID(),completed:ukDay(),fuel,stationId:candidate.id,station:candidate.name,alternativeId:reference.id,alternative:reference.name,litres:Number(litres),price:candidate.price,referencePrice:reference.price,travelCost:result.travelCost,collected:data.status.last_success,retailerUpdated:candidate.updated_at,referenceUpdated:reference.updated_at});}
+  function startRecord(){if(!result||!candidate||!reference||!data?.status.last_success)return;setMessage('');setConfirmed(false);setDraft({id:crypto.randomUUID(),completed:ukDay(),vehicleId:readGarage().selectedId??undefined,vehicleName:vehicle?.nickname,fuel,stationId:candidate.id,station:candidate.name,alternativeId:reference.id,alternative:reference.name,litres:Number(litres),price:candidate.price,referencePrice:reference.price,travelCost:result.travelCost,collected:data.status.last_success,retailerUpdated:candidate.updated_at,referenceUpdated:reference.updated_at});}
   function record(){if(!draft||!confirmed)return;if(draft.completed>ukDay()){setMessage('Choose today or an earlier date.');return;}const next=putRefuel(readRefuels(),draft);if(next.error){setMessage(next.error);return;}if(!writeLocal(personalKeys.refuels,next.records)){setMessage('Your browser could not save this refuel. Check local storage permissions.');return;}setDraft(null);haptic();setMessage('Refuel recorded. View or edit it in More > Savings Tracker.');}
   return <section className="personal-panel smart-savings-panel">
     {data?.status.mode==='demo'&&<p className="data-warning">Demo: fictional prices, not for journey planning. Refuel recording is disabled.</p>}
