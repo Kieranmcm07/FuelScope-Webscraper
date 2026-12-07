@@ -221,7 +221,9 @@ def readiness(status, started):
 
 
 def health(name, port, observe_seconds=660):
-    started = datetime.datetime.fromisoformat(inspect(name)['State']['StartedAt'].replace('Z', '+00:00'))
+    started_at = inspect(name)['State']['StartedAt']
+    started_at = re.sub(r'\.(\d+)', lambda m: '.' + m.group(1)[:6].ljust(6, '0'), started_at)
+    started = datetime.datetime.fromisoformat(started_at.replace('Z', '+00:00'))
     code = "import json,urllib.request; print(json.dumps(json.load(urllib.request.urlopen('http://127.0.0.1:"+str(port)+"/api/status',timeout=5))))"
     began = time.monotonic()
     last_state = None
