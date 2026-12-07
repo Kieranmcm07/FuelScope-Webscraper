@@ -90,9 +90,11 @@ messages expire after eleven minutes instead of sending stale prices as current.
 Expired verification requests are cleaned up after 48 hours. Observations/outbox
 records have a 35-day retention limit. Verified rules remain until unsubscribed.
 
-## Configuration still required
+## Configuration reference (preserve the existing production configuration)
 
-No provider account was registered and no real email was sent in development.
+The owner reports successful production verification and delivery. These development
+checks use mocks only. Do not repeat setup or change the existing enabled flag,
+provider key or signing secret when applying routine updates.
 
 1. Choose an existing or separately authorised Brevo Free account, verify a sender,
    and enable transactional delivery in that account. Do not enable paid overages.
@@ -136,7 +138,9 @@ must remain enabled; rejected sends are not retried. Monitor grouped outbox stat
 without displaying recipients. No billing automation exists. If you disable email,
 keep `EMAIL_TOKEN_SECRET` and `PUBLIC_FRONTEND_URL` unchanged for deletion links.
 Database backups contain email data: restrict/encrypt backups, retain only as long as
-needed (suggested maximum 30 days), and explain that deletion ages out of backups.
+needed under the [documented recovery policy](MAINTENANCE.md#backup-retention-and-rollback),
+and explain that its seven-archive/three-recovery-point floor can retain deleted data
+beyond 30 days. Reconcile consent and deletions before enabling email on a restored database.
 
 Official sources checked 1 December 2026:
 [transactional API](https://developers.brevo.com/reference/send-transac-email),

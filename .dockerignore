@@ -10,3 +10,13 @@ backend/tests/
 **/*.sqlite*
 **/*.db*
 **/*.log
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/credentials*.json
+**/service-account*.json
+**/oauth-response*.json
+**/token-response*.json
+**/secrets*.json
+**/.secrets/

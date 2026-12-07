@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from .models import utcnow
 from .provider import FuelFinder, ProviderError, RateLimited
 from .worker_lock import WorkerLock
+from .housekeeping import housekeeping
 
 log = logging.getLogger('fuelscope.sync')
 
@@ -32,6 +33,7 @@ class SyncService:
         self.sync_lock = asyncio.Lock()
         self.worker_active = False
         self.last_attempt = None
+        self.stopping = False
 
     def _publish(self):
         self.db.set_meta('sync_state', json.dumps({
@@ -71,9 +73,10 @@ class SyncService:
                 self.failures += 1
                 self.error, outcome = str(exc), 'upstream_error'
             except asyncio.CancelledError:
-                outcome = 'interrupted'
-                self.error = 'Collection was interrupted; the last valid snapshot is retained.'
-                self.failures += 1
+                outcome = 'shutdown' if self.stopping else 'interrupted'
+                if not self.stopping:
+                    self.error = 'Collection was interrupted; the last valid snapshot is retained.'
+                    self.failures += 1
                 raise
             except Exception:
                 self.failures += 1
@@ -97,6 +100,9 @@ class SyncService:
             while not lock.acquire():
                 await asyncio.sleep(5)
             self.worker_active = True
+            # Only the lock owner can resolve runs abandoned by an earlier process.
+            with self.db.connect() as conn:
+                conn.execute("UPDATE sync_runs SET outcome='interrupted', finished_at=? WHERE outcome='running'", (utcnow(),))
             saved = json.loads(self.db.meta('sync_state') or '{}')
             self.failures = saved.get('failures', 0)
             self.error = saved.get('error')
@@ -107,9 +113,22 @@ class SyncService:
                     deadline = (datetime.fromisoformat(saved['last_attempt']) + timedelta(seconds=self.settings.refresh_seconds)).isoformat()
                 self.next_refresh = deadline
                 await asyncio.sleep(max(0, (datetime.fromisoformat(deadline)-datetime.now(timezone.utc)).total_seconds()))
-            while True:
-                delay = await self.sync()
-                await asyncio.sleep(delay or 0)
+            while not self.stopping:
+                try:
+                    delay = await self.sync()
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    # A temporary local storage failure must not permanently kill
+                    # the collector task while the HTTP process appears available.
+                    log.warning('Collector cycle failed locally; retrying after the normal interval. No private details logged.')
+                    delay = self.settings.refresh_seconds
+                maintenance_started = time.monotonic()
+                try:
+                    await asyncio.to_thread(housekeeping, self.db.path)
+                except Exception:
+                    log.warning('Housekeeping deferred; records retained.')
+                await asyncio.sleep(max(0, (delay or 0) - (time.monotonic()-maintenance_started)))
         finally:
             self.worker_active = False
             lock.release()
@@ -129,6 +148,8 @@ class SyncService:
         if not self.settings.sync_enabled:
             state = 'disabled'
         return {'mode': self.settings.mode, 'last_success': last,
+                'database_available': True, 'station_count': len(self.db.stations()),
+                'recent_failures': shared.get('failures', 0),
                 'next_refresh': shared.get('next_refresh'), 'last_attempt': shared.get('last_attempt'),
                 'refreshing': self.refreshing or active_attempt, 'collector_active': self.worker_active,
                 'collection_state': state, 'snapshot_age_seconds': round(age) if age is not None else None,

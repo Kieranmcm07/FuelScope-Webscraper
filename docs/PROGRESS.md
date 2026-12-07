@@ -1,3 +1,71 @@
+# Production readiness and maintenance - 7 December 2026
+
+- Confirmed: ordinary folder ZIPs bypass Git exclusions; stopped rollback containers
+  pinned archives indefinitely; geocache/sync logs had no retention; deployment
+  health accepted cached prices alone; a local DB exception could stop the collector
+  task; update notifications read a stale static release manifest.
+- Added tracked-source-only archive export, exact local-secret matching, scoped
+  current/history security checks, key/backup exclusions and a Vite public-variable
+  allowlist. The audit returned zero findings in tracked source, relevant historical
+  configuration/document paths and the final generated build. This is not a complete
+  secret-scanning guarantee. No real credentials were printed, edited or rotated.
+- Recovery cleanup retains >=3 verified usable rollback containers, >=7 completed
+  archives and all recognized points <=30 days old. Protects running containers,
+  referenced image IDs/tags, mounted paths and the data volume. Dry run, integrity
+  checks, serialized maintenance, disk reporting and interruption recovery added.
+  Unknown, incomplete or corrupt archives remain for manual review.
+- Indexed bounded cleanup: geocache/sync logs 30 days; unverified email requests
+  48 hours; email observations/outbox 35 days; rate counters 48 hours. Existing
+  365-day history, 35-day national data, active subscriptions and consent preserved.
+  No VACUUM. Email cleanup is hourly; collector maintenance runs after a cycle and
+  subtracts its elapsed time from the normal wait to preserve start-to-start cadence.
+- Readiness observes regular collection, distinguishes fresh verification from
+  retained-data DEGRADED status, and keeps automatic rollback for application
+  failures. Graceful stop avoids false upstream errors; temporary local cycle errors
+  no longer permanently kill the collector. Added safe read-only server health report.
+- Reviewed existing email consent, signed token expiry/deletion, queue reservation,
+  ambiguous-delivery handling, provider timeouts, escaping and rate-limit paths.
+  Existing configuration, sending budget, tokens and delivery behavior retained.
+  Existing shared refresh/event cleanup and uncached API/service-worker behavior
+  reviewed; only demonstrated frontend defect changed: generated release notification
+  polling/deduplication. No layout, map, sound or animation redesign.
+
+Validation:
+- Baseline: 57/57 backend, 118/118 frontend.
+- Final backend: 74 distinct tests passed (73 in the full suite, then one additional
+  read-only health/redaction regression). Targeted export tests passed again after
+  exact-secret export protection. Includes mocked rollback failure/interruption,
+  protected/active/shared images, integrity failures, dry runs, bounded/idempotent
+  housekeeping, write contention and collector recovery.
+- Frontend: 121/121 passed. Production build (including tsc -b) passed.
+- Security scan and Python script compilation passed; git diff whitespace check clean.
+- Existing warnings: Starlette/httpx TestClient deprecation; Vite large lazy map chunk.
+- Windows / Python 3.14 / portable Node 22.23.5. Docker/SMTP/certificates mocked;
+  temporary test databases only. Browser tool inventory had no connected browser.
+  No interactive viewport, Linux Docker integration, Oracle TLS/timer, live email,
+  database-restore or physical-phone testing was performed. Use the existing mobile
+  acceptance checklist before release; frontend contract tests are not visual tests.
+
+Changed files:
+- .gitignore, .dockerignore, README.md
+- backend/database.py, backend/housekeeping.py, backend/service.py, backend/main.py,
+  backend/email_alerts.py
+- scripts/update_oracle.py, scripts/server_health.py, scripts/security_check.py,
+  scripts/export_project.py
+- frontend/src/App.tsx, frontend/src/release.ts, frontend/vite.config.ts
+- backend/tests/test_maintenance.py, backend/tests/test_oracle_update.py,
+  frontend/tests/release-update.test.mjs
+- docs/MAINTENANCE.md, docs/ORACLE.md, docs/ALERTS.md, docs/PROGRESS.md
+
+Manual follow-up: review/commit/push, deploy the Oracle backend through the existing
+update script, verify fresh collection and health, review retention dry run before
+manual cleanup, check actual Nginx/Certbot/restart/log policies. Keep encrypted
+recovery copies outside the VM; routine off-server copying is not automated.
+If the credential-bearing ZIP was shared, rotate Fuel Finder credentials manually.
+Do not rotate the email signing secret without a separate incident response plan.
+No production access, commits, pushes, real email or paid services were introduced.
+See docs/MAINTENANCE.md for exact commands, limitations and recovery procedures.
+
 # Comparison mobile overflow patch - 7 December 2026
 
 - Constrained comparison and related Smart Savings intrinsic grid widths; names,

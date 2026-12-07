@@ -45,6 +45,13 @@ def create_app(settings=None, email_settings=None):
                     with suppress(asyncio.CancelledError):
                         await email_task
                 if task:
+                    service.stopping = True
+                    # Let an in-flight regular collection finish before cancellation.
+                    # Idle collectors still stop immediately, without another fetch.
+                    if service.refreshing:
+                        deadline = asyncio.get_running_loop().time() + 45
+                        while service.refreshing and not task.done() and asyncio.get_running_loop().time() < deadline:
+                            await asyncio.sleep(0.1)
                     task.cancel()
                     with suppress(asyncio.CancelledError):
                         await task

@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field, model_validator
 from .models import Fuel
 from .worker_lock import WorkerLock
 from .email_templates import render_email, format_email_body
+from .housekeeping import housekeeping
 
 log = logging.getLogger('fuelscope.email')
 DAY = 86400
@@ -119,6 +120,11 @@ class EmailAlerts:
                 CREATE INDEX IF NOT EXISTS email_queue ON email_outbox(state,next_attempt);
                 CREATE TABLE IF NOT EXISTS email_rates (key TEXT NOT NULL, at REAL NOT NULL);
                 CREATE INDEX IF NOT EXISTS email_rate_lookup ON email_rates(key,at);
+                CREATE INDEX IF NOT EXISTS email_rate_expiry ON email_rates(at);
+                CREATE INDEX IF NOT EXISTS email_rule_expiry ON email_rules(created) WHERE verified IS NULL;
+                CREATE INDEX IF NOT EXISTS email_outbox_expiry ON email_outbox(created);
+                CREATE INDEX IF NOT EXISTS email_outbox_rule ON email_outbox(rule_id);
+                CREATE INDEX IF NOT EXISTS email_observation_expiry ON email_observations(observed);
             ''')
 
     def token(self, rule_id, action, expiry=0):
@@ -275,21 +281,19 @@ class EmailAlerts:
         log.info('email result=%s',result)
 
     def cleanup(self):
-        now=time.time()
-        with self.db.connect() as conn:
-            conn.execute('DELETE FROM email_rules WHERE verified IS NULL AND created<?',(now-2*DAY,))
-            conn.execute('DELETE FROM email_outbox WHERE rule_id NOT IN (SELECT id FROM email_rules) OR created<?',(now-35*DAY,))
-            conn.execute('DELETE FROM email_observations WHERE rule_id NOT IN (SELECT id FROM email_rules) OR observed<?',(now-35*DAY,))
-            conn.execute('DELETE FROM email_rates WHERE at<?',(now-2*DAY,))
+        housekeeping(self.db.path, email_only=True)
 
     async def run(self):
         lock=WorkerLock(self.db.path.parent/'email-delivery.lock')
+        next_cleanup = 0.0
         try:
             while not lock.acquire():
                 await asyncio.sleep(5)
             while True:
                 try:
-                    await asyncio.to_thread(self.cleanup)
+                    if time.monotonic() >= next_cleanup:
+                        await asyncio.to_thread(self.cleanup)
+                        next_cleanup = time.monotonic() + 3600
                     await asyncio.to_thread(self.evaluate)
                     await self.deliver_one()
                 except asyncio.CancelledError:

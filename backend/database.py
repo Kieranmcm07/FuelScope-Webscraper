@@ -45,6 +45,11 @@ class Database:
                     fuel TEXT NOT NULL, observed_at TEXT NOT NULL, eligible_count INTEGER NOT NULL,
                     average REAL, lowest REAL, station TEXT,
                     PRIMARY KEY(fuel, observed_at));
+                CREATE INDEX IF NOT EXISTS geocache_expiry ON geocache(created);
+                CREATE INDEX IF NOT EXISTS sync_runs_retention ON sync_runs(started_at);
+                CREATE INDEX IF NOT EXISTS history_retention ON history(observed_at);
+                CREATE INDEX IF NOT EXISTS uk_coverage_retention ON uk_coverage(observed_at);
+                CREATE INDEX IF NOT EXISTS uk_observations_retention ON uk_observations(observed_at);
             """)
 
     @contextmanager

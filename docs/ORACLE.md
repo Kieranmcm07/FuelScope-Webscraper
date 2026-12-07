@@ -38,10 +38,12 @@ keeps `FUEL_MODE=live`, `REFRESH_SECONDS=300`, `SYNC_ENABLED=true` and `DATA_DIR
 to the mounted volume. The previous container is stopped before the replacement
 starts; the existing collector lock provides additional protection against overlap.
 
-Health checks require a responding live-mode API with a previously successful cached
-snapshot. They do not demand an immediate government fetch. A failure restores the
-previous container automatically. On success the script prints the exact rollback
-command. Database migrations are additive; rollback retains the current data volume,
+Health checks separately verify API/database access, collector ownership and a fresh
+collection after startup. They observe regular collection for up to eleven minutes
+without triggering a fetch. A working collector serving retained data is explicitly
+reported as DEGRADED if fresh collection cannot be verified; it is not rolled back
+solely because the upstream service is unavailable. Application/collector failure
+restores the previous container. The script prints the exact rollback command. Database migrations are additive; rollback retains the current data volume,
 including prices collected since the update, rather than blindly restoring old data.
 
 Nonstandard networking, devices, privileges, links, unusual mounts or multi-part
@@ -60,7 +62,7 @@ curl --fail --silent --show-error https://132.145.21.179/api/status
 
 The timestamp is an example, not an existing backup. The command stops the current
 container, removes only that container (never the volume), renames/restarts the retained
-previous one and checks the cached API. It does not restore an older database. Database
+previous one and checks API/collector readiness and regular collection. It does not restore an older database. Database
 recovery from a backup is a separate, deliberate maintenance action with all writers
 stopped. Do not delete the stopped rollback container until the release is accepted.
 
@@ -84,35 +86,26 @@ from Git/archive exports. `.dockerignore` permits only backend code and requirem
 in the image build context. The PWA continues not to cache fuel prices as current data.
 
 
-## Conservative backup retention
+## Bounded recovery-point retention
 
-After a healthy update, the script marks that deployment archive as completed and
-runs retention. It keeps all recognised successful archives from the past 30 days
-and at least the newest seven. It also keeps every archive whose rollback container
-or release image is referenced by any existing container, including stopped ones.
-No Docker containers, images or volumes are removed by retention.
-
-Legacy backups without the completion marker, failed/incomplete backups, unknown
-files, nested directories, symlinks, hard-linked files and mounted data paths are
-left alone. Docker inventory must succeed before any cleanup. Only validated archive
-files directly under `backups/<timestamp>/` can be removed; there is no recursive
-filesystem deletion. A cleanup failure does not undo a healthy deployment.
-
-**Retained rollback containers can keep their backups indefinitely.** This policy
-is deliberately not a hard disk-space cap. Existing legacy archives and deliberately
-retained rollback containers still need a separate manual review; do not remove them
-merely to make the retention count smaller.
-
-After updating the script in your existing Oracle checkout, these commands do not
-build, restart or deploy the backend:
+The earlier rule that kept every stopped rollback container indefinitely is replaced.
+Retention preserves at least three integrity-checked usable rollback containers,
+the newest seven completed archives and every recognized recovery point under
+30 days old. Targeted cleanup can remove obsolete stopped rollback containers,
+unused owned release tags and eligible archives, never the active container or volume.
+Unknown/incomplete/corrupt/mounted archives remain for manual review.
 
 ```bash
-# Read-only count of eligible old archives:
 sudo python3 scripts/update_oracle.py --backup-retention-report
-# Apply the same conservative policy explicitly:
+# Review the proposed names before applying:
 sudo python3 scripts/update_oracle.py --prune-backups
+sudo python3 scripts/server_health.py
 ```
 
-No Oracle image rebuild or application restart is required for this maintenance
-change. Future approved deployments use retention automatically. These commands
-were tested with mocked Docker calls only, not executed on the live server.
+Cleanup also runs after a successful update, but refuses deletion when fewer than
+three verified rollback points exist. Read the complete retention, privacy, backup
+restoration and recovery procedures in [MAINTENANCE.md](MAINTENANCE.md).
+These tools were tested locally with mocked Docker, not on the live Oracle server.
+This release also changes backend housekeeping/status, so deploy the backend image
+through the normal update process. Merely pulling the cleanup script does not apply
+those application changes.

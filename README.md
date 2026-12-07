@@ -2,6 +2,15 @@
 
 A free UK fuel price comparison service built with FastAPI, SQLite, React, Vite, TypeScript, Tailwind CSS, Leaflet and OpenStreetMap. Map-first search, blue branding, light and dark themes, no advertisements or account required.
 
+## Production maintenance (7 December 2026)
+
+See [MAINTENANCE.md](docs/MAINTENANCE.md) for safe source exports, credential checks,
+bounded rollback retention, database housekeeping, server health, HTTPS verification
+and recovery. The current production email integration is already configured;
+example configuration remains a reference for new installations, not instructions
+to reset live settings. This release requires an approved Oracle backend update.
+No development command deploys, rotates credentials or sends real test emails.
+
 ## Current improvements (3 December 2026)
 
 - First visit shows UK-wide geographical clusters from the cached database. Browse without location permission; Saved stations also work without a search area. Real distances appear only after an area/device location is selected. Fuel/radius/sort preferences persist.
