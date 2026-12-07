@@ -220,7 +220,7 @@ def readiness(status, started):
     return 'verified' if fresh and not status.get('stale') else 'retained'
 
 
-def health(name, port, observe_seconds=660):
+def health(name, port, observe_seconds=660, quick=False):
     started_at = inspect(name)['State']['StartedAt']
     started_at = re.sub(r'\.(\d+)', lambda m: '.' + m.group(1)[:6].ljust(6, '0'), started_at)
     started = datetime.datetime.fromisoformat(started_at.replace('Z', '+00:00'))
@@ -235,10 +235,14 @@ def health(name, port, observe_seconds=660):
         except (subprocess.SubprocessError, ValueError):
             state = 'unavailable'
         if state != last_state:
-            print('Readiness: '+state+' (observing regular collection; no upstream request triggered).')
+            detail = 'checking startup; fresh collection not required' if quick else 'observing regular collection; no upstream request triggered'
+            print('Readiness: '+state+' ('+detail+').')
             last_state = state
         if state == 'verified':
             return state
+        if quick and state == 'retained' and status.get('database_available') is True and status.get('station_count', 0) > 0 and status.get('stale') is False:
+            print('QUICK UPDATE: existing prices available and collector active. Fresh collection not verified; normal collection continues.')
+            return 'retained'
         if elapsed >= 60 and state in ('failed', 'unavailable', 'no_collector'):
             raise RuntimeError('Application/API/collector readiness failed.')
         if elapsed >= observe_seconds:
@@ -294,7 +298,7 @@ def restore_previous(name, old, policy, created, renamed):
         raise RuntimeError('Previous container was restored but is not running. Inspect its state before retrying.')
 
 
-def update():
+def update(quick=False):
     name = 'fuelscope'
     original = inspect(name)
     config, host = original['Config'], original['HostConfig']
@@ -385,7 +389,7 @@ assert count, 'No SQLite database found in the expected volume'
             docker('rename',name,old);renamed=True
             docker(*args, capture=True);created=True
             docker('start',name)
-            verification = health(name,port)
+            verification = health(name,port,observe_seconds=60,quick=True) if quick else health(name,port)
         except BaseException:
             # A signal/CLI timeout can happen after Docker completed a rename or
             # create but before Python set its flag. Reconcile names before recovery.
@@ -422,6 +426,7 @@ if __name__ == '__main__':
     actions.add_argument('--rollback',metavar='DEPLOYMENT_JSON')
     actions.add_argument('--backup-retention-report',action='store_true',help='Dry-run integrity checks and obsolete rollback/container/image/archive report; no deployment.')
     actions.add_argument('--prune-backups',action='store_true',help='Apply bounded recovery-point retention without deploying; never removes the data volume.')
+    actions.add_argument('--quick',action='store_true',help='Verify startup and retained data without requiring a fresh collection.')
     options=parser.parse_args()
     os.umask(0o077)
     try:
@@ -429,7 +434,7 @@ if __name__ == '__main__':
             if options.rollback: rollback(options.rollback)
             elif options.backup_retention_report: retain_recovery_points(report_only=True)
             elif options.prune_backups: retain_recovery_points(report_only=False)
-            else: update()
+            else: update(quick=True) if options.quick else update()
     except (subprocess.SubprocessError, RuntimeError, OSError, ValueError, KeyError, TypeError) as error:
         # CalledProcessError may contain env-bearing command details: never print it.
         print(str(error) if isinstance(error,RuntimeError) else 'Docker/update operation failed. Service and volume were not intentionally deleted; inspect container state before retrying.',file=sys.stderr)
