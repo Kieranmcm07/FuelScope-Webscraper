@@ -86,6 +86,7 @@ export default function App() {
     setNotices(prev=>[notice,...prev].slice(0,50));setToast(notice);if(sound)playSound(kind==='error'?'error':kind==='success'?'confirmation':kind==='warning'?'warning':'notification');
   },[]);
   const [locating, setLocating] = useState(false);
+  const [drivingFresh,setDrivingFresh]=useState(false);
   const [status, setStatus] = useState<Status>();
   const [connectionError, setConnectionError] = useState('');
   const [online,setOnline]=useState(navigator.onLine);
@@ -237,16 +238,18 @@ export default function App() {
   }, [selected]);
 
   function chooseArea(area: Location | null) {
+    if(modal==='driving')setDrivingFresh(true);
     if(area){setView('search');setSearchRequest(n=>n+1);}
     geoRequest.current++; if(document.documentElement.dataset.mobile==='true')searchInput.current?.blur(); setLocating(false); setLocation(area); setSearchError(''); setPlaces([]); setQuery(''); setSelected(null);
     if (!rememberArea(area)) setStorageError('Your search area will last for this session only because browser storage is unavailable.');
   }
   async function locate() {
-    try{const permission=await navigator.permissions?.query({name:'geolocation'});if(permission){geoDenied.current=permission.state==='denied';}}catch{/* Older browsers use the session denial guard. */}
-    if(geoDenied.current){setSearchError('Location is blocked. You can browse the UK or search manually. Change browser permissions to enable location.');return;}
-    if (!navigator.geolocation) { setSearchError('Location is unavailable in this browser. Search a town or postcode.'); return; }
     const request = ++geoRequest.current;
     setLocating(true); setSearchError('');
+    try{const permission=await navigator.permissions?.query({name:'geolocation'});if(permission){geoDenied.current=permission.state==='denied';}}catch{/* Older browsers use the session denial guard. */}
+    if(request!==geoRequest.current)return;
+    if(geoDenied.current){setLocating(false);setSearchError('Location is blocked. You can browse the UK or search manually. Change browser permissions to enable location.');return;}
+    if (!navigator.geolocation) { setLocating(false); setSearchError('Location is unavailable in this browser. Search a town or postcode.'); return; }
     navigator.geolocation.getCurrentPosition(position => {
       if (request !== geoRequest.current) return;
       const area = deviceArea(position.coords.latitude, position.coords.longitude, position.coords.accuracy);
@@ -261,6 +264,7 @@ export default function App() {
       setSearchError(failure.code === 1 ? 'Location permission was declined. Search a town or postcode instead.' : 'Your browser could not locate you reliably. Try a town or postcode.');
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   }
+  useEffect(()=>{if(modal!=='driving')return;setDrivingFresh(false);let active=true;queueMicrotask(()=>{if(active)void mapCallbacks.current.locate();});return()=>{active=false;geoRequest.current++;setLocating(false);searchController.current?.abort();setSearching(false);};},[modal]);
   function toggleSaved(id: string) {
     const next = saved.includes(id) ? saved.filter(s => s !== id) : [...saved, id].slice(-100);
     setSaved(next);
@@ -272,6 +276,7 @@ export default function App() {
   }
   async function search(event: React.FormEvent) {
     event.preventDefault(); if (query.trim().length < 2) return;
+    geoRequest.current++;setLocating(false);
     searchController.current?.abort(); const ctrl = new AbortController(); searchController.current = ctrl;
     setSearching(true); setSearchError(''); setPlaces([]);
     try {
@@ -336,7 +341,7 @@ export default function App() {
       {toast&&<Toast key={toast.id} notice={toast} onDismiss={()=>setToast(null)} inline/>}
       <Suspense fallback={<div className="panel-loading" role="status">Loading panel...</div>}>{modal === 'settings' && <SettingsPanel settings={settings} onChange={updateSettings}/>}
       {modal === 'about' && <About/>}
-      {modal === 'driving' && <DrivingMode data={data} fuel={fuel} onFuel={setFuel} area={location?.name??null} filtered={!!activeFilters&&filtersAvailable} offline={!online} connectionError={!!connectionError||!!error} litres={settings.litres} onExit={()=>{setView('search');setModal(null);}}/>}
+      {modal === 'driving' && <DrivingMode locating={locating} fallback={!drivingFresh} locationError={searchError} onLocate={()=>void locate()} manualLocation={<details><summary>Choose a town or postcode instead</summary><form onSubmit={search}><label className="personal-label">Town or postcode<input value={query} onChange={e=>setQuery(e.target.value)} minLength={2} maxLength={200} required autoComplete="postal-code"/></label><button className="secondary" disabled={searching}>{searching?'Searching?':'Find location'}</button></form><div className="personal-actions">{places.map((p,i)=><button className="secondary" key={i} onClick={()=>chooseArea({...p,source:'search'})}>{p.name}</button>)}</div></details>} data={data} fuel={fuel} onFuel={setFuel} area={location?.name??null} filtered={!!activeFilters&&filtersAvailable} offline={!online} connectionError={!!connectionError||!!error} litres={settings.litres} onExit={()=>{setView('search');setModal(null);}}/>}
       {modal === 'garage' && <MyGarage data={data} fuel={fuel} onRefuel={id=>{setRefuelVehicle(id);setModal('tracker');}} onCalculator={()=>setModal('calculator')} onFuel={setFuel}/>}
       {modal === 'tracker' && <SavingsTracker initialVehicleId={refuelVehicle} onCalculator={()=>{setCalculatorSmart(true);setModal('calculator');}}/>}
       {modal === 'quiz' && <FuelQuiz initialFuel={fuel}/>}

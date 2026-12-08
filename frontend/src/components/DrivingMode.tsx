@@ -1,4 +1,4 @@
-﻿import {useEffect,useMemo,useState} from 'react';
+﻿import {useEffect,useMemo,useState,type ReactNode} from 'react';
 import {Navigation,MapPin} from 'lucide-react';
 import {dateTime,formatPrice,fuelName,money,type Fuel,type Results} from '../types';
 import {readGarage,saveGarage} from '../personalData';
@@ -7,14 +7,17 @@ import {drivingStations} from '../drivingMode';
 import {collectionLabel} from '../collectionLabel';
 import RetailerLogo from './RetailerLogo';
 
-export default function DrivingMode({data,fuel,onFuel,area,filtered,offline,connectionError,onExit,litres}:{data:Results|null;fuel:Fuel;onFuel:(fuel:Fuel)=>void;area:string|null;filtered:boolean;offline:boolean;connectionError:boolean;onExit:()=>void;litres:number}){
+export default function DrivingMode({data,fuel,onFuel,area,filtered,offline,connectionError,onExit,litres,locating,fallback,locationError,onLocate,manualLocation}:{data:Results|null;fuel:Fuel;onFuel:(fuel:Fuel)=>void;area:string|null;filtered:boolean;offline:boolean;connectionError:boolean;onExit:()=>void;litres:number;locating:boolean;fallback:boolean;locationError:string;onLocate:()=>void;manualLocation:ReactNode}){
  const [garage,setGarage]=useState(readGarage),[message,setMessage]=useState('');
  const vehicle=garage.vehicles.find(v=>v.id===garage.selectedId),amount=vehicle?.refill??litres;
  const stations=useMemo(()=>drivingStations(data,fuel,!!area),[data,fuel,area]);
  useEffect(()=>{document.documentElement.dataset.driving='true';return()=>{delete document.documentElement.dataset.driving;};},[]);
  return <section className="personal-panel driving-panel" data-sound="none"><p className="driving-reminder">Plan your fuel stop while safely parked.</p><div className="personal-fields"><label>Vehicle<select value={garage.selectedId??''} onChange={e=>{const next={...readGarage(),selectedId:e.target.value};if(saveGarage(next)){setGarage(next);setMessage('');}else setMessage('Could not save the selected vehicle.');}}>{!garage.vehicles.length&&<option value="">No vehicle set up</option>}{garage.vehicles.map(v=><option key={v.id} value={v.id}>{v.nickname}</option>)}</select></label><label>Fuel<select value={fuel} onChange={e=>onFuel(e.target.value as Fuel)}>{(['E10','E5','B7_STANDARD'] as Fuel[]).map(f=><option value={f} key={f}>{fuelName[f]} ({f==='B7_STANDARD'?'B7':f})</option>)}</select></label></div>
+ <div aria-live="polite" aria-busy={locating}>{locating?<p role="status">Obtaining your current location?</p>:locationError?<p className="small">{locationError}</p>:null}</div>
+ <button className="text-button" disabled={locating} onClick={onLocate}>{locating?'Locating?':'Refresh location'}</button>
+ {manualLocation}
  {vehicle&&vehicle.fuel!==fuel&&<button className="secondary" onClick={()=>onFuel(vehicle.fuel)}>Use {vehicle.nickname}'s {fuelName[vehicle.fuel].toLowerCase()}</button>}
- <p className="small">{area?<><MapPin size={15}/> {area} · {filtered?'Your active filters apply.':'Lowest pump prices in your current search.'}</>:'Choose a town, postcode or device location in Find fuel first.'}</p>
+ <p className="small">{area?<><MapPin size={15}/> {area}{fallback?' (previous location fallback)':''} · {filtered?'Your active filters apply.':'Lowest pump prices in your current search.'}</>:'Use your device location or choose a town or postcode above.'}</p>
  {area&&!data?<p role="status">{connectionError?'Fuel prices could not be loaded. Return to the map to retry.':'Loading nearby fuel prices…'}</p>:area&&!stations.length?<p>{!data?.status.last_success||data?.status.mode!=='live'?'Live prices are unavailable.':'No stations match this fuel and your current filters.'}</p>:null}
  {data?.listing_limited&&<p className="data-warning">Only loaded results are compared. Narrow the search for complete local coverage.</p>}
  {stations.map((s,i)=><article className={`driving-station ${i===0?'driving-cheapest':''}`} key={s.id}><div className="driving-station-heading"><RetailerLogo brand={s.brand}/><div><h2>{s.name}</h2><small>{i===0?'Cheapest eligible · ':''}{s.distance===null?'Distance unavailable':`${s.distance.toFixed(1)} miles straight-line`}</small></div></div><p className="driving-price"><strong>{formatPrice(s.price)}</strong> <span>p/l</span></p><p>{money(s.price*amount/100)} estimated for {amount} litres</p><a className="primary" href={directionsUrl(s.latitude,s.longitude)} target="_blank" rel="noreferrer"><Navigation size={20}/>Directions</a><small>Retailer updated {dateTime(s.updated_at)}</small></article>)}
