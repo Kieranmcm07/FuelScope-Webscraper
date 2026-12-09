@@ -1,3 +1,4 @@
+import Disclosure from './Disclosure';
 import {useState} from 'react';
 import {CartesianGrid,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts';
 import {dateTime,formatPrice,fuelName,type Fuel} from '../types';
@@ -18,7 +19,7 @@ export default function UKDashboard({data}:{data:Stats}){
     <Tooltip contentStyle={{background:'var(--surface)',border:'1px solid var(--line)',borderRadius:8,color:'var(--text)'}} labelFormatter={v=>dateTime(new Date(Number(v)).toISOString())} formatter={(value:number)=>[`${value.toFixed(1)} p/l`,'UK average']}/>
     <Line dataKey="average" type="linear" stroke="var(--blue)" strokeWidth={2} dot={points.length===1?{r:4}:false} connectNulls={false} isAnimationActive={false}/>
    </LineChart></ResponsiveContainer></div>
-   <details className="dashboard-observations"><summary>View recorded figures</summary><div><table><caption>Last recorded average per hour, with gaps shown in the chart</caption><thead><tr><th>Collected</th><th>p/l</th><th>Stations</th></tr></thead><tbody>{[...points].reverse().filter(p=>p.average!==null).map(p=><tr key={p.observed_at}><td>{dateTime(p.observed_at)}</td><td>{p.average!.toFixed(1)}</td><td>{p.count.toLocaleString()}</td></tr>)}</tbody></table></div></details>
+   <Disclosure className="dashboard-observations" title={<>View recorded figures</>}><div><table><caption>Last recorded average per hour, with gaps shown in the chart</caption><thead><tr><th>Collected</th><th>p/l</th><th>Stations</th></tr></thead><tbody>{[...points].reverse().filter(p=>p.average!==null).map(p=><tr key={p.observed_at}><td>{dateTime(p.observed_at)}</td><td>{p.average!.toFixed(1)}</td><td>{p.count.toLocaleString()}</td></tr>)}</tbody></table></div></Disclosure>
   </>:<p className="board-note">No recorded national averages are available yet.</p>}
   <p className="board-note">Each point is an actual collection, sampled hourly. Chart station coverage can vary, so changes in the plotted average are not necessarily fuel price movements. Gaps longer than ten minutes are left blank. Trend changes require the same verified eligible station set throughout, with no gaps over ten minutes. Comparisons use the same UK local clock time on earlier dates, accounting for GMT/BST. Older records without station-set verification cannot establish a trend. Prices are in pence per litre.</p>
   <h3>Latest collected price range</h3>

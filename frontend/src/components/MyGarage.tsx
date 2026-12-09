@@ -1,3 +1,4 @@
+import Disclosure from './Disclosure';
 ﻿import {useConfirm} from './useConfirm';
 import {haptic} from '../haptics';
 import {useEffect,useMemo,useState} from 'react';
@@ -48,11 +49,11 @@ function RangeCalculator({vehicle,initialPrice}:{vehicle:GarageVehicle;initialPr
   const [unit,setUnit]=useState('percent'),[remaining,setRemaining]=useState('50'),[mpg,setMpg]=useState(String(vehicle.mpg)),[distance,setDistance]=useState(''),[price,setPrice]=useState(initialPrice?.toFixed(1)??'');
   const litres=unit==='percent'?Number(remaining)*vehicle.tank/100:Number(remaining);
   const result=remaining!==''&&mpg!==''?vehicleEstimates(vehicle.tank,litres,Number(mpg),distance===''?0:Number(distance),price===''?null:Number(price)):null;
-  return <details className="personal-details"><summary>Estimated remaining range · {vehicle.nickname}</summary><p>Estimates from your inputs, not live vehicle telemetry. Allow a safety margin; actual consumption varies.</p><div className="personal-fields">
+  return <Disclosure className="personal-details" title={<>Estimated remaining range · {vehicle.nickname}</>}><p>Estimates from your inputs, not live vehicle telemetry. Allow a safety margin; actual consumption varies.</p><div className="personal-fields">
     <label>Remaining fuel unit<select value={unit} onChange={e=>{setUnit(e.target.value);setRemaining('');}}><option value="percent">Percentage of tank</option><option value="litres">Litres</option></select></label>
     <label>Remaining fuel ({unit==='percent'?'%':'litres'})<input type="number" min="0" max={unit==='percent'?100:vehicle.tank} step="0.1" value={remaining} onChange={e=>setRemaining(e.target.value)}/></label>
     <label>Economy (UK MPG)<input type="number" min="1" max="200" step="0.1" value={mpg} onChange={e=>setMpg(e.target.value)}/></label>
     <label>Intended journey (miles)<input type="number" min="0" max="10000" step="0.1" value={distance} onChange={e=>setDistance(e.target.value)}/></label>
     <label>Estimated fuel price (p/l)<input type="number" min="0.01" max="10000" step="any" value={price} onChange={e=>setPrice(e.target.value)}/><small>{initialPrice===null?'Enter a price to estimate costs.':'Prefilled from your loaded search average; adjust if needed.'}</small></label>
-  </div>{result?<dl className="personal-metrics" aria-live="polite"><div><dt>Remaining range</dt><dd>{result.range.toFixed(0)} miles</dd></div><div><dt>Journey fuel needed</dt><dd>{distance===''?'Enter a journey':`${result.needed.toFixed(2)} litres`}</dd></div><div><dt>Journey fuel cost</dt><dd>{distance===''?'Enter a journey':result.journeyCost===null?'Enter a price':money(result.journeyCost)}</dd></div><div><dt>Fill remaining capacity</dt><dd>{result.fillCost===null?'Enter a price':money(result.fillCost)}</dd></div></dl>:<p>Enter valid remaining fuel, economy and journey distance.</p>}</details>;
+  </div>{result?<dl className="personal-metrics" aria-live="polite"><div><dt>Remaining range</dt><dd>{result.range.toFixed(0)} miles</dd></div><div><dt>Journey fuel needed</dt><dd>{distance===''?'Enter a journey':`${result.needed.toFixed(2)} litres`}</dd></div><div><dt>Journey fuel cost</dt><dd>{distance===''?'Enter a journey':result.journeyCost===null?'Enter a price':money(result.journeyCost)}</dd></div><div><dt>Fill remaining capacity</dt><dd>{result.fillCost===null?'Enter a price':money(result.fillCost)}</dd></div></dl>:<p>Enter valid remaining fuel, economy and journey distance.</p>}</Disclosure>;
 }

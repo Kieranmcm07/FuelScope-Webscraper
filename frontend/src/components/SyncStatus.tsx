@@ -1,3 +1,4 @@
+import Disclosure from './Disclosure';
 import { Clock3, RefreshCw, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { dateTime, type Status } from '../types';
 
@@ -10,6 +11,6 @@ export default function SyncStatus({ status }: { status?: Status }) {
       <small>{status.error || (status.stale ? 'Check the pump price before travelling.' : 'Central backend collection · every five minutes or sooner')}</small></span></div>
     <div className="sync-times"><span><Clock3 size={13}/> Retrieved successfully <strong>{dateTime(status.last_success)}</strong></span><span>Next attempt <strong>{status.refreshing ? 'In progress' : dateTime(status.next_refresh)}</strong></span></div>
     {status.warning && <p className="sync-notice">{status.warning}</p>}
-    {status.configuration_notice && <details className="config-notice"><summary>Refresh configuration notice</summary><p>{status.configuration_notice}</p></details>}
+    {status.configuration_notice && <Disclosure className="config-notice" title={<>Refresh configuration notice</>}><p>{status.configuration_notice}</p></Disclosure>}
   </section>;
 }

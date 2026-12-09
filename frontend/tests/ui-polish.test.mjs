@@ -69,6 +69,13 @@ test('Settings and milestones render accessible controls; unsupported Touch does
     assert.match(filters,/Reset filters/);assert.match(filters,/National map clusters are not filtered/);assert.match(filters,/Open now/);
     assert.doesNotMatch(html,/Audio diagnostics|Resume attempts/);assert.match(html,/Apply sounds/);
     const {default:Disclosure}=await server.ssrLoadModule('/src/components/Disclosure.tsx');
+    const opened=renderToStaticMarkup(createElement(Disclosure,{title:'Open section',defaultOpen:true},'Content'));
+    assert.match(opened,/aria-expanded="true"/);assert.match(opened,/aria-hidden="false"/);
+    const controlled=renderToStaticMarkup(createElement(Disclosure,{title:'Controlled section',open:false,defaultOpen:true},'Content'));
+    assert.match(controlled,/aria-expanded="false"/);assert.match(controlled,/inert=""/);
+    const fixed=renderToStaticMarkup(createElement(Disclosure,{title:'Email form',lockedOpen:true},'Content'));
+    assert.doesNotMatch(fixed,/<button/);assert.match(fixed,/aria-hidden="false"/);
+
     const disclosure=renderToStaticMarkup(createElement(Disclosure,{title:'Savings Milestones'},createElement('button',null,'Child action')));
     assert.match(disclosure,/aria-expanded="false"/);assert.match(disclosure,/aria-hidden="true" inert=""/);assert.match(disclosure,/disclosure-chevron/);
     const {default:Welcome}=await server.ssrLoadModule('/src/components/Welcome.tsx');

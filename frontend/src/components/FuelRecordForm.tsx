@@ -1,3 +1,4 @@
+import Disclosure from './Disclosure';
 ﻿import {useEffect,useRef,useState} from 'react';
 import {fuelName,money,type Fuel} from '../types';
 import {readGarage,ukDay,type Refuel} from '../personalData';
@@ -31,6 +32,6 @@ export default function FuelRecordForm({record,initialVehicleId,onSave,onCancel}
   <label className="personal-wide">Notes (optional)<textarea maxLength={1000} value={notes} onChange={e=>setNotes(e.target.value)}/></label>
  </div><label className="personal-check"><input type="checkbox" checked={fullTank} onChange={e=>setFullTank(e.target.checked)}/>Tank filled completely</label>
  <p className="small" aria-live="polite">{values?`${values.litres.toFixed(2)} litres at ${values.price.toFixed(2)}p/l · ${money(values.totalPence/100)}`:'Enter any two purchase values. Leave the third blank to calculate it.'}</p>
- {record&&!record.manual&&<details><summary>Original savings comparison</summary><p>Against {record.alternative}. This is the original snapshot, not a reconstructed historical price.</p><div className="personal-fields"><label>Alternative price (p/l)<input type="number" required min="0.01" max="10000" step="any" value={referencePrice} onChange={e=>setReferencePrice(Number(e.target.value))}/></label><label>Additional travel fuel cost (?)<input type="number" min="0" max="10000" step="any" value={travelCost} onChange={e=>setTravelCost(Number(e.target.value))}/></label></div><p>Correct the purchase values above; the captured comparison and travel cost are retained.</p></details>}
+ {record&&!record.manual&&<Disclosure title={<>Original savings comparison</>}><p>Against {record.alternative}. This is the original snapshot, not a reconstructed historical price.</p><div className="personal-fields"><label>Alternative price (p/l)<input type="number" required min="0.01" max="10000" step="any" value={referencePrice} onChange={e=>setReferencePrice(Number(e.target.value))}/></label><label>Additional travel fuel cost (?)<input type="number" min="0" max="10000" step="any" value={travelCost} onChange={e=>setTravelCost(Number(e.target.value))}/></label></div><p>Correct the purchase values above; the captured comparison and travel cost are retained.</p></Disclosure>}
  {error&&<p role="alert">{error}</p>}<div className="personal-actions"><button className="primary">Save refuel</button><button type="button" className="secondary" onClick={onCancel}>Cancel</button></div></form>;
 }

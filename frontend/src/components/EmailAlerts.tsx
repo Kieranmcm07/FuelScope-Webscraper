@@ -1,6 +1,7 @@
+import Disclosure from './Disclosure';
 import {exitOnce,PANEL_EXIT_MS} from '../uiInteractions';
 ﻿import {useEffect,useRef,useState} from 'react';
-import {Mail,ShieldCheck,ArrowRight,CheckCircle2,AlertCircle,MapPin,TrendingDown} from 'lucide-react';
+import {Mail,ShieldCheck,CheckCircle2,AlertCircle,MapPin,TrendingDown} from 'lucide-react';
 import {api,type Fuel,type Location,type Station,fuelName,formatPrice} from '../types';
 import {playSound} from '../sounds';
 import RetailerLogo from './RetailerLogo';
@@ -11,7 +12,7 @@ export default function EmailAlerts({stations,area,initialStation,initialFuel='E
  const chosen=stations.find(s=>s.id===station),current=chosen?.prices.find(p=>p.fuel===fuel);
  useEffect(()=>{const ctrl=new AbortController();setAvailability('loading');void api<{enabled:boolean}>('/email/capabilities',ctrl.signal).then(r=>{if(!ctrl.signal.aborted)setAvailability(r.enabled?'ready':'disabled');}).catch(()=>{if(!ctrl.signal.aborted)setAvailability('failed');});return()=>ctrl.abort();},[attempt]);
  const canSubmit=(!!station||!!area)&&(!!target||(station?drops:low)||summary!=='none');
- return <details className={`email-alerts ${expanded?'email-expanded':''}`} open={expanded||undefined}><summary><Mail size={19}/><span>Email price alerts<small>Price updates delivered by email</small></span><ArrowRight size={16}/></summary>
+ return <Disclosure className={`email-alerts ${expanded?'email-expanded':''}`} lockedOpen={expanded} title={<><Mail size={19}/><span>Email price alerts<small>Price updates delivered by email</small></span></>}>
  {chosen&&<div className="email-station"><RetailerLogo brand={chosen.brand}/><div><strong>{chosen.name}</strong><small>{chosen.postcode} / {fuelName[fuel]}{current&&` / currently ${formatPrice(current.price)}p/l`}</small></div></div>}
  {availability==='loading'?<p role="status">Checking email availability...</p>:availability==='failed'?<div className="email-state" role="status"><AlertCircle size={20}/><div><strong>Could not check email availability</strong><p>Your existing alerts are unchanged.</p><button className="text-button" onClick={()=>setAttempt(n=>n+1)}>Try again</button></div></div>:availability==='disabled'?<div className="email-state"><Mail size={22}/><div><strong>Email delivery is not enabled yet</strong><p>The server needs its Brevo sender and credentials configured. Local alerts remain available in Notifications.</p></div></div>:<form className="alert-form email-form" onSubmit={async e=>{e.preventDefault();if(!canSubmit)return;setBusy(true);setMessage('');setFailed(false);try{const result=await api<{message:string}>('/email/subscribe',undefined,{email,consent,fuel,station_id:station||null,latitude:station?null:area?.latitude,longitude:station?null:area?.longitude,radius,target:target?Number(target):null,drops:!!station&&drops,monthly_low:!station&&low,summary});setMessage(result.message);playSound('confirmation');}catch(error){setMessage((error as Error).message);setFailed(true);playSound('error');}finally{setBusy(false);}}}>
  <fieldset disabled={busy}><legend className="sr-only">Email alert preferences</legend>
@@ -21,12 +22,12 @@ export default function EmailAlerts({stations,area,initialStation,initialFuel='E
  <div className="email-rule"><TrendingDown size={18}/><label>At or below your target price <span className="optional-label">Optional</span><span className="target-input"><input aria-label="Email target price in pence per litre" type="number" min="0.001" max="999.999" step="any" value={target} onChange={e=>setTarget(e.target.value)} placeholder={current?String(current.price):'145.9'}/><span>p / litre</span></span></label></div>
  <label className="check-setting email-option"><input type="checkbox" checked={station?drops:low} onChange={e=>station?setDrops(e.target.checked):setLow(e.target.checked)}/><span><strong>{station?'When this station lowers its price':'When this area reaches a new recorded 30-day low'}</strong><small>{station?'Compare genuine newer collections for the chosen fuel.':'Requires 30 days of eligible observations for the same area, with no gap over ten minutes. Incomplete history never triggers a record-low email.'}</small></span></label>
  <label>Optional snapshot summary<select value={summary} onChange={e=>setSummary(e.target.value)}><option value="none">No summary</option><option value="weekly">Every seven days</option><option value="monthly">Every 30 days</option></select><small>A current price snapshot, not a claimed monthly average.</small></label>
- <details className="email-privacy"><summary><ShieldCheck size={15}/>Privacy and consent</summary><p>Brevo handles delivery. FuelScope stores your email, selected rule, consent and any chosen fixed area. No marketing or tracking pixels. Every email includes an unsubscribe and deletion link. Free sending limits can delay or prevent delivery of time-sensitive messages.</p></details>
+ <Disclosure className="email-privacy" title={<><ShieldCheck size={15}/>Privacy and consent</>}><p>Brevo handles delivery. FuelScope stores your email, selected rule, consent and any chosen fixed area. No marketing or tracking pixels. Every email includes an unsubscribe and deletion link. Free sending limits can delay or prevent delivery of time-sensitive messages.</p></Disclosure>
  <label className="check-setting consent"><input type="checkbox" required checked={consent} onChange={e=>setConsent(e.target.checked)}/><span>I request these emails and agree to the storage and delivery described above. I can unsubscribe at any time.</span></label>
  <button data-sound="none" className="primary full-button" disabled={busy||!canSubmit}><Mail size={16}/>{busy?'Requesting verification...':'Request verification email'}</button><p className="email-footnote">Your rule starts only after you confirm the link sent to your address.</p>
  </fieldset></form>}
  {message&&<div className={`email-state ${failed?'email-error':'email-confirmed'}`} role={failed?'alert':'status'}>{failed?<AlertCircle size={21}/>:<CheckCircle2 size={21}/>}<div><strong>{failed?'Request could not be completed':'Verification requested'}</strong><p>{message}</p></div></div>}
- </details>;
+ </Disclosure>;
 }
 export function EmailAction(){
  const [action]=useState(()=>{const match=location.hash.match(/^#email-(verify|unsubscribe)=([A-Za-z0-9_-]+)$/);return match?{kind:match[1],token:match[2]}:null;});

@@ -1,3 +1,17 @@
+# Global expandable controls - 9 December 2026
+
+- Migrated public native details/summary sections to shared Disclosure: recommendation,
+  opening hours, estimates, filters, comparisons, Settings, garage, refuel records,
+  chart tables, privacy and national price-board methodology. Unused diagnostics excluded.
+- Preserved desktop-open recommendation/price-board behaviour, initially open quiz stats,
+  and always-open expanded email forms. Controlled and default-open states supported.
+- Shared full-width keyboard button, expanded/controls semantics, inert collapsed content,
+  rounded non-intercepting highlights, padded focus rings and independent nested chevrons.
+  Existing delegated sound and touch handling retained; native selects remain untransformed.
+- 152 frontend tests pass, including expanded-state render checks. TypeScript and build
+  pass; existing map bundle warning remains. No browser/physical phone verification.
+- No backend, dependencies, infrastructure, preferences or data changes.
+
 # Driving Mode responsiveness - 9 December 2026
 
 - Confirmed sorting changed the station request key even with complete results;

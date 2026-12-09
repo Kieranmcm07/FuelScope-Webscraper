@@ -1,3 +1,4 @@
+import Disclosure from './Disclosure';
 import {lazy,Suspense,memo,useEffect,useRef,useState} from 'react';
 import {api,dateTime,formatPrice,type Fuel} from '../types';
 import {mobileQuery} from '../mobileLayout';
@@ -30,10 +31,10 @@ function UKPriceBoard({dashboard=false}:{dashboard?:boolean}) {
  return <section className={`uk-price-board board-amber ${data?'board-powered':''} ${starting?'board-starting':''}`} aria-label="UK fuel price board"><header><div><span>F U E L S C O P E</span><h2>UK Fuel Prices</h2></div><span className="board-unit">PENCE<br/>PER LITRE</span></header>
  {data?.mode==='demo'&&<p className="board-note">Fictional demo figures. Not real UK prices.</p>}
  <div className="board-averages">{(['E10','B7_STANDARD','E5'] as Fuel[]).map(f=>{const item=data?.fuels[f];return <div className="board-fuel" data-fuel={f} key={f}><div><strong>{f==='B7_STANDARD'?'Diesel':f==='E10'?'Unleaded':'Super'}</strong><small>{f==='B7_STANDARD'?'B7':f} · UK average</small></div><div className={!data&&!error?'board-loading':''}><Digits value={item?.average!=null?item.average.toFixed(1):'---.-'}/><small>p/l · {item?.count.toLocaleString()??'—'} eligible stations</small></div></div>;})}
- </div><details className="board-records" open={lowsOpen} onToggle={e=>setLowsOpen(e.currentTarget.open)}><summary>Recorded lows & methodology</summary>
+ </div><Disclosure className="board-records" open={lowsOpen} onOpenChange={setLowsOpen} title={<>Recorded lows & methodology</>}>
  {(['E10','B7_STANDARD'] as Fuel[]).map(f=>{const item=data?.fuels[f];return <div className="board-low" key={f}><strong>{f==='E10'?'Unleaded':'Diesel'} · {item?.complete_seven_days?'7-day recorded low':'Available recorded low'}</strong>{item?.low?<><span>{formatPrice(item.low.price)}p/l · {item.low.station.name}</span><span>{item.low.station.city} {item.low.station.postcode}</span><small>{item.complete_seven_days?'Past seven days':`Partial observations: ${dateTime(item.observed_from)} to ${dateTime(item.observed_to)}`}</small><small>Retailer updated {dateTime(item.low.station.updated_at)}</small></>:<span>Insufficient recorded history</span>}</div>;})}
  <p className="board-note">Eligible means open stations with a valid price for this fuel. All eligible prices are included, including unusual values. No retailer weighting. Partial records are not a complete seven-day comparison.</p>
- </details>{data&&!showTrends&&<button className="board-trends-button secondary" onClick={()=>setShowTrends(true)}>View price trends</button>}{showTrends&&data&&<Suspense fallback={<p className="board-note">Loading chart...</p>}><UKDashboard data={data}/></Suspense>}<footer>Last collection: {dateTime(data?.last_success??null)}</footer>{error&&<p className="board-note" role="status">{error} {data?'Showing previous figures.':''}<button className="text-button" onClick={()=>setAttempt(n=>n+1)}>Retry</button></p>}
+ </Disclosure>{data&&!showTrends&&<button className="board-trends-button secondary" onClick={()=>setShowTrends(true)}>View price trends</button>}{showTrends&&data&&<Suspense fallback={<p className="board-note">Loading chart...</p>}><UKDashboard data={data}/></Suspense>}<footer>Last collection: {dateTime(data?.last_success??null)}</footer>{error&&<p className="board-note" role="status">{error} {data?'Showing previous figures.':''}<button className="text-button" onClick={()=>setAttempt(n=>n+1)}>Retry</button></p>}
  </section>;
 }
 

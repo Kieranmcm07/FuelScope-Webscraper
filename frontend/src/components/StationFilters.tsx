@@ -1,3 +1,4 @@
+import Disclosure from './Disclosure';
 import {retailerFor} from '../brands';
 import {emptyStationFilters,type StationFilters as Filters} from '../stationFilters';
 import type {Station} from '../types';
@@ -10,8 +11,8 @@ export default function StationFilters({value,onChange,stations,available}:{valu
  <div className="personal-fields">{([['maxPrice','Maximum price (p/l)'],['minDistance','Minimum straight-line miles'],['maxDistance','Maximum straight-line miles']] as const).map(([key,label])=><label key={key}>{label}<input type="number" min="0" step="any" value={value[key]} onChange={e=>onChange({...value,[key]:e.target.value})}/></label>)}</div>
  {value.minDistance!==''&&value.maxDistance!==''&&Number(value.minDistance)>Number(value.maxDistance)&&<p role="alert">Minimum distance exceeds maximum. No stations can match.</p>}
  <div className="filter-checks">{([['openNow','Open now, according to reported usual hours'],['allDay','Reported 24 hours, every day'],['savedOnly','Saved stations only']] as const).map(([key,label])=><label key={key}><input type="checkbox" checked={value[key]} onChange={e=>onChange({...value,[key]:e.target.checked})}/>{label}</label>)}</div>
- <details className="personal-details"><summary>Retailers ({value.retailers.length} selected)</summary><div className="filter-checks">{retailers.map(name=><label key={name}><input type="checkbox" checked={value.retailers.includes(name)} onChange={()=>toggle('retailers',name)}/>{name}</label>)}</div></details>
- <details className="personal-details"><summary>Reported amenities ({value.amenities.length} selected)</summary><div className="filter-checks">{amenities.map(name=><label key={name}><input type="checkbox" checked={value.amenities.includes(name)} onChange={()=>toggle('amenities',name)}/>{name.replaceAll('_',' ')}</label>)}</div>{!amenities.length&&<p>No amenities reported in these results.</p>}</details>
+ <Disclosure className="personal-details" title={<>Retailers ({value.retailers.length} selected)</>}><div className="filter-checks">{retailers.map(name=><label key={name}><input type="checkbox" checked={value.retailers.includes(name)} onChange={()=>toggle('retailers',name)}/>{name}</label>)}</div></Disclosure>
+ <Disclosure className="personal-details" title={<>Reported amenities ({value.amenities.length} selected)</>}><div className="filter-checks">{amenities.map(name=><label key={name}><input type="checkbox" checked={value.amenities.includes(name)} onChange={()=>toggle('amenities',name)}/>{name.replaceAll('_',' ')}</label>)}</div>{!amenities.length&&<p>No amenities reported in these results.</p>}</Disclosure>
  <p className="calc-note">Opening hours are reported schedules, not guaranteed real-time availability. Holiday hours can differ; unknown hours do not match Open now. Distance filters exclude unknown distances. Motorway classification is not available in the supplied station model, so it is not guessed.</p>
  <button className="secondary" onClick={()=>onChange({...emptyStationFilters})}>Reset filters</button>
  </section>;
