@@ -1,8 +1,8 @@
-import {describeControl,initialiseMotionDiagnostics,motionInstalled,motionLog,observeAnimation} from './motionDiagnostics.ts';
+import {describeControl,motionInstalled,motionLog,observeAnimation} from './motionDiagnostics.ts';
 /** Imperative animations survive React className updates and finish after release. */
 export function installTouchFeedback(root:HTMLElement,reduced:()=>boolean=()=>document.documentElement.dataset.animations==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches){
  let control:HTMLElement|null=null,pointer=-1,x=0,y=0,timer:ReturnType<typeof setTimeout>|undefined;
- initialiseMotionDiagnostics();motionInstalled(true);
+ motionInstalled(true);
  let animations:Animation[]=[],observers:(()=>void)[]=[],replacement:MutationObserver|undefined;
  const actionable='button,a[href],summary,[role=button],label';
  const stopAnimations=()=>{for(const animation of animations){motionLog('cancel-request',`cleanup; previous state=${animation.playState}`);animation.cancel();}animations=[];for(const stop of observers)stop();observers=[];};
@@ -12,6 +12,8 @@ export function installTouchFeedback(root:HTMLElement,reduced:()=>boolean=()=>do
   clear('new pointer');
   const target=(event.target as Element)?.closest<HTMLElement>(actionable);
   if(!target)return;
+  // Never move native select hitboxes or their labels during picker activation.
+  if(['SELECT','OPTION'].includes((event.target as Element)?.tagName)||target.tagName==='LABEL'&&target.querySelector('select'))return;
   motionLog('handler-down',`button=${event.button}`,event.pointerType);if(!['touch','pen'].includes(event.pointerType)||reduced()||event.button!==0){motionLog('suppressed',`pointer=${event.pointerType}; reduced=${reduced()}; button=${event.button}`);return;}
   if(target.matches(':disabled,[aria-disabled=true]')||target.closest('[inert],.sheet-handle,[data-motion-test]')){motionLog('suppressed','Disabled, inert, drag handle or standalone test');return;}
   if(target.tagName==='LABEL'&&!target.querySelector('input:not(:disabled)')){motionLog('suppressed','Label has no enabled input');return;}
@@ -50,8 +52,6 @@ export function installTouchFeedback(root:HTMLElement,reduced:()=>boolean=()=>do
  // Programmatic scrolling after navigation must not erase a completed tap.
  const scroll=()=>{if(pointer!==-1)clear('scroll while pressed');};
  const doc=root.ownerDocument,view=doc?.defaultView,media=view?.matchMedia('(prefers-reduced-motion: reduce)');media?.addEventListener('change',clear);doc?.addEventListener('fuelscope-motion-change',clear);view?.addEventListener('blur',clear);doc?.addEventListener('visibilitychange',clear);
- const raw=(event:Event)=>{const e=event as PointerEvent;if(!(e.target as Element)?.closest?.(actionable))return;motionLog(`document ${event.type}`,describeControl(e.target as Element),e.pointerType);};
- for(const type of ['pointerdown','pointerup','pointercancel'])doc?.addEventListener(type,raw,true);
  root.addEventListener('pointerdown',down,true);root.addEventListener('pointermove',move,true);root.addEventListener('pointerup',up,true);root.addEventListener('pointercancel',clear,true);root.addEventListener('scroll',scroll,true);
- return()=>{clear('listener teardown');motionInstalled(false);for(const type of ['pointerdown','pointerup','pointercancel'])doc?.removeEventListener(type,raw,true);media?.removeEventListener('change',clear);doc?.removeEventListener('fuelscope-motion-change',clear);view?.removeEventListener('blur',clear);doc?.removeEventListener('visibilitychange',clear);root.removeEventListener('pointerdown',down,true);root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',clear,true);root.removeEventListener('scroll',scroll,true);};
+ return()=>{clear('listener teardown');motionInstalled(false);media?.removeEventListener('change',clear);doc?.removeEventListener('fuelscope-motion-change',clear);view?.removeEventListener('blur',clear);doc?.removeEventListener('visibilitychange',clear);root.removeEventListener('pointerdown',down,true);root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',clear,true);root.removeEventListener('scroll',scroll,true);};
 }

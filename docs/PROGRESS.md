@@ -1,3 +1,17 @@
+# Driving Mode controls - 9 December 2026
+
+- Added independently persisted Driving Mode radius (default 3 miles) and Cheapest,
+  Nearest and Best nearby ordering before the four-result limit. Best nearby uses
+  existing imperial MPG/refill calculations; unknown distances are not estimated.
+  Incomplete server results explicitly fall back to lowest loaded prices.
+- Native selects/labels bypass touch transforms; full-width native hitboxes retained.
+  Location refresh has a rounded theme-aware control and ready/loading status.
+- Removed public audio/motion diagnostics and debug URL shortcut; removed document-wide
+  pointer tracing. Existing internal diagnostic helpers remain dormant for tests.
+- Frontend build/TypeScript pass; existing map bundle-size warning remains. No physical
+  Android or browser hitbox verification; exact device-specific cause remains unconfirmed.
+  No backend, collection, infrastructure or dependency changes.
+
 # Driver?s Edition checkpoint - 7 December 2026
 
 - Stages One?Four: multi-vehicle garage with safe legacy migration; imperial range

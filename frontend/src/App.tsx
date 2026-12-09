@@ -1,3 +1,4 @@
+import {readDrivingPreferences,saveDrivingPreferences} from './drivingMode';
 import {readStationFilters,saveStationFilters,cleanStationFilters,filteredResults,filterCount} from './stationFilters';
 import {collectionLabel} from './collectionLabel';
 import {installAmbientVisibility} from './ambientMotion';
@@ -65,7 +66,7 @@ export default function App() {
   const panels=usePanelNavigation<Exclude<Modal,null>>();
   const modal=panels.panel,setModal=panels.open;
   const welcomeChecked=useRef(false),focusSearch=useRef(false);
-  useEffect(()=>{if(welcomeChecked.current)return;welcomeChecked.current=true;if(new URLSearchParams(window.location.search).get('debug')==='motion'){setModal('settings');return;}try{if(offerWelcome(localStorage,window.location.search))setModal('welcome');}catch{/* Browsing remains available without storage. */}},[setModal]);
+  useEffect(()=>{if(welcomeChecked.current)return;welcomeChecked.current=true;try{if(offerWelcome(localStorage,window.location.search))setModal('welcome');}catch{/* Browsing remains available without storage. */}},[setModal]);
   useEffect(()=>{if(modal||!focusSearch.current)return;focusSearch.current=false;const frame=requestAnimationFrame(()=>searchInput.current?.focus());return()=>cancelAnimationFrame(frame);},[modal]);
   const [location, setLocation] = useState<Location | null>(readArea);
   const [settings, setSettings] = useState(readSettings);
@@ -87,6 +88,8 @@ export default function App() {
   },[]);
   const [locating, setLocating] = useState(false);
   const [drivingFresh,setDrivingFresh]=useState(false);
+  const [drivingPreferences,setDrivingPreferences]=useState(readDrivingPreferences);
+  const updateDrivingPreferences=(p:typeof drivingPreferences)=>{setDrivingPreferences(p);saveDrivingPreferences(p);};
   const [status, setStatus] = useState<Status>();
   const [connectionError, setConnectionError] = useState('');
   const [online,setOnline]=useState(navigator.onLine);
@@ -127,7 +130,7 @@ export default function App() {
   const rowSave=useCallback((id:string)=>actions.current.toggleSaved(id),[]),rowSelect=useCallback((id:string)=>actions.current.selectStation(id),[]),rowEmail=useCallback((s:Station)=>actions.current.openEmail(responseRef.current?.result.stations.find(next=>next.id===s.id&&next.fuel===s.fuel)??s),[]);
   const savedFilter = isSaved ? saved.join(',') : null;
   const demo = status?.mode === 'demo';
-  const requestKey=stationRequest(location,{fuel,radius,sort},savedFilter,viewport);
+  const requestKey=modal==='driving'?stationRequest(location,{fuel,radius:drivingPreferences.radius,sort:drivingPreferences.sort==='distance'?'distance':'price'},savedFilter,viewport):stationRequest(location,{fuel,radius,sort},savedFilter,viewport);
   const activeRequest=useRef(requestKey);activeRequest.current=requestKey;
   const rawData=response&&compatibleViewport(response.key,requestKey)?response.result:null;
   const filtersAvailable=(!!location||isSaved)&&!rawData?.listing_limited;
@@ -210,7 +213,7 @@ export default function App() {
       if(olderSnapshot(previous?.status.last_success,r.status.last_success))return;
       const result={...r,stations:reuseRecords(previous?.stations,r.stations),clusters:r.clusters?reuseRecords(previous?.clusters,r.clusters):undefined};
       responseRef.current={key,result};setResponse(responseRef.current);setStatus(old=>olderSnapshot(old?.last_success,r.status.last_success)?old:r.status);
-      if(location&&!isSaved&&navigator.locks)void navigator.locks.request('fuelscope-notification-state',()=>{
+      if(location&&!isSaved&&modal!=='driving'&&navigator.locks)void navigator.locks.request('fuelscope-notification-state',()=>{
         if(ctrl.signal.aborted||activeRequest.current!==key||document.hidden)return;
         const scope=comparisonScope(location,radius,fuel),stamp=Date.parse(r.status.last_success||'');
         if(r.status.mode!=='live'||r.status.stale||!Number.isFinite(stamp))return;
@@ -341,7 +344,7 @@ export default function App() {
       {toast&&<Toast key={toast.id} notice={toast} onDismiss={()=>setToast(null)} inline/>}
       <Suspense fallback={<div className="panel-loading" role="status">Loading panel...</div>}>{modal === 'settings' && <SettingsPanel settings={settings} onChange={updateSettings}/>}
       {modal === 'about' && <About/>}
-      {modal === 'driving' && <DrivingMode locating={locating} fallback={!drivingFresh} locationError={searchError} onLocate={()=>void locate()} manualLocation={<details><summary>Choose a town or postcode instead</summary><form onSubmit={search}><label className="personal-label">Town or postcode<input value={query} onChange={e=>setQuery(e.target.value)} minLength={2} maxLength={200} required autoComplete="postal-code"/></label><button className="secondary" disabled={searching}>{searching?'Searching?':'Find location'}</button></form><div className="personal-actions">{places.map((p,i)=><button className="secondary" key={i} onClick={()=>chooseArea({...p,source:'search'})}>{p.name}</button>)}</div></details>} data={data} fuel={fuel} onFuel={setFuel} area={location?.name??null} filtered={!!activeFilters&&filtersAvailable} offline={!online} connectionError={!!connectionError||!!error} litres={settings.litres} onExit={()=>{setView('search');setModal(null);}}/>}
+      {modal === 'driving' && <DrivingMode preferences={drivingPreferences} onPreferences={updateDrivingPreferences} locating={locating} fallback={!drivingFresh} locationError={searchError} onLocate={()=>void locate()} manualLocation={<details><summary>Choose a town or postcode instead</summary><form onSubmit={search}><label className="personal-label">Town or postcode<input value={query} onChange={e=>setQuery(e.target.value)} minLength={2} maxLength={200} required autoComplete="postal-code"/></label><button className="secondary" disabled={searching}>{searching?'Searching?':'Find location'}</button></form><div className="personal-actions">{places.map((p,i)=><button className="secondary" key={i} onClick={()=>chooseArea({...p,source:'search'})}>{p.name}</button>)}</div></details>} data={data} fuel={fuel} onFuel={setFuel} area={location?.name??null} filtered={!!activeFilters&&filtersAvailable} offline={!online} connectionError={!!connectionError||!!error} litres={settings.litres} onExit={()=>{setView('search');setModal(null);}}/>}
       {modal === 'garage' && <MyGarage data={data} fuel={fuel} onRefuel={id=>{setRefuelVehicle(id);setModal('tracker');}} onCalculator={()=>setModal('calculator')} onFuel={setFuel}/>}
       {modal === 'tracker' && <SavingsTracker initialVehicleId={refuelVehicle} onCalculator={()=>{setCalculatorSmart(true);setModal('calculator');}}/>}
       {modal === 'quiz' && <FuelQuiz initialFuel={fuel}/>}

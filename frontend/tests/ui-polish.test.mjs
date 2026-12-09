@@ -47,7 +47,7 @@ test('Settings and milestones render accessible controls; unsupported Touch does
     const html=renderToStaticMarkup(createElement(Settings,{settings:defaults,onChange(){}}));
     assert.doesNotMatch(html,/href="#settings-/);assert.match(html,/type="button" aria-controls="settings-appearance" aria-current="location"/);
     assert.doesNotMatch(html,/id="settings-haptics"|aria-controls="settings-haptics"/);assert.match(html,/id="settings-audio"/);
-    assert.match(html,/Animation diagnostics/);assert.match(html,/Test button movement/);assert.match(html,/Test icon movement/);assert.match(html,/Check deployed version/);
+    assert.doesNotMatch(html,/Animation diagnostics|Audio diagnostics|Test button movement|Test icon movement/);assert.match(html,/Preview sound/);
     const {default:SmartSavings}=await server.ssrLoadModule('/src/components/SmartSavings.tsx');
     const savingsStations=[{id:'near',name:'Near',brand:'Independent',fuel:'E10',price:150,distance:1,latitude:55,longitude:-3,updated_at:null},{id:'cheap',name:'Cheaper',brand:'Independent',fuel:'E10',price:140,distance:3,latitude:55,longitude:-3,updated_at:null}];
     const savingsProps={fuel:'E10',onGarage(){},data:{stations:savingsStations,status:{mode:'demo',last_success:null,stale:true}}};
@@ -67,7 +67,7 @@ test('Settings and milestones render accessible controls; unsupported Touch does
     const {emptyStationFilters}=await server.ssrLoadModule('/src/stationFilters.ts');
     const filters=renderToStaticMarkup(createElement(FilterPanel,{value:emptyStationFilters,onChange(){},stations:comparisonData.stations,available:false}));
     assert.match(filters,/Reset filters/);assert.match(filters,/National map clusters are not filtered/);assert.match(filters,/Open now/);
-    assert.match(html,/Audio diagnostics/);assert.match(html,/Resume attempts/);
+    assert.doesNotMatch(html,/Audio diagnostics|Resume attempts/);assert.match(html,/Apply sounds/);
     const {default:Disclosure}=await server.ssrLoadModule('/src/components/Disclosure.tsx');
     const disclosure=renderToStaticMarkup(createElement(Disclosure,{title:'Savings Milestones'},createElement('button',null,'Child action')));
     assert.match(disclosure,/aria-expanded="false"/);assert.match(disclosure,/aria-hidden="true" inert=""/);assert.match(disclosure,/disclosure-chevron/);
