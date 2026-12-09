@@ -1,3 +1,21 @@
+# Driving Mode responsiveness - 9 December 2026
+
+- Confirmed sorting changed the station request key even with complete results;
+  complete scopes now sort locally, while incomplete scopes request the appropriate
+  server order and keep previous results with an updating label. Request cancellation
+  and stale-response guards remain intact. No modal key/remount changes.
+- Removed the blanket sound mute from Driving Mode; existing delegated cues and
+  preferences apply. Manual location now uses Disclosure with an accessible full-width
+  button, rotating chevron and padded input focus ring.
+- Added direct Driving navigation on desktop and mobile (calculator remains in More).
+- Device fixes stay in memory: reuse at most 30 seconds old, <=500m reported accuracy;
+  visibly labelled while refreshing. Try low-power fresh fix for 5 seconds, then high
+  accuracy for up to 10 seconds if necessary. Existing 2km acceptance ceiling retained.
+  Ignore movement <=100m, deduplicate pending requests, invalidate on exit/manual search.
+- No continuous tracking, external location service, backend changes or new dependency.
+- Browser/physical Android testing unavailable; focus clipping and touch interactions
+  still need phone verification. Automated coverage and final build recorded in completion.
+
 # Driving Mode controls - 9 December 2026
 
 - Added independently persisted Driving Mode radius (default 3 miles) and Cheapest,

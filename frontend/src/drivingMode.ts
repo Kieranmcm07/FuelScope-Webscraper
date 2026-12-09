@@ -13,3 +13,5 @@ export function drivingStations(data:Results|null,fuel:Fuel,hasArea:boolean,sort
  const best=sort==='best'&&!data.listing_limited&&!!mpg&&mpg>0&&mpg<=200;
  return rows.sort((a,b)=>(best?score(b)-score(a)||distance(a)-distance(b)||a.price-b.price:sort==='distance'||sort==='best'&&!data.listing_limited?distance(a)-distance(b)||a.price-b.price:a.price-b.price||distance(a)-distance(b))||a.id.localeCompare(b.id)).slice(0,4);
 }
+export function sameDrivingArea(a:string,b:string){const strip=(s:string)=>{const u=new URL(s,'https://local.invalid');u.searchParams.delete('sort');return u.pathname+'?'+u.searchParams.toString();};return strip(a)===strip(b);}
+export function drivingQuery(base:string,previous:{key:string;result:{listing_limited?:boolean}}|null){return previous&&!previous.result.listing_limited&&sameDrivingArea(base,previous.key)?previous.key:base;}

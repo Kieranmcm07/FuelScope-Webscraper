@@ -43,3 +43,4 @@
 .driving-locate{display:inline-flex;align-items:center;justify-content:center;gap:9px;border-radius:14px!important;background:linear-gradient(120deg,var(--blue-soft),var(--surface));border:1px solid var(--line);position:relative;isolation:isolate;min-height:48px}
 .driving-locate::before,.driving-locate::after{border-radius:inherit;pointer-events:none;clip-path:inset(0 round 14px)}
 .driving-locate:disabled{opacity:.65}.driving-sort{margin-bottom:0}.driving-sort button{min-height:48px}
+.driving-location-form{padding:4px}.driving-location-form input:focus-visible{outline:2px solid var(--blue);outline-offset:1px}.driving-panel .disclosure-content{padding:8px 4px 16px}.driving-panel .disclosure-heading{border-radius:12px}.driving-panel .disclosure-heading>*{pointer-events:none}

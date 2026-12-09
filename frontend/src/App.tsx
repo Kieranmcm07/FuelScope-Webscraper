@@ -1,4 +1,6 @@
-import {readDrivingPreferences,saveDrivingPreferences} from './drivingMode';
+import Disclosure from './components/Disclosure';
+import {usableDeviceFix,changedDeviceFix,type DeviceFix} from './deviceFix';
+import {readDrivingPreferences,saveDrivingPreferences,drivingQuery,sameDrivingArea} from './drivingMode';
 import {readStationFilters,saveStationFilters,cleanStationFilters,filteredResults,filterCount} from './stationFilters';
 import {collectionLabel} from './collectionLabel';
 import {installAmbientVisibility} from './ambientMotion';
@@ -96,6 +98,7 @@ export default function App() {
   const searchInput = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const geoRequest = useRef(0);
+  const deviceFix=useRef<DeviceFix|null>(null),geoBusy=useRef<number|null>(null);
   const [query, setQuery] = useState('');
   const [places, setPlaces] = useState<Location[]>([]);
   const [searching, setSearching] = useState(false);
@@ -130,9 +133,9 @@ export default function App() {
   const rowSave=useCallback((id:string)=>actions.current.toggleSaved(id),[]),rowSelect=useCallback((id:string)=>actions.current.selectStation(id),[]),rowEmail=useCallback((s:Station)=>actions.current.openEmail(responseRef.current?.result.stations.find(next=>next.id===s.id&&next.fuel===s.fuel)??s),[]);
   const savedFilter = isSaved ? saved.join(',') : null;
   const demo = status?.mode === 'demo';
-  const requestKey=modal==='driving'?stationRequest(location,{fuel,radius:drivingPreferences.radius,sort:drivingPreferences.sort==='distance'?'distance':'price'},savedFilter,viewport):stationRequest(location,{fuel,radius,sort},savedFilter,viewport);
+  const requestKey=modal==='driving'?drivingQuery(stationRequest(location,{fuel,radius:drivingPreferences.radius,sort:drivingPreferences.sort==='distance'?'distance':'price'},savedFilter,viewport),response):stationRequest(location,{fuel,radius,sort},savedFilter,viewport);
   const activeRequest=useRef(requestKey);activeRequest.current=requestKey;
-  const rawData=response&&compatibleViewport(response.key,requestKey)?response.result:null;
+  const rawData=response&&(compatibleViewport(response.key,requestKey)||modal==='driving'&&sameDrivingArea(response.key,requestKey))?response.result:null;
   const filtersAvailable=(!!location||isSaved)&&!rawData?.listing_limited;
   const activeFilters=filterCount(stationFilters);
   const data=useMemo(()=>filtersAvailable?filteredResults(rawData,stationFilters,saved):rawData,[rawData,stationFilters,saved,filtersAvailable,reload]);
@@ -247,25 +250,39 @@ export default function App() {
     if (!rememberArea(area)) setStorageError('Your search area will last for this session only because browser storage is unavailable.');
   }
   async function locate() {
-    const request = ++geoRequest.current;
+    if(geoBusy.current===geoRequest.current)return;
+    const request = ++geoRequest.current;geoBusy.current=request;
     setLocating(true); setSearchError('');
     try{const permission=await navigator.permissions?.query({name:'geolocation'});if(permission){geoDenied.current=permission.state==='denied';}}catch{/* Older browsers use the session denial guard. */}
     if(request!==geoRequest.current)return;
-    if(geoDenied.current){setLocating(false);setSearchError('Location is blocked. You can browse the UK or search manually. Change browser permissions to enable location.');return;}
-    if (!navigator.geolocation) { setLocating(false); setSearchError('Location is unavailable in this browser. Search a town or postcode.'); return; }
-    navigator.geolocation.getCurrentPosition(position => {
+    if(geoDenied.current){geoBusy.current=null;setLocating(false);setSearchError('Location is blocked. You can browse the UK or search manually. Change browser permissions to enable location.');return;}
+    if (!navigator.geolocation) { geoBusy.current=null;setLocating(false); setSearchError('Location is unavailable in this browser. Search a town or postcode.'); return; }
+    const cached=deviceFix.current;
+    if(modal==='driving'&&usableDeviceFix(cached)){setLocation(cached!.area);setDrivingFresh(false);setSearchError('Using a device fix from the last 30 seconds while checking your position.');}
+    const accept=(position:GeolocationPosition,high:boolean)=>{
+      if(request!==geoRequest.current)return;
+      if(!high&&(!Number.isFinite(position.coords.accuracy)||position.coords.accuracy>2000)){getFix(true);return;}
+
       if (request !== geoRequest.current) return;
       const area = deviceArea(position.coords.latitude, position.coords.longitude, position.coords.accuracy);
-      setLocating(false);
+      geoBusy.current=null;setLocating(false);
       if (!area) { setSearchError('The reported location is outside UK coverage. Choose a UK town or postcode.'); return; }
       if(!Number.isFinite(position.coords.accuracy)||position.coords.accuracy>2000){setSearchError('Location accuracy is low. Search by town or postcode instead.');return;}
-      chooseArea(area);playSound('location');
-    }, failure => {
+      deviceFix.current={area,time:Date.now()};
+      geoBusy.current=null;
+      if(changedDeviceFix(usableDeviceFix(cached)?cached!.area:location,area)||!cached){chooseArea(area);}else{setDrivingFresh(true);setSearchError('');}
+      playSound('location');
+    };
+    const failure=(failure:GeolocationPositionError,high:boolean)=>{
+      if(request!==geoRequest.current)return;
+      if(failure.code!==1&&!high){getFix(true);return;}
       if (request !== geoRequest.current) return;
-      setLocating(false);
+      geoBusy.current=null;setLocating(false);
       if(failure.code===1)geoDenied.current=true;
       setSearchError(failure.code === 1 ? 'Location permission was declined. Search a town or postcode instead.' : 'Your browser could not locate you reliably. Try a town or postcode.');
-    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+    };
+    const getFix=(high:boolean)=>navigator.geolocation.getCurrentPosition(p=>accept(p,high),e=>failure(e,high),{enableHighAccuracy:high,timeout:high?10000:5000,maximumAge:0});
+    getFix(false);
   }
   useEffect(()=>{if(modal!=='driving')return;setDrivingFresh(false);let active=true;queueMicrotask(()=>{if(active)void mapCallbacks.current.locate();});return()=>{active=false;geoRequest.current++;setLocating(false);searchController.current?.abort();setSearching(false);};},[modal]);
   function toggleSaved(id: string) {
@@ -303,7 +320,7 @@ export default function App() {
     <a className="skip-link" href="#station-results">Skip to station results</a>
     <header className="app-header">
       <a className="brand" href="#" onClick={e => { e.preventDefault(); navigate('search'); }} aria-label="FuelScope search"><span className="brand-icon"><FuelIcon size={21}/></span>FuelScope</a>
-      <nav className="desktop-nav" aria-label="Main navigation"><button className={view === 'search' && !modal ? 'active' : ''} onClick={() => navigate('search')}><Search size={17}/> Find fuel</button><button className={isSaved && !modal ? 'active' : ''} onClick={() => navigate('saved')}><Bookmark size={17}/> Saved{saved.length ? ` (${saved.length})` : ''}</button><button onClick={() => setModal('more')} className={modal ? 'active' : ''}><MoreHorizontal size={19}/> More</button></nav>
+      <nav className="desktop-nav" aria-label="Main navigation"><button className={view === 'search' && !modal ? 'active' : ''} onClick={() => navigate('search')}><Search size={17}/> Find fuel</button><button className={modal==='driving'?'active':''} onClick={()=>{setView('search');setModal('driving');}}><CarFront size={22}/>Driving</button><button className={isSaved && !modal ? 'active' : ''} onClick={() => navigate('saved')}><Bookmark size={17}/> Saved{saved.length ? ` (${saved.length})` : ''}</button><button onClick={() => setModal('more')} className={modal&&modal!=='driving' ? 'active' : ''}><MoreHorizontal size={19}/> More</button></nav>
       <div className="header-tools"><button className="icon-button notification-button" aria-label={`Notifications${notices.some(n=>!n.read)?', unread activity':''}`} title="Notifications" onClick={()=>setModal('notifications')}><Bell size={20}/>{notices.some(n=>!n.read)&&<span className="notification-count">{notices.filter(n=>!n.read).length}</span>}</button><button className="icon-button" aria-label="Settings" title="Settings" onClick={()=>setModal('settings')}><Settings size={20}/></button><CreatorLink/></div>
     </header>
     <main className="search-workspace">
@@ -338,13 +355,13 @@ export default function App() {
         <footer className="results-footer"><button className="sync-indicator" onClick={() => setModal('sources')} title={dateTime(status?.last_success || null)}><span className={`sync-dot ${staleSnapshot || unavailable || connectionError || status?.error ? 'delayed' : ''}`}/>{collectionLabel(status,!online,!!connectionError)}{status?.last_success&&!demo&&<span> / {dateTime(status.last_success)}</span>}<ChevronRight size={13}/></button><div>Source: UK Government Fuel Finder · <a href={licenceUrl} target="_blank" rel="noreferrer">OGL v3.0</a></div></footer>
       </BottomSheet>
     </main>
-    <EmailAction/><nav className="mobile-nav" aria-label="Mobile navigation"><button className={view === 'search' && !modal ? 'active' : ''} onClick={() => navigate('search')}><Search size={22}/>Search</button><button className={isSaved && !modal ? 'active' : ''} onClick={() => navigate('saved')}><Bookmark size={22}/>Saved</button><button className={modal==='calculator'?'active':''} onClick={() => setModal('calculator')}><CalculatorIcon size={22}/>Calculator</button><button className={modal&&modal!=='calculator'?'active':''} onClick={() => setModal('more')}><MoreHorizontal size={22}/>More</button></nav>
+    <EmailAction/><nav className="mobile-nav" aria-label="Mobile navigation"><button className={view === 'search' && !modal ? 'active' : ''} onClick={() => navigate('search')}><Search size={22}/>Find fuel</button><button className={modal==='driving'?'active':''} onClick={()=>{setView('search');setModal('driving');}}><CarFront size={22}/>Driving</button><button className={isSaved && !modal ? 'active' : ''} onClick={() => navigate('saved')}><Bookmark size={22}/>Saved</button><button className={modal&&modal!=='driving'?'active':''} onClick={() => setModal('more')}><MoreHorizontal size={22}/>More</button></nav>
     {toast&&!modal&&<Toast key={toast.id} notice={toast} onDismiss={()=>setToast(null)} onRetry={()=>{setReload(n=>n+1);searchInput.current?.focus();}}/>}
     {modal && <Overlay title={modalTitle[modal]} onClose={() => setModal(null)} onBack={panels.canBack?panels.back:undefined} direction={panels.direction}>
       {toast&&<Toast key={toast.id} notice={toast} onDismiss={()=>setToast(null)} inline/>}
       <Suspense fallback={<div className="panel-loading" role="status">Loading panel...</div>}>{modal === 'settings' && <SettingsPanel settings={settings} onChange={updateSettings}/>}
       {modal === 'about' && <About/>}
-      {modal === 'driving' && <DrivingMode preferences={drivingPreferences} onPreferences={updateDrivingPreferences} locating={locating} fallback={!drivingFresh} locationError={searchError} onLocate={()=>void locate()} manualLocation={<details><summary>Choose a town or postcode instead</summary><form onSubmit={search}><label className="personal-label">Town or postcode<input value={query} onChange={e=>setQuery(e.target.value)} minLength={2} maxLength={200} required autoComplete="postal-code"/></label><button className="secondary" disabled={searching}>{searching?'Searching?':'Find location'}</button></form><div className="personal-actions">{places.map((p,i)=><button className="secondary" key={i} onClick={()=>chooseArea({...p,source:'search'})}>{p.name}</button>)}</div></details>} data={data} fuel={fuel} onFuel={setFuel} area={location?.name??null} filtered={!!activeFilters&&filtersAvailable} offline={!online} connectionError={!!connectionError||!!error} litres={settings.litres} onExit={()=>{setView('search');setModal(null);}}/>}
+      {modal === 'driving' && <DrivingMode updating={movingView} preferences={drivingPreferences} onPreferences={updateDrivingPreferences} locating={locating} fallback={!drivingFresh} locationError={searchError} onLocate={()=>void locate()} manualLocation={<Disclosure title="Choose a town or postcode instead"><form className="driving-location-form" onSubmit={search}><label className="personal-label">Town or postcode<input value={query} onChange={e=>setQuery(e.target.value)} minLength={2} maxLength={200} required autoComplete="postal-code"/></label><button className="secondary" disabled={searching}>{searching?'Searching?':'Find location'}</button></form><div className="personal-actions">{places.map((p,i)=><button className="secondary" key={i} onClick={()=>chooseArea({...p,source:'search'})}>{p.name}</button>)}</div></Disclosure>} data={data} fuel={fuel} onFuel={setFuel} area={location?`${location.name}${location.source==='device'?` (approx. ?${Math.round(location.accuracy??0)} m)`:''}`:null} filtered={!!activeFilters&&filtersAvailable} offline={!online} connectionError={!!connectionError||!!error} litres={settings.litres} onExit={()=>{setView('search');setModal(null);}}/>}
       {modal === 'garage' && <MyGarage data={data} fuel={fuel} onRefuel={id=>{setRefuelVehicle(id);setModal('tracker');}} onCalculator={()=>setModal('calculator')} onFuel={setFuel}/>}
       {modal === 'tracker' && <SavingsTracker initialVehicleId={refuelVehicle} onCalculator={()=>{setCalculatorSmart(true);setModal('calculator');}}/>}
       {modal === 'quiz' && <FuelQuiz initialFuel={fuel}/>}

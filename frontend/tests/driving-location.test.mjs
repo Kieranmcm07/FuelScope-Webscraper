@@ -6,11 +6,11 @@ test('location request is guarded before permissions resolve, and Driving Mode c
  const locate=app.slice(app.indexOf('  async function locate()'),app.indexOf('  function toggleSaved'));
  assert.ok(locate.indexOf('++geoRequest.current')<locate.indexOf('await navigator.permissions'));
  assert.ok(locate.indexOf('if(request!==geoRequest.current)return')<locate.indexOf('getCurrentPosition'));
- assert.match(locate,/geoDenied.current/);assert.match(locate,/timeout: 15000/);
+ assert.match(locate,/geoDenied.current/);assert.match(locate,/timeout:high\?10000:5000/);
  assert.match(locate,/active=false;geoRequest.current\+\+;setLocating\(false\);searchController.current\?\.abort/);
  assert.match(locate,/queueMicrotask/);assert.doesNotMatch(locate,/watchPosition/);
 });
 test('Driving Mode exposes manual search and refresh without leaving its panel',()=>{
  const panel=readFileSync(new URL('../src/components/DrivingMode.tsx',import.meta.url),'utf8');
- assert.match(app,/manualLocation={<details>/);assert.match(panel,/Refresh location/);assert.match(panel,/previous location fallback/);assert.match(panel,/role="status"/);
+ assert.match(app,/manualLocation={<Disclosure/);assert.match(panel,/Refresh location/);assert.match(panel,/previous location fallback/);assert.match(panel,/role="status"/);
 });
