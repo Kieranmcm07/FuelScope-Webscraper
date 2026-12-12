@@ -76,8 +76,8 @@ def create_app(settings=None, email_settings=None):
         return app.state.service.status()
 
     @app.get('/api/statistics/uk')
-    def uk_statistics():
-        return {**app.state.statistics.get(), 'mode': settings.mode}
+    def uk_statistics(view: Literal['board', 'market'] | None = None):
+        return {**app.state.statistics.get(view), 'mode': settings.mode}
 
     @app.get('/api/stations')
     def stations(lat: float | None = Query(None, ge=49, le=61), lon: float | None = Query(None, ge=-9, le=3),

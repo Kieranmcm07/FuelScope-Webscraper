@@ -1,3 +1,21 @@
+# Stage Four · Fuel Market Centre · 12 December 2026
+
+Open **More → Fuel Market Centre** or **View price trends** on the forecourt board. Select E10, E5 or B7, then Trends, Price bands, Retailers or Regions. No account or external lookup is required.
+
+- Each eligible station contributes one reported price per fuel. Unusual values stay in all figures. Group differences compare unrounded means. Fewer than ten reports is marked as a small sample. Retailers use the supplied brand with whitespace, case and selected exact aliases normalised. The Independent and missing-brand groups can represent multiple operators.
+- The histogram uses eleven 2p bands around the median and two open-ended tails. Below-average share uses a strict comparison against the unrounded national mean.
+- The seven- and 30-day charts retain hourly observations and explicit missing points. Range extremes use all recorded national averages in the window. Continuous coverage requires positive counts, a prior observation and no gap over ten minutes. Verified price changes additionally require the same station-set hash throughout, fresh data and a matching UK local comparison time. Retailer and regional breakdowns are current snapshots only.
+- The existing statistics endpoint retains its default response. The map requests `?view=board` without chart history, and the lazy-loaded dashboard requests `?view=market`. Market breakdowns are computed on demand once per collection. The statistics cache lasts 30 seconds. No new tables, migration, scheduled work or Fuel Finder requests.
+- Both Oracle and Cloudflare need updating. Include the tracked regional data file in the backend release. No new environment settings or paid services. The optional heatmap is deferred to avoid changes to the map layer and misleading sparse coverage. Journey Planner has not started.
+
+### Geographic data
+
+[International Territorial Level 1 (January 2021) Boundaries UK BGC](https://www.data.gov.uk/dataset/772cce9d-962b-477f-98bb-7f31dbe8b66a/international-territorial-level-1-january-2021-boundaries-uk-bgc) is a dated, 20 m generalised, coast-clipped geography. Source: Office for National Statistics licensed under the [Open Government Licence v.3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Contains OS data © Crown copyright and database right 2021. See [ONS licence and attribution](https://www.ons.gov.uk/methodology/geography/licences).
+
+FuelScope derives a compressed interior-only index. Points within uncertain boundary strips, offshore, invalid or ambiguous are Unknown and remain in national figures. English regions roll up into England. This is a geographic estimate from supplied station coordinates, not an address or postcode lookup.
+
+To reproduce, save the [ONS GeoJSON export](https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/International_Territorial_Level_1_January_2021_UK_BGC_2022/FeatureServer/0/query?where=1%3D1&outFields=ITL121CD,ITL121NM&outSR=4326&geometryPrecision=6&f=geojson) locally and run `python scripts/build_market_regions.py path/to/regions.geojson` from the repository root. The script validates all twelve codes and creates `backend/itl1-2021.json.gz`. The server never downloads boundaries. Rebuild only when deliberately updating the data.
+
 # Intelligence update · Stages 1–3 · 12 December 2026
 
 - Branded email and plain text share one snapshot. Links use the public station ID and fuel. Only signed verification and deletion actions manage subscriptions. No new email configuration is required.

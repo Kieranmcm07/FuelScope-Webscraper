@@ -1,10 +1,12 @@
 """Nationwide statistics with explicit observation coverage, never fabricated history."""
 import json
+import math
 import threading
 import time
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from .market import breakdown
 from .price_quality import historical_warning
 
 
@@ -51,33 +53,74 @@ def dashboard_history(records, now):
                        'count': r['eligible_count']} for _,r in sorted(points.items())]
 
 
+def history_range(records, since, now):
+    rows = [r for r in records if r['observed_at'] >= since.isoformat()]
+    previous = next((r for r in reversed(records) if r['observed_at'] < since.isoformat()), None)
+    valid = [r for r in rows if r['eligible_count'] and r['average'] is not None]
+    times = [datetime.fromisoformat(r['observed_at']) for r in rows]
+    complete = bool(previous and previous['eligible_count'] and rows and len(valid) == len(rows)
+                    and all(0 <= (b-a).total_seconds() <= 600 for a,b in zip(
+                        [datetime.fromisoformat(previous['observed_at'])]+times, times+[now])))
+    values = [r['average'] for r in valid]
+    return dict(start=since.isoformat(), complete=complete, observations=len(valid),
+                low=min(values, default=None), high=max(values, default=None),
+                first=valid[0]['observed_at'] if valid else None,
+                last=valid[-1]['observed_at'] if valid else None)
+
+
 class UKStatistics:
     def __init__(self, db):
         self.db, self.cached, self.until = db, None, 0
         self.lock = threading.Lock()
+        self.current = self.breakdowns = None
 
-    def get(self):
+    def get(self, view=None):
         with self.lock:
-            if self.cached is not None and time.monotonic() < self.until:
+            if self.cached is None or time.monotonic() >= self.until:
+                self._refresh()
+            if view == 'board':
+                return {**self.cached, 'fuels': {
+                    f: {k:v for k,v in item.items() if k not in ('history','current_lowest','current_highest','ranges')}
+                    for f,item in self.cached['fuels'].items()}}
+            if view != 'market':
                 return self.cached
-            now = datetime.now(timezone.utc)
-            since = now-timedelta(days=7)
-            history_since = now-timedelta(days=30, hours=2)
-            fuels = {}
-            for fuel in ('E10', 'B7_STANDARD', 'E5'):
-                current = self.db.search(None, None, 50, fuel, 'price')
-                with self.db.connect() as conn:
-                    recorded = [dict(r) for r in conn.execute('''SELECT o.*, c.cohort_hash FROM uk_observations o
-                        LEFT JOIN uk_coverage c ON c.fuel=o.fuel AND c.observed_at=o.observed_at
-                        WHERE o.fuel=? AND o.observed_at>=? ORDER BY o.observed_at''', (fuel, history_since.isoformat()))]
+            if self.breakdowns is None:
+                self.breakdowns = {f: breakdown(rows) for f, rows in self.current.items()}
+            return {**self.cached, 'fuels': {
+                f: {**item, 'market': self.breakdowns[f]} for f,item in self.cached['fuels'].items()}}
+
+    def _refresh(self):
+        now = datetime.now(timezone.utc)
+        since = now-timedelta(days=7)
+        history_since = now-timedelta(days=30, hours=2)
+        revision, stations = self.db.station_snapshot()
+        if self.cached is None or revision != self.cached['last_success']:
+            # Build one ordered index for all three fuels per publication. Match
+            # Database.search (first available price per fuel, closed excluded).
+            self.current = {fuel: [] for fuel in ('E10', 'B7_STANDARD', 'E5')}
+            for station in stations:
+                if station['closed']:
+                    continue
+                seen = set()
+                for price in station['prices']:
+                    fuel = price['fuel']
+                    if fuel in self.current and fuel not in seen:
+                        self.current[fuel].append({**station, 'distance': None, **price})
+                        seen.add(fuel)
+            for rows in self.current.values():
+                rows.sort(key=lambda s: (s['price'], s['id']))
+            self.breakdowns = None
+        fuels = {}
+        with self.db.connect() as conn:
+            conn.execute('BEGIN')
+            for fuel, current in self.current.items():
+                recorded = [dict(r) for r in conn.execute("""SELECT o.*, c.cohort_hash FROM uk_observations o
+                    LEFT JOIN uk_coverage c ON c.fuel=o.fuel AND c.observed_at=o.observed_at
+                    WHERE o.fuel=? AND o.observed_at BETWEEN ? AND ? ORDER BY o.observed_at""",
+                    (fuel, history_since.isoformat(), revision or now.isoformat()))]
+                ranges = {str(days): history_range(recorded, now-timedelta(days=days), now) for days in (7,30)}
                 rows = [r for r in recorded if r['observed_at'] >= since.isoformat()]
-                earlier = [r for r in recorded if r['observed_at'] < since.isoformat()]
-                before = earlier[-1] if earlier else None
-                times = [datetime.fromisoformat(r['observed_at']) for r in rows]
-                coverage = [datetime.fromisoformat(before['observed_at'])] if before else []
-                coverage += times + [now]
-                complete = bool(before and rows and all(r['eligible_count'] > 0 for r in rows) and
-                                max((b-a).total_seconds() for a,b in zip(coverage,coverage[1:])) <= 600)
+                complete = ranges['7']['complete']
                 candidates = [r for r in rows if r['lowest'] is not None]
                 low = min(candidates, key=lambda r: (r['lowest'], r['observed_at'])) if candidates else None
                 changes, history = dashboard_history(recorded, now)
@@ -87,7 +130,7 @@ class UKStatistics:
                     station = current[index]
                     return {'price': station['price'], 'station': station,
                             'tied_count': sum(s['price'] == station['price'] for s in current)}
-                fuels[fuel] = {'average': sum(s['price'] for s in current)/len(current) if current else None,
+                fuels[fuel] = {'ranges': ranges, 'average': math.fsum(s['price'] for s in current)/len(current) if current else None,
                                'changes': changes, 'history': history,
                                'comparison_note': 'Changes require fresh, continuous observations and the same verified eligible station set throughout. Older records without station-set verification are not comparable.',
                                'current_lowest': extreme(0), 'current_highest': extreme(-1),
@@ -96,7 +139,7 @@ class UKStatistics:
                                'observed_from': rows[0]['observed_at'] if rows else None,
                                'observed_to': rows[-1]['observed_at'] if rows else None,
                                'low': {'price_warning': historical_warning(low), 'price': low['lowest'], 'station': json.loads(low['station']), 'observed_at': low['observed_at']} if low else None}
-            self.cached = {'fuels': fuels, 'last_success': self.db.meta('last_success'), 'period_days': 7,
-                           'coverage_note': 'Seven-day coverage requires recorded collections no more than ten minutes apart. Earlier chart history is not backfilled into these records.'}
-            self.until = time.monotonic()+30
-            return self.cached
+        self.cached = {'fuels': fuels, 'last_success': revision, 'period_days': 7,
+                       'coverage_note': 'Seven-day coverage requires recorded collections no more than ten minutes apart. Earlier chart history is not backfilled into these records.'}
+        self.until = time.monotonic()+30
+        return self.cached

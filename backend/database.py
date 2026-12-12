@@ -116,7 +116,7 @@ class Database:
                        station_count=?, next_attempt=? WHERE id=?''',
                        (utcnow(), outcome, round(duration, 3), requests, station_count, next_attempt, run_id))
 
-    def stations(self):
+    def station_snapshot(self):
         with self._cache_lock, self.connect() as db:
             db.execute('BEGIN')
             revision = db.execute("SELECT value FROM meta WHERE key='last_success'").fetchone()
@@ -126,7 +126,10 @@ class Database:
                 flag_prices(stations, distance_miles)
                 self._station_cache = stations
                 self._station_revision = revision
-            return self._station_cache
+            return revision, self._station_cache
+
+    def stations(self):
+        return self.station_snapshot()[1]
 
     def search(self, lat, lon, radius, fuel, sort, ids=None, with_scope=False):
         found = []
