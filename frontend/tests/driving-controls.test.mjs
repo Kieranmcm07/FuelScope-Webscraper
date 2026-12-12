@@ -21,3 +21,9 @@ test('native select targets bypass touch animation and Settings no longer render
  const touch=readFileSync(new URL('../src/touchFeedback.ts',import.meta.url),'utf8');assert.ok(touch.indexOf("['SELECT','OPTION']")<touch.indexOf('control=target;'));assert.doesNotMatch(touch,/addEventListener\(type,raw/);
  const settings=readFileSync(new URL('../src/components/SettingsPanel.tsx',import.meta.url),'utf8');assert.doesNotMatch(settings,/AudioDiagnostics|MotionDiagnostics/);assert.match(settings,/Preview sound/);
 });
+
+test('unusual reports remain in pump price order but never displace ordinary Best nearby options',()=>{
+ const sample={...data,stations:[{...s('odd',46.9,.1),price_warning:true},s('regular',138,1)]};
+ assert.equal(drivingStations(sample,'E10',true,'price')[0].id,'odd');
+ assert.deepEqual(drivingStations(sample,'E10',true,'best',40,40).map(r=>r.id),['regular','odd']);
+});

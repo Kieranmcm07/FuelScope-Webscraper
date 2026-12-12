@@ -31,6 +31,8 @@ def viewport_result(db, fuel, south, west, north, east, zoom):
             'latitude': sum(s['latitude'] for s in members)/len(members),
             'longitude': sum(s['longitude'] for s in members)/len(members),
             'price': min(s['price'] for s in members),
+            # Members preserve the price order of the eligible list.
+            'price_warning': bool(members[0].get('price_warning')),
             'bounds': [[min(s['latitude'] for s in members), min(s['longitude'] for s in members)],
                        [max(s['latitude'] for s in members), max(s['longitude'] for s in members)]],
             'station': members[0] if len(members) == 1 else None,

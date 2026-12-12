@@ -7,7 +7,7 @@ import MobileMapTools from './MobileMapTools';
 import ClusterChoices from './ClusterChoices';
 import {markerKey} from '../mapPerformance';
 import {installMapZoom} from '../mapZoom';
-import { formatPrice, type Location, type Station, type MapCluster, type Viewport } from '../types';
+import { priceWarning, formatPrice, type Location, type Station, type MapCluster, type Viewport } from '../types';
 import { logoPath, retailerFor, badgeText } from '../brands';
 import { clusterPoints,declutterServerClusters,markerDimensions,localMarkerDimensions,clusterNearbyPoints,localFocusStations,immediateClusterChoices } from '../mapClusters';
 import {playSound,interactionSound} from '../sounds';
@@ -110,8 +110,9 @@ function StationMap({ resultsReady=false, demo=false, stations, location, radius
     for(const group of groups){
       const key=markerKey(group);keep.add(key);const existing=markers.current.get(key);
       const single=group.count===1&&group.station;const chosen=single?single.id===active:group.members.some(s=>s.id===active);
-      const signature=JSON.stringify([group.count,group.price,single&&single.brand,single&&single.name,small,local,priceOnly,local&&instance.getZoom()>=12]);
-      const className=`price-pin ${local?'nearby-pin':''} ${priceOnly?'price-only-pin':''} ${single?'':'cluster-pin'} ${chosen?'selected':''} ${group.price===lowest?'lowest-price':''}`;
+      const unusual=group.price_warning||!!(single&&single.price_warning)||group.members.some(s=>s.price===group.price&&s.price_warning);
+      const signature=JSON.stringify([unusual,group.count,group.price,single&&single.brand,single&&single.name,small,local,priceOnly,local&&instance.getZoom()>=12]);
+      const className=`price-pin ${unusual?'unusual-pin':''} ${local?'nearby-pin':''} ${priceOnly?'price-only-pin':''} ${single?'':'cluster-pin'} ${chosen?'selected':''} ${group.price===lowest?'lowest-price':''}`;
       if(existing){existing.group=group;const pos=existing.marker.getLatLng();if(pos.lat!==group.latitude||pos.lng!==group.longitude)existing.marker.setLatLng([group.latitude,group.longitude]);const el=existing.marker.getElement();if(existing.selected!==!!chosen){existing.selected=!!chosen;existing.marker.setZIndexOffset(chosen?1000:0);el?.classList.toggle('selected',!!chosen);}if(existing.lowest!==(group.price===lowest)){existing.lowest=group.price===lowest;el?.classList.toggle('lowest-price',existing.lowest);}if(existing.signature===signature)continue;}
       const content=document.createElement('div');content.className='pin-content';
       if(single&&!priceOnly){const brand=retailerFor(single.brand);
@@ -120,7 +121,7 @@ function StationMap({ resultsReady=false, demo=false, stations, location, radius
       }
       const label=document.createElement('span');label.textContent=single?formatPrice(group.price):small?`${group.count}`:`${group.count} stations`;
       content.append(label);if(!single){const low=document.createElement('small');low.textContent=`from ${formatPrice(group.price)}p`;content.append(low);}
-      const title=single?`${single.name}: ${formatPrice(group.price)} pence per litre`:`${group.count} stations, lowest ${formatPrice(group.price)}p`;
+      const title=(unusual?priceWarning+' ':'')+(single?`${single.name}: ${formatPrice(group.price)} pence per litre`:`${group.count} stations, lowest ${formatPrice(group.price)}p`);
       const box=local?localMarkerDimensions(!!single,small,instance.getZoom()):markerDimensions(small,!!single);
       const icon=L.divIcon({className,html:content,iconSize:[box.width,box.height],iconAnchor:[box.width/2,box.height/2]});
       if(existing){existing.marker.setIcon(icon);const el=existing.marker.getElement();if(el)el.title=title;existing.signature=signature;continue;}
@@ -135,7 +136,7 @@ function StationMap({ resultsReady=false, demo=false, stations, location, radius
           const button=document.createElement('button');button.type='button';button.dataset.sound='station';button.className='cluster-choice-details';
           const brand=retailerFor(s.brand),badge=document.createElement('span');badge.className='cluster-choice-brand';badge.textContent=badgeText(brand);
           if(brand.logo){const logo=document.createElement('img');logo.src=logoPath(brand);logo.alt=brand.name;logo.width=28;logo.height=28;badge.replaceChildren(logo);logo.onerror=()=>badge.replaceChildren(document.createTextNode(badgeText(brand)));}button.append(badge);
-          const text=document.createElement('span');text.textContent=s.name;const detail=document.createElement('small');detail.textContent=`${formatPrice(s.price)}p/l${s.distance==null?'':` / ${s.distance.toFixed(1)} miles straight-line`} / View details`;text.append(detail);button.append(text);
+          const text=document.createElement('span');text.textContent=s.name;const detail=document.createElement('small');detail.textContent=`${s.price_warning?'Check price · ':''}${formatPrice(s.price)}p/l${s.distance==null?'':` / ${s.distance.toFixed(1)} miles straight-line`} / View details`;text.append(detail);button.append(text);
           button.onclick=()=>{instance.closePopup();selectLatest(s);};row.append(button);
           const directions=document.createElement('a');directions.href=directionsUrl(s.latitude,s.longitude);directions.target='_blank';directions.rel='noreferrer';directions.textContent='Directions';directions.setAttribute('aria-label',`Directions to ${s.name}`);if(!current.current.demo)row.append(directions);choices.append(row);
         }const padding=cameraPadding(instance,20);const popupWidth=Math.max(180,Math.min(300,instance.getSize().x-padding.paddingTopLeft.x-padding.paddingBottomRight.x-30));L.popup({className:'station-choices-popup',maxHeight:Math.max(100,Math.min(280,instance.getSize().y-padding.paddingTopLeft.y-padding.paddingBottomRight.y-80)),minWidth:180,maxWidth:popupWidth,autoPanPaddingTopLeft:padding.paddingTopLeft,autoPanPaddingBottomRight:padding.paddingBottomRight}).setLatLng(marker.getLatLng()).setContent(choices).openOn(instance);choices.querySelector('button')?.focus({preventScroll:true});}

@@ -44,3 +44,18 @@
 .driving-locate::before,.driving-locate::after{border-radius:inherit;pointer-events:none;clip-path:inset(0 round 14px)}
 .driving-locate:disabled{opacity:.65}.driving-sort{margin-bottom:0}.driving-sort button{min-height:48px}
 .driving-location-form{padding:4px}.driving-location-form input:focus-visible{outline:2px solid var(--blue);outline-offset:1px}.driving-panel .disclosure-content{padding:8px 4px 16px}.driving-panel .disclosure-heading{border-radius:12px}.driving-panel .disclosure-heading>*{pointer-events:none}
+
+.cheapest-card>.quality-note {grid-column:1/-1;margin:0}
+.quality-note {display:block;line-height:1.45;font-weight:600;color:var(--text);border-inline-start:3px solid var(--blue);padding-inline-start:8px;white-space:normal;overflow-wrap:anywhere}
+
+.details-panel .disclosure,.details-panel .chart-panel,.station-share,.history-summary {min-width:0;max-width:100%;overflow-wrap:anywhere}
+.details-panel .chart-panel {padding:0;border:0}
+.details-panel .chart-panel .panel-heading,.details-panel .chart-panel .panel-foot,.station-share .personal-actions {display:flex;gap:8px;flex-wrap:wrap}
+.history-summary,.station-share {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;font-size:.9rem;line-height:1.45}
+.station-share input {width:100%;min-width:0}
+.station-share button {min-height:44px}
+.local-alerts {display:grid;gap:12px;margin-block:12px}
+.local-alerts h2 {font-size:1rem;margin:0}
+.local-alerts small {display:block;color:var(--muted);line-height:1.5}
+
+.leaflet-container .price-pin.unusual-pin::after {content:'!';position:absolute;inset:-4px auto auto -3px;width:16px;height:16px;line-height:16px;border-radius:50%;text-align:center;font-size:13px;font-weight:800;color:#291800;background:#ffd56c;pointer-events:none}

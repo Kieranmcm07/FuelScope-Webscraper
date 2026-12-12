@@ -1,3 +1,5 @@
+import {readStationLink} from './stationInsights';
+import {priceWarning} from './types';
 import Disclosure from './components/Disclosure';
 import {usableDeviceFix,changedDeviceFix,type DeviceFix} from './deviceFix';
 import {readDrivingPreferences,saveDrivingPreferences,drivingQuery,sameDrivingArea} from './drivingMode';
@@ -78,6 +80,16 @@ export default function App() {
   const [notices,setNoticeState]=useState<Notice[]>(readNotices);
   const noticeRef=useRef(notices);noticeRef.current=notices;
   const setNotices=useCallback((update:Notice[]|((old:Notice[])=>Notice[]))=>{let old=noticeRef.current;try{localStorage.getItem('fuelscope-notifications');old=readNotices();}catch{/* Memory-only activity. */}const next=consolidateNotices(typeof update==='function'?update(old):update);try{localStorage.setItem('fuelscope-notifications',JSON.stringify(next));}catch{/* Memory-only activity. */}noticeRef.current=next;setNoticeState(next);},[]);
+  const [localAlerts,setLocalAlerts]=useState(()=>{
+    try{const flags=JSON.parse(localStorage.getItem('fuelscope-local-alerts')||'{}');return {area:flags.area!==false,saved:flags.saved!==false};}
+    catch{return {area:true,saved:true};}
+  });
+  const localFlags=useRef(localAlerts);localFlags.current=localAlerts;
+  function toggleLocal(key:'area'|'saved'){
+    const next={...localAlerts,[key]:!localAlerts[key]};
+    setLocalAlerts(next);
+    try{localStorage.setItem('fuelscope-local-alerts',JSON.stringify(next));}catch{setStorageError('Alert preferences will last for this session only.');}
+  }
   const [alerts,setAlerts]=useState<PriceAlert[]>(readAlerts);
   const alertRef=useRef(alerts); alertRef.current=alerts;
   const [toast,setToast]=useState<Notice|null>(null);
@@ -104,7 +116,9 @@ export default function App() {
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
   const [initialFilters]=useState(readFilters);
-  const [fuel, setFuel] = useState<Fuel>(initialFilters.fuel);
+  const [incoming]=useState(()=>window.location.hash.startsWith('#email-')?null:readStationLink(window.location.search));
+  const [fuel, setFuel] = useState<Fuel>(incoming?.fuel??initialFilters.fuel);
+  const [lookup,setLookup]=useState<{id:string;fuel:Fuel;message:string;collected?:string|null}|null>(null);
   const [radius, setRadius] = useState(initialFilters.radius);
   const [sort, setSort] = useState<Filters['sort']>(initialFilters.sort);
   const [viewport,setViewport]=useState<Viewport>(ukViewport);
@@ -140,7 +154,7 @@ export default function App() {
   const activeFilters=filterCount(stationFilters);
   const data=useMemo(()=>filtersAvailable?filteredResults(rawData,stationFilters,saved):rawData,[rawData,stationFilters,saved,filtersAvailable,reload]);
   const movingView=!!rawData&&response?.key!==requestKey;
-  const station = data?.stations.find(s => s.id === selected) || (markerStation?.id===selected&&markerStation.fuel===fuel?markerStation:null);
+  const station = data?.stations.find(s => s.id === selected && s.fuel===fuel) || (markerStation?.id===selected&&markerStation.fuel===fuel?markerStation:null);
   const historyStation = station || data?.stations[0] || null;
   useEffect(()=>{if(!modal)setSelected(null);},[modal]);
   const selectStation = useCallback((id: string, record?:Station) => { setSelected(id); if(record)setMarkerStation(record);setModal('details'); }, [setModal]);
@@ -175,9 +189,9 @@ export default function App() {
           for(const rule of rules){const found=result.stations.find(s=>s.id===rule.stationId);if(!found||!newerSnapshot(watched[`${found.id}:${f}`],result.status.last_success))continue;
             const baseline=watched[`${found.id}:${f}`];
             const next=alertTransition(rule,found.price);updates.set(rule.id,next.rule);
-            if(baseline&&next.notify)messages.push({text:`${found.name}: ${formatPrice(found.price)}p/l ${fuelName[f]}. Retailer updated ${dateTime(found.updated_at)}.`,stationId:found.id,brand:found.brand,fuel:f,eventId:JSON.stringify(['station',found.id,f,result.status.last_success]),target:true});
+            if(baseline&&next.notify)messages.push({text:`${found.name}: ${formatPrice(found.price)}p/l ${fuelName[f]}. Retailer updated ${dateTime(found.updated_at)}.${found.price_warning?' '+priceWarning:''}`,stationId:found.id,brand:found.brand,fuel:f,eventId:JSON.stringify(['station',found.id,f,result.status.last_success]),target:true});
           }
-          for(const found of result.stations){const key=`${found.id}:${f}`,old=watched[key];if(!newerSnapshot(old,result.status.last_success))continue;if(old&&old.price!==found.price&&!messages.some(m=>m.stationId===found.id&&m.fuel===f))messages.push({text:`${found.name}: ${formatPrice(old.price)} to ${formatPrice(found.price)}p/l ${fuelName[f]}. Retailer updated ${dateTime(found.updated_at)}.`,stationId:found.id,brand:found.brand,fuel:f,eventId:JSON.stringify(['station',found.id,f,result.status.last_success]),drop:found.price<old.price});watched[key]={price:found.price,stamp:Date.parse(result.status.last_success)};watchChanged=true;}
+          for(const found of result.stations){const key=`${found.id}:${f}`,old=watched[key];if(!newerSnapshot(old,result.status.last_success))continue;if(localFlags.current.saved&&old&&old.price!==found.price&&!messages.some(m=>m.stationId===found.id&&m.fuel===f))messages.push({text:`${found.name}: ${formatPrice(old.price)} to ${formatPrice(found.price)}p/l ${fuelName[f]}. Retailer updated ${dateTime(found.updated_at)}.${found.price_warning?' '+priceWarning:''}`,stationId:found.id,brand:found.brand,fuel:f,eventId:JSON.stringify(['station',found.id,f,result.status.last_success]),drop:found.price<old.price});watched[key]={price:found.price,stamp:Date.parse(result.status.last_success)};watchChanged=true;}
         }catch{/* A failed poll never creates a price alert. */}
       }
       if(!controller.signal.aborted&&watchChanged){try{localStorage.setItem('fuelscope-watched-prices-v2',JSON.stringify(Object.fromEntries(Object.entries(watched).filter(([key])=>saved.some(id=>key.startsWith(id+':'))))));}catch{return;/* Never notify against a baseline we could not persist. */}const merged=source.map(a=>updates.get(a.id)??a);try{localStorage.setItem('fuelscope-alerts',JSON.stringify(merged));}catch{/* Session-only rules. */}alertRef.current=merged;setAlerts(merged);for(const message of messages){if(!claimPriceEvent(localStorage,message.eventId))continue;notify(message.target?'Target price reached':message.drop?'Saved station price drop':'Saved station price update',message.text,false,'info',{category:'prices',stationId:message.stationId,brand:message.brand,fuel:message.fuel,eventId:message.eventId});playSound(message.drop?'drop':'notification');}}
@@ -228,15 +242,38 @@ export default function App() {
           if(change){deviceComparisons.current[scope]=change.next;if(change.event){const id=JSON.stringify(['device',fuel,r.cheapest?.id,change.next.stamp,change.next.price]);if(claimPriceEvent(localStorage,id))event={id,monthly:false};}}
         }else event=commitComparison(localStorage,scope,r,quiet);
         if(r.status.mode==='live'&&!r.status.stale&&r.status.last_success)activation.accepted=true;
-        if(event&&r.cheapest){notify(event.monthly?'New recorded 30-day area low':'New cheapest price in your search area',`${r.cheapest.name}: ${formatPrice(r.cheapest.price)}p/l ${fuelName[fuel]}. ${event.monthly?'Lower than all recorded eligible minima in this area over 30 days.':'A newer collection contains a lower price for the same search area and fuel.'}`,false,'success',{category:'prices',stationId:r.cheapest.id,brand:r.cheapest.brand,fuel,eventId:event.id});playSound('drop');}
+        if(localFlags.current.area&&event&&r.cheapest){notify(event.monthly?'New recorded 30-day area low':'New cheapest price in your search area',`${r.cheapest.name}: ${formatPrice(r.cheapest.price)}p/l ${fuelName[fuel]}. ${r.cheapest.price_warning?priceWarning+' ':''}${event.monthly?'Lower than all recorded eligible minima in this area over 30 days.':'A newer collection contains a lower price for the same search area and fuel.'}`,false,'success',{category:'prices',stationId:r.cheapest.id,brand:r.cheapest.brand,fuel,eventId:event.id});playSound('drop');}
       }).catch(()=>{/* Storage or coordination unavailable: suppress alerts. */}); /* Preserve selection; a separate cached lookup refreshes off-list details. */
     }).catch(e => { if (!ctrl.signal.aborted&&sequence===requestSequence.current) setError(e.message); })
       .finally(() => { if (!ctrl.signal.aborted&&sequence===requestSequence.current) setLoading(false); });
     return () => ctrl.abort();
   }, [requestKey,location?.source,reload,notify]);
   useEffect(()=>subscribeRefresh(()=>setReload(v=>v+1)),[]);
-  useEffect(()=>{if(!selected)return;const local=data?.stations.find(s=>s.id===selected);if(local){setMarkerStation(local);return;}const ctrl=new AbortController();void api<Results>('/stations?'+new URLSearchParams({ids:selected,fuel}),ctrl.signal).then(r=>{if(!ctrl.signal.aborted&&r.stations.every(s=>s.fuel===fuel))setMarkerStation(r.stations[0]??null);}).catch(()=>{});return()=>ctrl.abort();},[selected,fuel,reload]);
-  useEffect(()=>{const local=data?.stations.find(s=>s.id===selected);if(local)setMarkerStation(local);},[selected,data?.stations]);
+  // Resolve station links through the same cancellable lookup as map selections.
+  useEffect(()=>{
+    if(!incoming)return;
+    let active=true;
+    queueMicrotask(()=>{if(active)selectStation(incoming.id);});
+    return()=>{active=false;};
+  },[incoming,selectStation]);
+  const inResults=data?.stations.find(s=>s.id===selected&&s.fuel===fuel);
+  const localSelection=!!inResults;
+  useEffect(()=>{
+    if(!selected||localSelection)return;
+    const ctrl=new AbortController();
+    const pending={id:selected,fuel};
+    setLookup({...pending,message:'Loading station…'});
+    void api<Results>('/stations?'+new URLSearchParams({ids:selected,fuel}),ctrl.signal).then(r=>{
+      if(ctrl.signal.aborted)return;
+      const found=r.stations.find(s=>s.id===selected&&s.fuel===fuel);
+      setMarkerStation(found??null);
+      setLookup({...pending,message:found?'':'No eligible price for this station and fuel.',collected:r.status.last_success});
+    }).catch(()=>{if(!ctrl.signal.aborted)setLookup({...pending,message:'Station data unavailable. Please try again later.'});});
+    return()=>ctrl.abort();
+  },[selected,fuel,reload,localSelection]);
+  useEffect(()=>{if(inResults)setMarkerStation(inResults);},[inResults]);
+  const detailLookup=lookup?.id===selected&&lookup?.fuel===fuel?lookup:null;
+
   useEffect(() => () => { searchController.current?.abort(); geoRequest.current++; }, []);
   useEffect(() => {
     const row = list.current?.querySelector<HTMLElement>('[data-selected="true"]');
@@ -312,7 +349,7 @@ export default function App() {
   function navigate(next: 'search' | 'saved') { setView(next); setModal(null); }
   const recommendation=useMemo(()=>cheapestEligible(data?.stations??[])?.station??null,[data?.stations]);
   const sheetTitle = isSaved ? `Saved stations${data ? ` (${data.count})` : ''}` : data ? `${data.count} ${location?'nearby stations':'stations in map view'}` : location?'Nearby stations':'Explore UK stations';
-  const modalTitle = { welcome:'Welcome to FuelScope', details: 'Station details', history: 'Price history', calculator: 'Fuel calculator', sources: 'Data & sources', more: 'More', settings:'Settings',notifications:'Notifications',about:'About FuelScope',ukprices:'UK Fuel Prices',email:'Email price alerts',garage:'My Garage',tracker:'Fuel spending & savings',quiz:'Fuel Price Quiz',filters:'Station filters',compare:'Compare stations',driving:'Driving Mode' };
+  const modalTitle = { welcome:'Welcome to FuelScope', details: 'Station details', history: 'Price history', calculator: 'Fuel calculator', sources: 'Data & sources', more: 'More', settings:'Settings',notifications:'Alerts Centre',about:'About FuelScope',ukprices:'UK Fuel Prices',email:'Email price alerts',garage:'My Garage',tracker:'Fuel spending & savings',quiz:'Fuel Price Quiz',filters:'Station filters',compare:'Compare stations',driving:'Driving Mode' };
   const unavailable = !status?.last_success && status && !demo;
   const staleSnapshot=status?.stale || (!!status?.last_success && Date.now()-new Date(status.last_success).getTime()>15*60*1000 && !demo);
 
@@ -341,7 +378,7 @@ export default function App() {
           {(staleSnapshot || unavailable) && <div className="data-warning" role="alert">{unavailable ? 'Live prices are not available yet.' : 'Price collection is delayed. These are the last available prices.'} <button onClick={() => setModal('sources')}>Data status</button></div>}
           {storageError && <div className="data-warning">{storageError}<button onClick={() => setStorageError('')}>Dismiss</button></div>}
         </div>
-        {data && data.count > 0 && <div className="price-summary"><span>Lowest <strong>{formatPrice(data.cheapest!.price)}p</strong></span><span>{activeFilters&&filtersAvailable?'Filtered average':'Average'} <strong>{data.average?.toFixed(1)}p</strong></span><span>{fuelName[fuel]}</span></div>}
+        {data && data.count > 0 && <div className="price-summary"><span>Lowest <strong>{formatPrice(data.cheapest!.price)}p{data.cheapest?.price_warning?" ⚠":""}</strong></span><span>{activeFilters&&filtersAvailable?'Filtered average':'Average'} <strong>{data.average?.toFixed(1)}p</strong></span><span>{fuelName[fuel]}</span></div>}
         <div className="station-list" id="station-results" tabIndex={-1} ref={list} aria-busy={loading||movingView}>{movingView&&<div className="viewport-updating" role="status">Updating this map area...</div>}
           {!location&&!isSaved&&modal!=='ukprices'&&<UKPriceBoard/>}
           {data && location && !isSaved && <CheapestNearby filtered={activeFilters>0&&filtersAvailable} data={data} fuel={fuel} litres={fillLitres} onLitres={n=>{setFillLitres(n);if(n>=1&&n<=200){const next={...settings,litres:n};setSettings(next);saveSettings(next);}}} saved={saved} onSave={toggleSaved} onSelect={selectStation} onEmail={openEmail}/>}
@@ -368,8 +405,8 @@ export default function App() {
       {modal === 'welcome'&&<Welcome onLocate={()=>{setModal(null);void locate();}} onSearch={()=>{focusSearch.current=true;setModal(null);}} onBrowse={()=>setModal(null)}/>}
       {modal === 'ukprices' && <UKPriceBoard dashboard/>}
       {modal === 'email' && emailTarget && <EmailAlerts stations={[emailTarget]} area={location} initialStation={emailTarget} initialFuel={emailTarget.fuel} initialRadius={radius} expanded/>}
-      {modal === 'notifications' && <NotificationsPanel onReadOne={id=>setNotices(prev=>prev.map(n=>n.id===id?{...n,read:true}:n))} area={location} onDismiss={id=>setNotices(prev=>prev.filter(n=>n.id!==id))} onOpen={n=>{setNotices(prev=>prev.map(p=>p.id===n.id?{...p,read:true}:p));if(n.action==='reload'){window.location.reload();return;}if(n.action==='sources'){setModal('sources');return;}if(n.stationId){const f=n.fuel||fuel;setFuel(f);void api<Results>('/stations?'+new URLSearchParams({ids:n.stationId,fuel:f})).then(r=>{if(r.stations[0])selectStation(r.stations[0].id,r.stations[0]);else notify('Station unavailable','No eligible price is currently available for that station.');}).catch(()=>notify('Station unavailable','Please try again later.',true,'error'));}}} notices={notices} alerts={alerts} stations={savedOptions} demo={!!demo} onSave={addAlert} onClear={()=>setNotices([])} onRead={()=>setNotices(prev=>prev.map(n=>({...n,read:true})))}  onPause={id=>setAlerts(prev=>prev.map(a=>a.id===id?{...a,paused:!a.paused}:a))} onRemove={id=>setAlerts(prev=>prev.filter(a=>a.id!==id))}/>}
-      {modal === 'details' && <><StationDetails station={station} saved={!!station && saved.includes(station.id)} onSave={() => station && toggleSaved(station.id)} demo={!!demo}/>{station && saved.includes(station.id) && !demo && <AlertEditor station={station} fuel={fuel} onAdd={addAlert}/>}{station&&!demo&&<button className="secondary full-button" onClick={()=>openEmail(station)}><Mail size={17}/>Email alerts for this station</button>}<p className="detail-alert-hint">{station && !saved.includes(station.id) && !demo ? 'Save this station to set a local price alert.' : ''}</p>{station && <button className="secondary full-button" onClick={() => setModal('history')}><TrendingDown size={18}/> View price history</button>}</>}
+      {modal === 'notifications' && <NotificationsPanel enabled={localAlerts} toggleLocal={toggleLocal} savedCount={saved.length} onReadOne={id=>setNotices(prev=>prev.map(n=>n.id===id?{...n,read:true}:n))} area={location} onDismiss={id=>setNotices(prev=>prev.filter(n=>n.id!==id))} onOpen={n=>{setNotices(prev=>prev.map(p=>p.id===n.id?{...p,read:true}:p));if(n.action==='reload'){window.location.reload();return;}if(n.action==='sources'){setModal('sources');return;}if(n.stationId){const f=n.fuel||fuel;setFuel(f);void api<Results>('/stations?'+new URLSearchParams({ids:n.stationId,fuel:f})).then(r=>{if(r.stations[0])selectStation(r.stations[0].id,r.stations[0]);else notify('Station unavailable','No eligible price is currently available for that station.');}).catch(()=>notify('Station unavailable','Please try again later.',true,'error'));}}} notices={notices} alerts={alerts} stations={savedOptions} demo={!!demo} onSave={addAlert} onClear={()=>setNotices([])} onRead={()=>setNotices(prev=>prev.map(n=>({...n,read:true})))}  onPause={id=>setAlerts(prev=>prev.map(a=>a.id===id?{...a,paused:!a.paused}:a))} onRemove={id=>setAlerts(prev=>prev.filter(a=>a.id!==id))}/>}
+      {modal === 'details' && <>{!station&&selected?<p role="status" className="empty">{detailLookup?.message||'Loading station…'}</p>:<StationDetails key={station?.id} collected={inResults?data?.status.last_success:detailLookup?.collected} average={location&&!isSaved&&inResults&&!rawData?.listing_limited?rawData?.average:null} station={station} saved={!!station && saved.includes(station.id)} onSave={() => station && toggleSaved(station.id)} demo={!!demo}/>}{station && saved.includes(station.id) && !demo && <AlertEditor station={station} fuel={fuel} onAdd={addAlert}/>}{station&&!demo&&<button className="secondary full-button" onClick={()=>openEmail(station)}><Mail size={17}/>Email alerts for this station</button>}<p className="detail-alert-hint">{station && !saved.includes(station.id) && !demo ? 'Save this station to set a local price alert.' : ''}</p>{station && <button className="secondary full-button" onClick={() => setModal('history')}><TrendingDown size={18}/> View price history</button>}</>}
       {modal === 'history' && <><label className="station-selector">Station<select aria-label="Station for price history" value={historyStation?.id || ''} onChange={e => setSelected(e.target.value)}>{!data?.stations.length && <option value="">Search for stations first</option>}{data?.stations.map(s => <option key={s.id} value={s.id}>{s.name} · {formatPrice(s.price)}p</option>)}</select></label><Suspense fallback={<div className="empty">Loading chart…</div>}><PriceChart station={historyStation} fuel={fuel} demo={!!demo}/></Suspense></>}
       {modal === 'calculator' && <Calculator initialSmart={calculatorSmart} data={data} fuel={fuel} onGarage={()=>setModal('garage')}/>}
       {modal === 'sources' && <><Sources demo={!!demo} status={status}/>{(connectionError || error) && <p className="data-warning">Latest browser request: {connectionError || error}</p>}</>}
@@ -382,7 +419,7 @@ export default function App() {
 
 const StationRow=memo(function StationRow({ station: s, active, best, saved, onSelect, onSave, onEmail, demo }: { station: Station; active: boolean; best: boolean; saved: boolean; onSelect: (id:string) => void; onSave: (id:string) => void; onEmail:(s:Station)=>void; demo: boolean }) {
   return <article className={`station-row ${active ? 'selected-row' : ''}`} data-selected={active}>
-    <button data-sound="station" className="station-select" onClick={()=>onSelect(s.id)} aria-pressed={active}><RetailerLogo brand={s.brand}/><span className="station-copy"><strong>{s.name}</strong><span>{s.brand} · {s.distance===null?s.postcode:`${s.distance.toFixed(1)} mi`}</span><small>{demo ? 'Sample' : 'Retailer updated'} {dateTime(s.updated_at)}</small></span><span className="station-price"><strong key={s.price} className="price-value">{formatPrice(s.price)}</strong><small>p / litre</small>{best && <span className="best-label">Lowest</span>}</span></button>
+    <button data-sound="station" className="station-select" onClick={()=>onSelect(s.id)} aria-pressed={active}><RetailerLogo brand={s.brand}/><span className="station-copy"><strong>{s.name}</strong>{s.price_warning&&<small className="quality-note">{priceWarning}</small>}<span>{s.brand} · {s.distance===null?s.postcode:`${s.distance.toFixed(1)} mi`}</span><small>{demo ? 'Sample' : 'Retailer updated'} {dateTime(s.updated_at)}</small></span><span className="station-price"><strong key={s.price} className="price-value">{formatPrice(s.price)}</strong><small>p / litre</small>{best && <span className="best-label">Lowest</span>}</span></button>
     <button className={`save-button ${saved ? 'saved' : ''}`} onClick={()=>onSave(s.id)} aria-label={`${saved ? 'Unsave' : 'Save'} ${s.name}`} aria-pressed={saved}><Bookmark size={18} fill={saved ? 'currentColor' : 'none'}/></button>
     {!demo&&saved&&<button className="row-email icon-button" onClick={()=>onEmail(s)} aria-label={`Email alerts for ${s.name}`} title="Email price alerts"><Mail size={15}/></button>}
     {!demo&&<a className="row-directions icon-button" href={directionsUrl(s.latitude,s.longitude)} target="_blank" rel="noreferrer" title="Google Maps directions" aria-label={`Driving directions to ${s.name}`}><Navigation size={16}/></a>}

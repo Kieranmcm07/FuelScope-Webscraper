@@ -66,6 +66,7 @@ export function declutterServerClusters(groups:MapCluster[],project:(lat:number,
  return clusterPoints(points,gapX,gapY).map(cell=>{
   if(cell.points.length===1)return cell.points[0].group;
   const children=cell.points.map(p=>p.group),centre=unproject(cell.x,cell.y),members=new Map(children.flatMap(g=>[...g.members,...(g.station?[g.station]:[])]).map(s=>[s.id,s]));
-  return {id:'display:'+JSON.stringify(children.map(g=>g.id).sort()),count:children.reduce((sum,g)=>sum+g.count,0),price:Math.min(...children.map(g=>g.price)),latitude:centre.lat,longitude:centre.lng,station:null,members:[...members.values()],bounds:[[Math.min(...children.map(g=>g.bounds[0][0])),Math.min(...children.map(g=>g.bounds[0][1]))],[Math.max(...children.map(g=>g.bounds[1][0])),Math.max(...children.map(g=>g.bounds[1][1]))]]};
+  const price=Math.min(...children.map(g=>g.price));
+  return {id:'display:'+JSON.stringify(children.map(g=>g.id).sort()),count:children.reduce((sum,g)=>sum+g.count,0),price,price_warning:children.some(g=>g.price===price&&g.price_warning),latitude:centre.lat,longitude:centre.lng,station:null,members:[...members.values()],bounds:[[Math.min(...children.map(g=>g.bounds[0][0])),Math.min(...children.map(g=>g.bounds[0][1]))],[Math.max(...children.map(g=>g.bounds[1][0])),Math.max(...children.map(g=>g.bounds[1][1]))]]};
  });
 }

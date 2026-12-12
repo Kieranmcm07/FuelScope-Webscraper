@@ -5,6 +5,8 @@ import time
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from .price_quality import historical_warning
+
 
 def dashboard_history(records, now):
     """Actual hourly endpoint observations, with explicit gaps; no interpolated prices."""
@@ -89,10 +91,11 @@ class UKStatistics:
                                'changes': changes, 'history': history,
                                'comparison_note': 'Changes require fresh, continuous observations and the same verified eligible station set throughout. Older records without station-set verification are not comparable.',
                                'current_lowest': extreme(0), 'current_highest': extreme(-1),
+                               'flagged_count': sum(bool(s.get('price_warning')) for s in current),
                                'count': len(current), 'complete_seven_days': complete,
                                'observed_from': rows[0]['observed_at'] if rows else None,
                                'observed_to': rows[-1]['observed_at'] if rows else None,
-                               'low': {'price': low['lowest'], 'station': json.loads(low['station']), 'observed_at': low['observed_at']} if low else None}
+                               'low': {'price_warning': historical_warning(low), 'price': low['lowest'], 'station': json.loads(low['station']), 'observed_at': low['observed_at']} if low else None}
             self.cached = {'fuels': fuels, 'last_success': self.db.meta('last_success'), 'period_days': 7,
                            'coverage_note': 'Seven-day coverage requires recorded collections no more than ten minutes apart. Earlier chart history is not backfilled into these records.'}
             self.until = time.monotonic()+30

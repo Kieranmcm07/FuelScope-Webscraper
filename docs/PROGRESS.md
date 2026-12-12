@@ -1,3 +1,13 @@
+# Intelligence update · Stages 1–3 · 12 December 2026
+
+- Branded email and plain text share one snapshot. Links use the public station ID and fuel. Only signed verification and deletion actions manage subscriptions. No new email configuration is required.
+- Weekly and 30-day summaries show one collection. The earlier comparison uses the last same-rule observation at or up to ten minutes before one interval earlier. It compares a station with itself or an area minimum with the same area's minimum. The cheapest station may change. Area savings use 50 litres before travel and are omitted when flagged prices enter the average.
+- Quality checks run once per cached snapshot for each fuel with at least 30 eligible reports. A candidate must differ from the UK median by at least 30p/l, 25% and six median absolute deviations. With five or more other stations within ten straight-line miles, the price must also differ from their median by 25p/l and 20% in the same direction. With fewer peers the UK difference must reach 40%. Historical national lows have only aggregate context, so warnings require at least 30 stations and a gap of 30p/l and 40% below that collection's mean.
+- Flags are advisory. All valid reports still count in averages, records, pump-price ordering and alert thresholds. Best nearby puts flagged reports last. Confirm unusual reports at the forecourt and use Report a Discrepancy for actual mismatches.
+- The bell opens Alerts Centre. Local automatic alerts can be paused independently of target rules. Paused automatic checks still advance their baseline. Email changes require the signed deletion link and a newly verified rule.
+- Station details load 7, 30 or 90 UTC days on expansion. Each day uses the last available observation and gaps remain empty. History uses a bounded five-minute memory cache. Sharing creates a direct station link and optional local PNG snapshot without user coordinates.
+- Release requires both the Cloudflare frontend and Oracle backend. Publish the frontend first so emailed links resolve. No database migration, new secrets, service or paid dependency.
+
 # Global expandable controls - 9 December 2026
 
 - Migrated public native details/summary sections to shared Disclosure: recommendation,

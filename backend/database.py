@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 from .models import Station, utcnow
+from .price_quality import flag_prices
 
 
 def distance_miles(lat1, lon1, lat2, lon2):
@@ -121,7 +122,9 @@ class Database:
             revision = db.execute("SELECT value FROM meta WHERE key='last_success'").fetchone()
             revision = revision[0] if revision else None
             if self._station_cache is None or revision != self._station_revision:
-                self._station_cache = [json.loads(r[0]) for r in db.execute('SELECT payload FROM stations')]
+                stations = [json.loads(r[0]) for r in db.execute('SELECT payload FROM stations')]
+                flag_prices(stations, distance_miles)
+                self._station_cache = stations
                 self._station_revision = revision
             return self._station_cache
 

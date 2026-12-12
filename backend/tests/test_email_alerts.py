@@ -126,3 +126,21 @@ def test_api_opt_in_disabled_and_origin_restriction(tmp_path):
         assert client.post('/api/email/subscribe',json=body,headers={'Origin':'https://evil.example'}).status_code==403
         assert client.post('/api/email/subscribe',json=body,headers={'Origin':config.frontend}).status_code==202
         assert client.options('/api/status',headers={'Origin':config.frontend,'Access-Control-Request-Method':'POST'}).status_code==400
+
+
+def test_scheduled_snapshot_uses_same_rule_observation_only_once(tmp_path):
+    db, alerts, _ = fixture(tmp_path)
+    now = int(time.time())
+    snapshot(db, 138, now)
+    rule = subscribe(alerts, station_id='one', summary='weekly')
+    with db.connect() as conn:
+        conn.execute('UPDATE email_rules SET verified=? WHERE id=?', (now-7*DAY, rule['id']))
+        conn.execute('INSERT INTO email_observations VALUES (?,?,?,?)', (rule['id'], now-7*DAY, 145, 1))
+    alerts.evaluate()
+    snapshot(db, 139, now+300)
+    alerts.evaluate()
+    with db.connect() as conn:
+        rows = conn.execute("SELECT body FROM email_outbox WHERE kind='summary'").fetchall()
+        assert len(rows) == 1
+        assert 'Station price about 7 days earlier: 145' in rows[0][0]
+        assert 'station=one&fuel=E10' in rows[0][0]

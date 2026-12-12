@@ -19,7 +19,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, model_validator
 from .models import Fuel
 from .worker_lock import WorkerLock
-from .email_templates import render_email, format_email_body
+from .email_templates import render_email, format_email_body, station_message
 from .housekeeping import housekeeping
 
 log = logging.getLogger('fuelscope.email')
@@ -220,10 +220,7 @@ class EmailAlerts:
                     continue
                 conn.execute('INSERT OR IGNORE INTO email_observations VALUES (?,?,?,?)',(entry['id'],observed,price,len(found)))
                 if first:
-                    detail=(f"{first['name']}, {first['address']}, {first['postcode']}\n"
-                            f"{rule['fuel']}: {price:g} pence per litre.\n"
-                            f"Retailer updated: {first['updated_at']}\nCollected by FuelScope: {last}\n"
-                            f"Eligible stations in this comparison: {len(found)}. Distances/radii are straight-line.\n")
+                    args = (found, rule, last, entry['last_price'], self.config.frontend)
                     reasons=[]
                     if rule['target'] and price<=rule['target'] and (entry['last_price'] is None or entry['last_price']>rule['target'] or price<entry['last_price']) and price!=entry['notified_price']:
                         reasons.append('Target price reached')
@@ -236,13 +233,23 @@ class EmailAlerts:
                         if coverage and price<min(r['price'] for r in window):
                             reasons.append('New recorded 30-day area low')
                     if reasons:
-                        self.enqueue(conn,entry['id'],'price',' / '.join(reasons),detail,last)
+                        subject = ' / '.join(reasons)
+                        if first.get('price_warning'):
+                            subject = 'Unusual report · check price before travel'
+                        self.enqueue(conn,entry['id'],'price',subject,station_message(*args),last)
                         conn.execute('UPDATE email_rules SET notified_price=? WHERE id=?',(price,entry['id']))
                     if rule['summary']!='none':
                         period=(7 if rule['summary']=='weekly' else 30)*DAY
                         bucket=int((observed-entry['verified'])//period)
                         if bucket>=1:
-                            self.enqueue(conn,entry['id'],'summary',f"Your {rule['summary']} fuel snapshot",detail+'This is the current recorded snapshot, not an average or complete historical low for the entire period.\n',str(bucket))
+                            # Match only an actual same-rule reading within ten minutes
+                            # of one interval earlier. A prior email may not have been sent.
+                            start = observed-period
+                            previous = conn.execute(
+                                'SELECT price FROM email_observations WHERE rule_id=? AND observed BETWEEN ? AND ? '
+                                'ORDER BY observed DESC LIMIT 1', (entry['id'],start-600,start)).fetchone()
+                            detail = station_message(*args, summary=True, prior_period=previous[0] if previous else None)
+                            self.enqueue(conn,entry['id'],'summary',f"Your {rule['summary']} fuel snapshot",detail,str(bucket))
                 conn.execute('UPDATE email_rules SET last_observed=?,last_price=? WHERE id=?',(last,price,entry['id']))
 
     async def deliver_one(self):

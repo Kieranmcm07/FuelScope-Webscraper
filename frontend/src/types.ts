@@ -2,7 +2,8 @@ import { resolveApiBase } from './apiConfig.ts';
 export type Fuel = 'E10' | 'E5' | 'B7_STANDARD';
 export const fuelName: Record<Fuel, string> = { E10: 'Unleaded', E5: 'Super unleaded', B7_STANDARD: 'Diesel' };
 export type Location = { name: string; latitude: number; longitude: number; source?: 'search' | 'device' | 'demo'; accuracy?: number };
-export type Price = { fuel: Fuel; price: number; updated_at: string; effective_at?: string | null; retrieved_at?: string | null };
+export const priceWarning = "Unusual reported price. It may be inaccurate. Confirm at the forecourt.";
+export type Price = { price_warning?: boolean; fuel: Fuel; price: number; updated_at: string; effective_at?: string | null; retrieved_at?: string | null };
 export type Station = Price & {
   id: string; name: string; brand: string; address: string; postcode: string; city: string;
   latitude: number; longitude: number; distance: number | null; amenities: string[]; prices: Price[];
@@ -11,7 +12,7 @@ export type Station = Price & {
 export type Status = { mode: 'demo' | 'live'; last_success: string | null; next_refresh: string | null;
   collection_state?: string; snapshot_age_seconds?: number | null; refreshing: boolean; error: string | null; stale: boolean; refresh_seconds: number; tile_url: string;
   warning?: string | null; configuration_notice?: string | null; last_attempt?: string | null; collector_active?: boolean };
-export type MapCluster = {id:string;count:number;latitude:number;longitude:number;price:number;bounds:[[number,number],[number,number]];station:Station|null;members:Station[]};
+export type MapCluster = {price_warning?:boolean;id:string;count:number;latitude:number;longitude:number;price:number;bounds:[[number,number],[number,number]];station:Station|null;members:Station[]};
 export type Viewport = {south:number;west:number;north:number;east:number;zoom:number};
 export type Results = { stations: Station[]; count: number; cheapest: Station | null; average: number | null; status: Status; clusters?:MapCluster[];listing_limited?:boolean;comparison?:'viewport';
   scope: { in_area: number; excluded_closed: number; excluded_without_price: number; older_price_count: number } };
