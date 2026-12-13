@@ -1,3 +1,40 @@
+# Stage Six · Performance, mobile experience and usability · 13 December 2026
+
+- Successful searches and map refreshes now use their own collector status. A failed online search can still request status separately. Older or malformed collection dates cannot replace a valid dated snapshot on the same request. The collector, polling interval and backend are unchanged.
+- Unchanged JSON records retain their references without serialisation. The results list and active filters reuse work across unrelated renders. Open-now filters still recheck the time. Station rows pick up corrected coordinates and price warnings. Selecting a station only changes marker emphasis unless the camera also moves. Basemap initialisation waits for map readiness.
+- Email sign-up loads on demand. Email link handling stays in the entry bundle. Retailer images can load lazily. Touch feedback no longer moves labels around native text, number and slider controls. The existing audio recovery, sound levels, themes and motion preferences remain in place.
+- In **More → Journey Planner**, select both places to swap them without repeating station queries. Swap keeps one-way mileage for review, resets the manual price and clears stop choices and detours. Clear journey restores the original vehicle defaults. Tank, refill, price and detour inputs expand on demand. Compare both fill costs, check range and review the stop order before opening Maps.
+- Return estimates double the entered mileage. The link orders departure, optional outward fuel stop, turnaround and departure. This uses at most two intermediate points. [Google Maps URL guidance](https://developers.google.com/maps/documentation/urls/get-started#directions-action) documents platform limits. Check that the opened route includes the turnaround and intended fuel stop. FuelScope does not calculate driving routes.
+
+## Local measurements and verification
+
+Gzip bytes from the same Windows portable Node 22.23.5 production toolchain using zlib.gzipSync. These are individual asset sizes, not a measured page transfer.
+
+| Asset | Before | After |
+| --- | ---: | ---: |
+| Main JS | 169,288 | 167,327 |
+| Main CSS | 34,205 | 34,205 |
+| MapLibre renderer | 299,586 | 299,586 |
+| MapLibre worker | 163,620 | 163,620 |
+| Chart | 109,819 | 109,820 |
+| Journey Planner JS | 7,000 | 7,667 |
+
+Local reuseRecords benchmark comparing 500 unchanged cloned station rows with opening hours and three fuels. Median per call across seven batches of 50 calls after five warmups fell from 1.005 ms to 0.233 ms. JSON.stringify calls per comparison fell from 1,000 to zero. Both versions retained the input array. Browser load time, scrolling and frame rate remain unmeasured.
+
+171 frontend and 90 backend tests passed. TypeScript and Vite production build passed. Vite still warns about large chunks and Starlette warns about its test client dependency. Only the frontend needs publishing to Cloudflare Pages. No Oracle update, migrations, dependencies or additional costs.
+
+## Samsung and browser acceptance checklist
+
+No browser or physical device was connected. Automated geometry, event and server-rendered markup tests do not verify the rendered experience.
+
+1. While parked, check Samsung Chrome and installed PWA. Also check 320, 360, 390, 412 and 768 px plus desktop, portrait and landscape. Try AMOLED, Midnight and Pearl. Look for clipping, keyboard obstruction, safe-area gaps and horizontal scrolling.
+2. Search for a postcode, change fuel rapidly, filter, pan, zoom, drag the sheet, reopen a station with a long name, save and compare. Check logos, warnings, prices, map controls and directions.
+3. Open Journey Planner. Enter mileage and MPG, restore Garage values, try low fuel, choose two stations and a detour. Swap twice and switch trip type and fuel. Verify old detours and waypoints stay cleared. Confirm the return stop order in Maps, clear the journey and use browser Back.
+4. Check Fuel Market Centre charts, Garage, Savings Tracker, Settings and email alert controls. Test keyboard focus, scrolling and Back. Try rapid taps and reduced motion. Background the app and check sound previews on return.
+5. Go offline and reconnect. Check retained data warnings and successful refresh without duplicate alerts, a map reset or an unexpected panel opening.
+
+Stage Six checkpoint. No deployment performed.
+
 # Stage Five · Journey Planner · 13 December 2026
 
 Open **More → Journey Planner** while parked. Select two UK towns or postcodes, or explicitly request a one-time departure fix. Enter one-way road mileage and choose one way or return. Return doubles the entered miles. My Garage supplies the selected vehicle's defaults. Changes stay in the panel. Back returns to More.

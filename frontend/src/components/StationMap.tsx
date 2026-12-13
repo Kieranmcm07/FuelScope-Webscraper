@@ -50,7 +50,7 @@ function StationMap({ resultsReady=false, demo=false, stations, location, radius
     return () => { clearTimeout(timer);clearTimeout(drawTimer);zoomControl.current?.dispose();markers.current.clear();container.current?.removeEventListener('click',soundClick,true);resize.disconnect(); instance.remove(); map.current = null; };
   }, []);
   useEffect(() => {
-    if (!map.current) return;
+    if (!ready||!map.current) return;
     setTileError(false);
     const instance=map.current,style=mapStyleConfig(mapStyle,cartoKey,tileUrl);
     let disposed=false,removeVector:(()=>void)|undefined,tiles:L.TileLayer|undefined;
@@ -144,7 +144,18 @@ function StationMap({ resultsReady=false, demo=false, stations, location, radius
     }
     for(const [key,entry] of markers.current)if(!keep.has(key)){layer.removeLayer(entry.marker);markers.current.delete(key);}
   };
-  useEffect(() => { draw.current(); }, [stations, selected, clusters, ready, compact, location]);
+  useEffect(() => { draw.current(); }, [stations, clusters, ready, compact, location]);
+  // Selection does not change marker geometry or cluster membership.
+  useEffect(()=>{
+    for(const entry of markers.current.values()){
+      const {group,marker}=entry;
+      const chosen=group.count===1&&group.station?group.station.id===selected:group.members.some(s=>s.id===selected);
+      if(entry.selected===chosen)continue;
+      entry.selected=chosen;
+      marker.setZIndexOffset(chosen?1000:0);
+      marker.getElement()?.classList.toggle('selected',chosen);
+    }
+  },[selected]);
   useEffect(() => {
     const s = current.current.stations.find(s => s.id === selected);
     if (s && map.current) {zoomControl.current?.stop();const instance=map.current,point=L.latLng(s.latitude,s.longitude),animate=!matchMedia('(prefers-reduced-motion: reduce)').matches;instance.panInside(point,{...cameraPadding(instance),animate});}

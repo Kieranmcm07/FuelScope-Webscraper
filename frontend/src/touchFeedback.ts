@@ -12,11 +12,11 @@ export function installTouchFeedback(root:HTMLElement,reduced:()=>boolean=()=>do
   clear('new pointer');
   const target=(event.target as Element)?.closest<HTMLElement>(actionable);
   if(!target)return;
-  // Never move native select hitboxes or their labels during picker activation.
+  // Leave native editing, caret placement, sliders and pickers stationary.
   if(['SELECT','OPTION'].includes((event.target as Element)?.tagName)||target.tagName==='LABEL'&&target.querySelector('select'))return;
   motionLog('handler-down',`button=${event.button}`,event.pointerType);if(!['touch','pen'].includes(event.pointerType)||reduced()||event.button!==0){motionLog('suppressed',`pointer=${event.pointerType}; reduced=${reduced()}; button=${event.button}`);return;}
   if(target.matches(':disabled,[aria-disabled=true]')||target.closest('[inert],.sheet-handle,[data-motion-test]')){motionLog('suppressed','Disabled, inert, drag handle or standalone test');return;}
-  if(target.tagName==='LABEL'&&!target.querySelector('input:not(:disabled)')){motionLog('suppressed','Label has no enabled input');return;}
+  if(target.tagName==='LABEL'&&!target.querySelector('input:is([type=checkbox],[type=radio]):not(:disabled)')){motionLog('suppressed','Not an enabled toggle');return;}
   control=target;pointer=event.pointerId;x=event.clientX;y=event.clientY;control.classList.add('touch-pressed');
   // Leaflet owns marker transforms. Animate only its inner content.
   animate(target.matches('.price-pin')?target.querySelector('.pin-content'):target,[{scale:'1'},{scale:'.91'}],90,'forwards');

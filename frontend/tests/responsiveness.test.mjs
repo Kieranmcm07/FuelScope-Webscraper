@@ -59,3 +59,13 @@ test('all curated palettes meet 4.5:1 text and muted text contrast on main surfa
   for(const fg of ['text','muted','blue'])for(const bg of ['surface','subtle']){const a=luminance(colors[fg]),b=luminance(colors[bg]),ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);assert.ok(ratio>=4.5,`${theme} ${fg} on ${bg}: ${ratio}`);}
  }
 });
+
+test('polls reuse equivalent nested records while detecting opening times, warnings and stale dates',()=>{
+ const old=[{id:'one',hours:{days:['Sat','Sun']},price_warning:null,latitude:51}];
+ assert.equal(reuseRecords(old,[{price_warning:null,latitude:51,hours:{days:['Sat','Sun']},id:'one'}]),old);
+ for(const change of [{hours:{days:['Sat']}},{hours:{days:['Sun','Sat']}},{price_warning:true},{latitude:52},{hours:null}]){
+   const fresh={...old[0],...change};
+   assert.equal(reuseRecords(old,[fresh])[0],fresh);
+ }
+ assert.equal(olderSnapshot('2026-12-12T14:00:00Z','malformed'),true);
+});

@@ -13,7 +13,8 @@ import {installTouchFeedback} from './touchFeedback';
 import {usePanelNavigation} from './usePanelNavigation';
 import Toast from './components/Toast';
 import {subscribeRefresh,reuseRecords,olderSnapshot,compatibleViewport} from './refresh';
-import EmailAlerts,{EmailAction} from './components/EmailAlerts';
+import EmailAction from './components/EmailAction';
+const EmailAlerts=lazy(()=>import('./components/EmailAlerts'));
 import {acceptsResult,activateComparison,comparisonScope,commitComparison,transitionComparison,claimPriceEvent,newerSnapshot,type Comparison,type Activation} from './comparisons';
 import StationMap from './components/StationMap';
 import {directionsUrl,cheapestEligible} from './recommendations';
@@ -154,7 +155,15 @@ export default function App() {
   const rawData=response&&(compatibleViewport(response.key,requestKey)||modal==='driving'&&sameDrivingArea(response.key,requestKey))?response.result:null;
   const filtersAvailable=(!!location||isSaved)&&!rawData?.listing_limited;
   const activeFilters=filterCount(stationFilters);
-  const data=useMemo(()=>filtersAvailable?filteredResults(rawData,stationFilters,saved):rawData,[rawData,stationFilters,saved,filtersAvailable,reload]);
+  // Keep time-sensitive opening checks current without rebuilding the filtered
+  // map for every status-only update. Never memoise snapshot metadata here.
+  const filtersEnabled=filtersAvailable&&activeFilters>0;
+  const filtered=useMemo(()=>{
+    if(!filtersEnabled||!rawData)return null;
+    const result=filteredResults(rawData,stationFilters,saved)!;
+    return {stations:result.stations,count:result.count,average:result.average,cheapest:result.cheapest,clusters:undefined};
+  },[filtersEnabled,rawData?.stations,stationFilters,stationFilters.savedOnly?saved:null,stationFilters.openNow?reload:0]);
+  const data=useMemo(()=>rawData&&filtered?{...rawData,...filtered}:rawData,[rawData,filtered]);
   const movingView=!!rawData&&response?.key!==requestKey;
   const station = data?.stations.find(s => s.id === selected && s.fuel===fuel) || (markerStation?.id===selected&&markerStation.fuel===fuel?markerStation:null);
   const historyStation = station || data?.stations[0] || null;
@@ -215,11 +224,6 @@ export default function App() {
   }, [mode]);
   useEffect(() => {
     const ctrl = new AbortController();
-    api<Status>('/status', ctrl.signal).then(s => { if(!ctrl.signal.aborted)setStatus(old=>olderSnapshot(old?.last_success,s.last_success)?old:s); setConnectionError(''); }).catch(e => { if (!ctrl.signal.aborted) setConnectionError(e.message); });
-    return () => ctrl.abort();
-  }, [reload]);
-  useEffect(() => {
-    const ctrl = new AbortController();
     const key=requestKey,sequence=++requestSequence.current;
     const activation=activateComparison(comparisonActivation.current,key+'|'+location?.source);
     comparisonActivation.current=activation;
@@ -228,6 +232,7 @@ export default function App() {
     setError('');
     api<Results>(key, ctrl.signal).then(r => {
       if(ctrl.signal.aborted||sequence!==requestSequence.current||!acceptsResult(key,activeRequest.current,fuel,r))return;
+      setConnectionError('');
       const previous=responseRef.current&&compatibleViewport(responseRef.current.key,key)?responseRef.current.result:undefined;
       if(olderSnapshot(previous?.status.last_success,r.status.last_success))return;
       const result={...r,stations:reuseRecords(previous?.stations,r.stations),clusters:r.clusters?reuseRecords(previous?.clusters,r.clusters):undefined};
@@ -246,7 +251,16 @@ export default function App() {
         if(r.status.mode==='live'&&!r.status.stale&&r.status.last_success)activation.accepted=true;
         if(localFlags.current.area&&event&&r.cheapest){notify(event.monthly?'New recorded 30-day area low':'New cheapest price in your search area',`${r.cheapest.name}: ${formatPrice(r.cheapest.price)}p/l ${fuelName[fuel]}. ${r.cheapest.price_warning?priceWarning+' ':''}${event.monthly?'Lower than all recorded eligible minima in this area over 30 days.':'A newer collection contains a lower price for the same search area and fuel.'}`,false,'success',{category:'prices',stationId:r.cheapest.id,brand:r.cheapest.brand,fuel,eventId:event.id});playSound('drop');}
       }).catch(()=>{/* Storage or coordination unavailable: suppress alerts. */}); /* Preserve selection; a separate cached lookup refreshes off-list details. */
-    }).catch(e => { if (!ctrl.signal.aborted&&sequence===requestSequence.current) setError(e.message); })
+    }).catch(e => {
+      if(ctrl.signal.aborted||sequence!==requestSequence.current)return;
+      setError(e.message);
+      // Successful result payloads already carry collector status.
+      if(navigator.onLine)void api<Status>('/status',ctrl.signal).then(s=>{
+        if(ctrl.signal.aborted||sequence!==requestSequence.current)return;
+        setStatus(old=>olderSnapshot(old?.last_success,s.last_success)?old:s);
+        setConnectionError('');
+      }).catch(error=>{if(!ctrl.signal.aborted&&sequence===requestSequence.current)setConnectionError(error.message);});
+    })
       .finally(() => { if (!ctrl.signal.aborted&&sequence===requestSequence.current) setLoading(false); });
     return () => ctrl.abort();
   }, [requestKey,location?.source,reload,notify]);
@@ -350,6 +364,10 @@ export default function App() {
   }
   function navigate(next: 'search' | 'saved') { setView(next); setModal(null); }
   const recommendation=useMemo(()=>cheapestEligible(data?.stations??[])?.station??null,[data?.stations]);
+  const featuredId=location&&!isSaved?recommendation?.id??null:null;
+  const stationRows=useMemo(()=>data?.stations.length?
+    resultRows(data.stations,featuredId).map(s => <StationRow key={s.id} station={s} active={s.id === selected} best={s.price === data.cheapest?.price} saved={saved.includes(s.id)} onSelect={rowSelect} onSave={rowSave} onEmail={rowEmail} demo={!!demo}/>):null,
+    [data?.stations,data?.cheapest?.price,featuredId,selected,saved,rowSelect,rowSave,rowEmail,demo]);
   const sheetTitle = isSaved ? `Saved stations${data ? ` (${data.count})` : ''}` : data ? `${data.count} ${location?'nearby stations':'stations in map view'}` : location?'Nearby stations':'Explore UK stations';
   const modalTitle = { welcome:'Welcome to FuelScope', details: 'Station details', history: 'Price history', calculator: 'Fuel calculator', sources: 'Data & sources', more: 'More', settings:'Settings',notifications:'Alerts Centre',about:'About FuelScope',journey:'Journey Planner',ukprices:'Fuel Market Centre',email:'Email price alerts',garage:'My Garage',tracker:'Fuel spending & savings',quiz:'Fuel Price Quiz',filters:'Station filters',compare:'Compare stations',driving:'Driving Mode' };
   const unavailable = !status?.last_success && status && !demo;
@@ -386,7 +404,7 @@ export default function App() {
           {data && location && !isSaved && <CheapestNearby filtered={activeFilters>0&&filtersAvailable} data={data} fuel={fuel} litres={fillLitres} onLitres={n=>{setFillLitres(n);if(n>=1&&n<=200){const next={...settings,litres:n};setSettings(next);saveSettings(next);}}} saved={saved} onSave={toggleSaved} onSelect={selectStation} onEmail={openEmail}/>}
           {!data && !error ? <div className="loading-list" role="status" aria-label="Loading stations">{[1,2,3,4].map(n => <div className="skeleton-row" key={n}><span/><div/><span/></div>)}</div>
           : (!data && error) || (data?.status.mode==='live'&&!data.status.last_success) ? <div className="empty" role="alert"><h2>Fuel prices are unavailable</h2><p>FuelScope cannot load a valid price snapshot right now. This does not mean there are no stations in your area. Please try again shortly.</p><button className="primary" onClick={() => setReload(n => n+1)}>Try again</button></div>
-          : data?.stations.length ? resultRows(data.stations,location&&!isSaved?recommendation?.id??null:null).map(s => <StationRow key={s.id} station={s} active={s.id === selected} best={s.price === data.cheapest?.price} saved={saved.includes(s.id)} onSelect={rowSelect} onSave={rowSave} onEmail={rowEmail} demo={!!demo}/>)
+          : data?.stations.length ? stationRows
           : <div className="empty"><Bookmark size={27}/><h2>{isSaved ? 'No saved stations' : 'No matching stations in this view'}</h2><p>{isSaved ? 'Use the bookmark button to save a station.' : activeFilters&&filtersAvailable?'No stations match your filters. Adjust or reset Filters above.':location?'Try a wider radius or another fuel.':'Zoom out or move the map. Closed stations and missing prices are excluded.'}</p>{isSaved && <button className="primary" onClick={() => navigate('search')}>Find fuel</button>}</div>}
           {data?.listing_limited && <p className="comparison-notes">Showing the 80 lowest-priced results in this map view. Zoom in to explore all stations.</p>}
           {data && <div className="comparison-notes">{isSaved ? 'Saved stations across the UK. Radius is not applied.' : location?`Within ${radius} miles of your search area.`:'Results within the visible map area.'} {location?'Distances are straight-line.':'No location or distances assumed.'}<br/>{data.scope.excluded_closed} closed · {data.scope.excluded_without_price} without a usable {fuelName[fuel].toLowerCase()} price. <button onClick={() => setModal('sources')}>How we compare</button></div>}
@@ -427,4 +445,4 @@ const StationRow=memo(function StationRow({ station: s, active, best, saved, onS
     {!demo&&saved&&<button className="row-email icon-button" onClick={()=>onEmail(s)} aria-label={`Email alerts for ${s.name}`} title="Email price alerts"><Mail size={15}/></button>}
     {!demo&&<a className="row-directions icon-button" href={directionsUrl(s.latitude,s.longitude)} target="_blank" rel="noreferrer" title="Google Maps directions" aria-label={`Driving directions to ${s.name}`}><Navigation size={16}/></a>}
   </article>;
-},(a,b)=>a.active===b.active&&a.best===b.best&&a.saved===b.saved&&a.demo===b.demo&&a.onSelect===b.onSelect&&a.onSave===b.onSave&&a.onEmail===b.onEmail&&(['id','brand','name','price','fuel','distance','postcode','updated_at'] as const).every(key=>a.station[key]===b.station[key]));
+});

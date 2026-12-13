@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useState} from 'react';
 import {api,dateTime,formatPrice,money,priceWarning,type Fuel,type Location,type Results} from '../types';
 import {choices,fresh,stationKey} from '../journey';
-import {olderSnapshot,subscribeRefresh} from '../refresh';
+import {olderSnapshot,reuseRecords,subscribeRefresh} from '../refresh';
 import {collectionLabel} from '../collectionLabel';
 import {reportedOpen} from '../stationFilters';
 import Disclosure from './Disclosure';
@@ -13,7 +13,8 @@ type Load={key:string;data?:Results;error?:boolean};
 export function useStops(place:Location|null,fuel:Fuel,radius:number,online:boolean){
   const key=stationKey(place,fuel,radius);
   const [load,setLoad]=useState<Load>({key:''}),[attempt,retry]=useState(0);
-  const [pick,setPick]=useState({key:'',id:''});
+  const [pick,setPick]=useState({key,id:''});
+  if(pick.key!==key)setPick({key,id:''});
   useEffect(()=>{
     if(!key||!online)return;
     const ctrl=new AbortController();
@@ -23,7 +24,11 @@ export function useStops(place:Location|null,fuel:Fuel,radius:number,online:bool
       pending=true;
       try{
         const data=await api<Results>(key,ctrl.signal);
-        if(!ctrl.signal.aborted)setLoad(old=>old.key===key&&olderSnapshot(old.data?.status.last_success,data.status.last_success)?old:{key,data});
+        if(!ctrl.signal.aborted)setLoad(old=>{
+          const previous=old.key===key?old.data:undefined;
+          if(olderSnapshot(previous?.status.last_success,data.status.last_success))return old;
+          return {key,data:{...data,stations:reuseRecords(previous?.stations,data.stations)}};
+        });
       }catch{
         if(!ctrl.signal.aborted)setLoad(old=>({key,error:true,data:old.key===key?old.data:undefined}));
       }finally{pending=false;}
@@ -34,7 +39,7 @@ export function useStops(place:Location|null,fuel:Fuel,radius:number,online:bool
   },[key,online,attempt]);
   const current=key&&load.key===key?load:null;
   const data=current?.data,failed=!!current?.error;
-  const rows=useMemo(()=>choices(data?.stations??[],fuel,radius),[data,fuel,radius]);
+  const rows=useMemo(()=>choices(data?.stations??[],fuel,radius),[data?.stations,fuel,radius]);
   const id=pick.key===key?pick.id:'';
   const station=id?rows.find(s=>s.id===id):rows[0];
   const valid=online&&!failed&&fresh(data?.status);

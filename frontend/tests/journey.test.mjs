@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {defaultsFor,estimateTrip,inputNumber,choices,compareStops,fresh,stationKey,mapsJourney} from '../src/journey.ts';
+import {defaultsFor,estimateTrip,inputNumber,choices,compareStops,fresh,stationKey,mapsJourney,stopScope} from '../src/journey.ts';
 import {panelNavigation} from '../src/panelNavigation.ts';
 
 const start={latitude:55.86,longitude:-4.25},end={latitude:55.95,longitude:-3.19};
@@ -101,4 +101,26 @@ test('More opens a lazy planner and Back returns to More without journey inputs 
   panels.open('more');panels.open('journey');panels.open('journey');
   assert.deepEqual(stack,['more','journey']);
   panels.back();assert.equal(step,-1);panels.pop(['more']);assert.deepEqual(stack,['more']);
+});
+
+test('a stop and detour only belong to the same ordered journey and cheaper station',()=>{
+  const x=stationKey(start,'E10',3),y=stationKey(end,'E10',3);
+  const scope=stopScope(x,y,false,near,far);
+  assert.equal(stopScope(x,y,false,{...near},far),scope);
+  for(const other of [
+    stopScope(y,x,false,far,near),stopScope(x,y,true,near,far),
+    stopScope(x,y,false,near,null),stopScope(x,y,false,near,{...far,id:'new'}),
+    stopScope(x,y,false,{...near,price:far.price+Math.sign(far.price-near.price)},far),
+    stopScope(stationKey(start,'E5',3),y,false,near,far),
+    stopScope(stationKey(start,'E10',5),y,false,near,far)
+  ])assert.notEqual(other,scope);
+});
+
+test('Maps round trip without fuel still includes the turnaround and one-way keeps just the stop',()=>{
+  const round=new URL(mapsJourney(start,end,true)).searchParams;
+  assert.equal(round.get('waypoints'),'55.95,-3.19');
+  assert.equal(round.get('origin'),round.get('destination'));
+  const one=new URL(mapsJourney(start,end,false,near)).searchParams;
+  assert.equal(one.get('waypoints'),'55.87,-4.23');
+  assert.equal(one.get('destination'),'55.95,-3.19');
 });

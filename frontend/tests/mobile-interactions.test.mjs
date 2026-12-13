@@ -118,3 +118,17 @@ test('same station details reopen across asynchronous history close, including r
  panels.open(null);panels.open('settings');panels.open('details');panels.pop([]);assert.deepEqual(visible,['details']);
  panels.open(null);panels.open('details');panels.open(null);panels.pop([]);assert.deepEqual(visible,[],'Latest close cancels a queued reopen');
 });
+
+test('native editing and range controls stay still while touch feedback remains on toggles',()=>{
+ const events=new Map(),root={addEventListener:(type,fn)=>events.set(type,fn),removeEventListener:type=>events.delete(type)};
+ const dispose=installTouchFeedback(root,()=>false);
+ let pressed=0;
+ for(const type of ['search','number','range','checkbox','radio']){
+   const label={tagName:'LABEL',closest:()=>null,matches:()=>false,
+     querySelector:selector=>selector==='select'?null:selector.includes('type='+type)?{}:null,
+     classList:{add:()=>pressed++,remove(){}},animate:()=>({cancel(){}})};
+   events.get('pointerdown')({target:{tagName:'INPUT',closest:()=>label},pointerType:'touch',button:0,pointerId:1});
+   assert.equal(pressed,type==='checkbox'?1:type==='radio'?2:0);
+ }
+ dispose();
+});

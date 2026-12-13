@@ -21,13 +21,26 @@ export function subscribeRefresh(listener: () => void) {
   return subscribe(listener);
 }
 
+// API records are JSON values. Compare in place without allocating two strings per row.
+export function sameValue(a:unknown,b:unknown):boolean{
+ if(a===b)return true;
+ if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;
+ if(Array.isArray(a))return Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>sameValue(v,b[i]));
+ if(Array.isArray(b))return false;
+ const left=a as Record<string,unknown>,right=b as Record<string,unknown>;
+ const keys=Object.keys(left);
+ if(keys.length!==Object.keys(right).length)return false;
+ for(const key of keys)if(!Object.prototype.hasOwnProperty.call(right,key)||!sameValue(left[key],right[key]))return false;
+ return true;
+}
+
 /** Reuse unchanged records so polls don't invalidate every memoised row/marker. */
 export function reuseRecords<T extends {id:string}>(previous:T[]|undefined,next:T[]):T[]{
  if(!previous)return next;const byId=new Map(previous.map(item=>[item.id,item]));
- const result=next.map(item=>{const old=byId.get(item.id);return old&&JSON.stringify(old)===JSON.stringify(item)?old:item;});
+ const result=next.map(item=>{const old=byId.get(item.id);return old&&sameValue(old,item)?old:item;});
  return result.length===previous.length&&result.every((item,i)=>item===previous[i])?previous:result;
 }
-export function olderSnapshot(previous:string|null|undefined,next:string|null|undefined){return !!previous&&(!next||Date.parse(next)<Date.parse(previous));}
+export function olderSnapshot(previous:string|null|undefined,next:string|null|undefined){return !!previous&&(!next||!Number.isFinite(Date.parse(next))||Date.parse(next)<Date.parse(previous));}
 /** Keep previous map results on screen during a viewport-only request, never across fuels. */
 export function compatibleViewport(a:string,b:string){
  if(a===b)return true;if(!a.startsWith('/browse?')||!b.startsWith('/browse?'))return false;

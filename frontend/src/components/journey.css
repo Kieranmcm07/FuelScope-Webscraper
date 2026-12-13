@@ -33,4 +33,19 @@
   .journey .journey-overview {padding:12px}
   .journey .journey-stop .detail-prices {grid-template-columns:repeat(auto-fit,minmax(min(100%,90px),1fr))}
 }
-@container (max-width:269px){.journey .personal-fields {grid-template-columns:minmax(0,1fr)}}
+
+.journey-actions {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}
+.journey .journey-swap {display:flex;align-items:center;gap:8px;justify-self:start;padding:10px 14px}
+.journey .journey-swap svg {flex:none}
+.journey .personal-fields {align-items:start}
+.journey :is(.personal-fields label,.personal-label) {grid-template-columns:minmax(0,1fr)}
+.journey .journey-comparison .personal-metrics {margin:0}
+.journey .journey-comparison .personal-metrics strong {font-size:clamp(1rem,4.5cqi,1.35rem)}
+.journey .personal-metrics span,.journey .journey-chosen span {min-width:0}
+.journey .journey-overview .quality-note {border-inline-start:3px solid currentColor;padding-inline-start:10px}
+.journey :is(input,select,button) {scroll-margin-block:12px}
+@container (max-width:305px){
+  .journey .personal-fields {grid-template-columns:minmax(0,1fr)}
+  .journey .journey-chosen {flex-wrap:wrap;gap:2px 8px}
+  .journey .personal-metrics {gap:8px}
+}

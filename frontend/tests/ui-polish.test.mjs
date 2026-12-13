@@ -85,6 +85,8 @@ test('Settings and milestones render accessible controls; unsupported Touch does
     assert.match(planner,/Use my current location/);
     assert.match(planner,/One-way road miles/);
     assert.match(planner,/Postcodes.io/);
+    for(const title of ['Your journey','Clear journey','Your vehicle','Estimated journey cost','Compare fuel stops'])assert.ok(planner.includes(title));
+    assert.match(planner,/aria-expanded="false"[^>]*>[^]*?Tank, refill and fuel price/);
     assert.doesNotMatch(planner,/NaN|undefined|maps\/dir|Estimated net saving/);
     const {default:Welcome}=await server.ssrLoadModule('/src/components/Welcome.tsx');
     const welcome=renderToStaticMarkup(createElement(Welcome,{onLocate(){},onSearch(){},onBrowse(){}}));

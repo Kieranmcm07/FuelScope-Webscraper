@@ -4,7 +4,7 @@ import Disclosure from './Disclosure';
 import {lazy,Suspense,memo,useEffect,useRef,useState} from 'react';
 import {api,dateTime,formatPrice,type Fuel} from '../types';
 import {mobileQuery} from '../mobileLayout';
-import {subscribeRefresh,olderSnapshot} from '../refresh';
+import {subscribeRefresh,olderSnapshot,sameValue} from '../refresh';
 const UKDashboard=lazy(()=>import('./UKDashboard'));
 type Change={coverage_verified?:boolean;difference:number;from:string;to:string;from_count:number;to_count:number};
 type Extreme={price:number;tied_count:number;station:{price_warning?:boolean;name:string;brand:string;city:string;postcode:string;updated_at:string}};
@@ -25,7 +25,7 @@ function UKPriceBoard({dashboard=false,onTrends}:{dashboard?:boolean;onTrends?:(
  useEffect(()=>{let controller:AbortController|null=null,disposed=false;
  const refresh=()=>{if(controller)return;controller=new AbortController();const ctrl=controller;
  void api<Stats>(dashboard?'/statistics/uk?view=market':'/statistics/uk?view=board',ctrl.signal).then(r=>{if(disposed||ctrl.signal.aborted||olderSnapshot(latest.current?.last_success,r.last_success))return;
- if(JSON.stringify(latest.current)!==JSON.stringify(r)){latest.current=r;setData(r);}setError('');
+ if(!sameValue(latest.current,r)){latest.current=r;setData(r);}setError('');
  }).catch(()=>{if(!disposed&&!ctrl.signal.aborted)setError('UK figures could not refresh.');}).finally(()=>{controller=null;});};
  refresh();const unsubscribe=subscribeRefresh(refresh);return()=>{disposed=true;controller?.abort();unsubscribe();};},[attempt,dashboard]);
 

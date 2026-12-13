@@ -48,6 +48,11 @@ export function compareStops(start:Station|undefined,end:Station|undefined,litre
   return {cheaper,gross,savings};
 }
 
+// A stop or extra mileage only makes sense for this ordered pair and price direction.
+export function stopScope(fromKey:string,toKey:string,roundTrip:boolean,a?:Station|null,b?:Station|null){
+  return JSON.stringify([fromKey,toKey,roundTrip,a?.id,b?.id,a&&b?Math.sign(a.price-b.price):0]);
+}
+
 type Point=Pick<Location,'latitude'|'longitude'>;
 export function mapsJourney(start:Point,end:Point,roundTrip:boolean,stop?:Point){
   const coords=(p:Point)=>[p.latitude,p.longitude].join(',');
