@@ -78,6 +78,14 @@ test('Settings and milestones render accessible controls; unsupported Touch does
 
     const disclosure=renderToStaticMarkup(createElement(Disclosure,{title:'Savings Milestones'},createElement('button',null,'Child action')));
     assert.match(disclosure,/aria-expanded="false"/);assert.match(disclosure,/aria-hidden="true" inert=""/);assert.match(disclosure,/disclosure-chevron/);
+    const {default:Planner}=await server.ssrLoadModule('/src/components/JourneyPlanner.tsx');
+    const planner=renderToStaticMarkup(createElement(Planner,{fuel:'E10',litres:40,online:true,saved:[],onSave(){}}));
+    assert.match(planner,/Departure town or postcode/);
+    assert.match(planner,/Destination town or postcode/);
+    assert.match(planner,/Use my current location/);
+    assert.match(planner,/One-way road miles/);
+    assert.match(planner,/Postcodes.io/);
+    assert.doesNotMatch(planner,/NaN|undefined|maps\/dir|Estimated net saving/);
     const {default:Welcome}=await server.ssrLoadModule('/src/components/Welcome.tsx');
     const welcome=renderToStaticMarkup(createElement(Welcome,{onLocate(){},onSearch(){},onBrowse(){}}));
     assert.match(welcome,/Use my location/);assert.match(welcome,/Search town or postcode/);assert.match(welcome,/Browse the UK map/);

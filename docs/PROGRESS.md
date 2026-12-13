@@ -1,3 +1,13 @@
+# Stage Five · Journey Planner · 13 December 2026
+
+Open **More → Journey Planner** while parked. Select two UK towns or postcodes, or explicitly request a one-time departure fix. Enter one-way road mileage and choose one way or return. Return doubles the entered miles. My Garage supplies the selected vehicle's defaults. Changes stay in the panel. Back returns to More.
+
+- Estimates use UK MPG and 4.54609 litres per imperial gallon. The journey budget uses a manual price or the selected departure price. Range and fuel remaining use current tank contents without planned purchases. Allow a reserve. The estimate excludes any extra station mileage.
+- The two searches use the existing cached station endpoint and a shared 1, 3, 5 or 10 mile straight-line radius. The planner has no road geometry. It cannot tell whether a station is on the route, estimate arrival times or predict opening at arrival. Expand the selected station for details, favourites and directions.
+- Automatic selection puts unusual reports last. Pump differences require two distinct, unflagged stations in the same fresh live collection. Net savings require explicit additional road miles, including any return detour. Travel fuel is valued at the higher comparison price. No result implies that a driver should wait to refuel.
+- No journey history, continuous tracking or new provider. Explicit searches use the existing place cache (30 days) and may send the query to Postcodes.io. Coordinates go to FuelScope for station lookup. The Google Maps action passes the endpoints and optional outward stop only when pressed. Check the itinerary there because [waypoint support varies by platform](https://developers.google.com/maps/documentation/urls/get-started). No routing API is used.
+- Frontend release only. No Oracle update, configuration, new dependencies or additional running costs. Follow up with real-phone checks of search, location permissions, station controls and Maps handoff during Stage Six.
+
 # Stage Four · Fuel Market Centre · 12 December 2026
 
 Open **More → Fuel Market Centre** or **View price trends** on the forecourt board. Select E10, E5 or B7, then Trends, Price bands, Retailers or Regions. No account or external lookup is required.
