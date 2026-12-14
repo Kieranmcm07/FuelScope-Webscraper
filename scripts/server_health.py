@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 import shutil
 import socket
+import re
+import time
 import ssl
 import subprocess
 from urllib.parse import urlsplit
@@ -24,7 +26,47 @@ def certificate_days(url):
     with socket.create_connection((parsed.hostname, parsed.port or 443), timeout=10) as sock:
         with ssl.create_default_context().wrap_socket(sock, server_hostname=parsed.hostname) as secure:
             expires = ssl.cert_time_to_seconds(secure.getpeercert()['notAfter'])
-    return int((expires-datetime.datetime.now(datetime.timezone.utc).timestamp())/86400)
+    return (expires-time.time())/86400
+
+
+def renewal_evidence(url, path=Path('/var/log/letsencrypt/letsencrypt.log')):
+    """Only report recent, host-specific Certbot events. Never print log content."""
+    try:
+        with path.open('rb') as log:
+            log.seek(max(0,path.stat().st_size-131072))
+            lines = log.read().decode(errors='replace').splitlines()
+    except OSError:
+        return 'unknown'
+    host = urlsplit(url).hostname
+    for line in reversed(lines):
+        if not re.search(r'(?<![\w.-])'+re.escape(host)+r'(?![\w.-])',line):
+            continue
+        try:
+            age = time.time()-datetime.datetime.fromisoformat(line[:19]).timestamp()
+        except ValueError:
+            continue
+        if 0 <= age < 24*3600:
+            if 'failed to renew' in line.lower() or 'renewal failed' in line.lower():
+                return 'failure recorded within 24h'
+            if 'successfully renewed' in line.lower():
+                return 'success recorded within 24h'
+    return 'unknown'
+
+
+def certificate_state(days):
+    if days <= 0:
+        return 'expired'
+    if days <= 1:
+        return 'approaching expiry'
+    if days <= 3.5:
+        return 'short-lived renewal window'
+    return 'valid'
+
+
+def docker_time(value):
+    stamp = re.sub(r'\.(\d+)', lambda m: '.'+m[1][:6].ljust(6,'0'),value)
+    return datetime.datetime.fromisoformat(stamp.replace('Z','+00:00')).timestamp()
+
 
 
 def report(https_url):
@@ -38,6 +80,8 @@ def report(https_url):
         # Inspect only operational fields, never Config.Env or the complete log.
         result['container'] = json.loads(docker('inspect', '--format', '{{json .State}}', 'fuelscope'))
         result['container'] = {k: result['container'].get(k) for k in ('Status', 'Running', 'Restarting', 'OOMKilled', 'ExitCode', 'StartedAt')}
+        if result['container'].get('Running') and result['container'].get('StartedAt'):
+            result['uptime_seconds'] = max(0,int(time.time()-docker_time(result['container']['StartedAt'])))
         result['restart_policy'] = docker('inspect', '--format', '{{.HostConfig.RestartPolicy.Name}}', 'fuelscope').strip()
         port = json.loads(docker('inspect', '--format', '{{json .HostConfig.PortBindings}}', 'fuelscope'))
         port = int(next(p.split('/')[0] for p in port if p.endswith('/tcp')))
@@ -57,13 +101,25 @@ db.close();print(json.dumps(result))'''
     except (subprocess.SubprocessError, ValueError, OSError, StopIteration):
         result['backend_check'] = 'Unavailable or incomplete; inspect Docker/service state locally. No raw error details logged.'
     try:
-        result['https_certificate_days_remaining'] = certificate_days(https_url)
+        days = certificate_days(https_url)
+        result['https_certificate_hours_remaining'] = round(days*24,1)
+        result['https_certificate_check'] = certificate_state(days)
+    except ssl.SSLCertVerificationError as error:
+        result['https_certificate_check'] = 'expired' if error.verify_code==10 else 'TLS validation failed'
     except (ValueError, OSError):
         result['https_certificate_check'] = 'Failed certificate/connection validation; no TLS bypass attempted.'
-    print(json.dumps(result, indent=2))
+    result['renewal_evidence'] = renewal_evidence(https_url)
     api = result.get('api', {})
+    result['consecutive_failures'] = api.get('recent_failures','unknown')
+    result['prices'] = ('unavailable' if not api.get('last_success') or api.get('station_count')==0
+                        else 'unknown' if api.get('stale') is None or api.get('station_count') is None
+                        else 'stale' if api.get('stale')
+                        else 'retained' if api.get('recent_failures') else 'current')
+    print(json.dumps(result, indent=2))
     return 0 if (api.get('mode') == 'live' and api.get('collector_active') and api.get('last_success') and not api.get('stale')
-                 and not api.get('recent_failures') and result.get('https_certificate_days_remaining', 0) > 14
+                 and not api.get('recent_failures') and result.get('https_certificate_check') in ('valid','short-lived renewal window')
+                 and not result['renewal_evidence'].startswith('failure') and result.get('container',{}).get('Running')
+                 and api.get('database_available') is True and result['prices']=='current'
                  and disk.free > 1024**3 and disk.used/disk.total < .9 and 'storage' in result
                  and result.get('restart_policy') in ('always', 'unless-stopped')) else 2
 

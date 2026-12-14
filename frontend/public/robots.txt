@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /api/
+Disallow: /assets/offline.html
+Disallow: /release.json
+Disallow: /*?
+Sitemap: https://fuelscope-webscraper.pages.dev/sitemap.xml

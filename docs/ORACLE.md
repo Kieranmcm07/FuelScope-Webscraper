@@ -61,7 +61,7 @@ curl --fail --silent --show-error https://132.145.21.179/api/status
 ```
 
 The timestamp is an example, not an existing backup. The command stops the current
-container, removes only that container (never the volume), renames/restarts the retained
+container after identity and integrity checks, parks the replacement with restart disabled and renames/restarts the retained
 previous one and checks API/collector readiness and regular collection. It does not restore an older database. Database
 recovery from a backup is a separate, deliberate maintenance action with all writers
 stopped. Do not delete the stopped rollback container until the release is accepted.
@@ -102,10 +102,10 @@ sudo python3 scripts/update_oracle.py --prune-backups
 sudo python3 scripts/server_health.py
 ```
 
-Cleanup also runs after a successful update, but refuses deletion when fewer than
+Cleanup never runs automatically. Applying a reviewed plan requires typing DELETE and refuses deletion when fewer than
 three verified rollback points exist. Read the complete retention, privacy, backup
 restoration and recovery procedures in [MAINTENANCE.md](MAINTENANCE.md).
 These tools were tested locally with mocked Docker, not on the live Oracle server.
-This release also changes backend housekeeping/status, so deploy the backend image
+This release changes API validation, search, status and collector safeguards, so deploy the backend image
 through the normal update process. Merely pulling the cleanup script does not apply
 those application changes.

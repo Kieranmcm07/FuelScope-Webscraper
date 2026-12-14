@@ -1,3 +1,59 @@
+# Stage Ten · Security, reliability and website polish · 14 December 2026
+
+Local release candidate. No production changes, database migration, new dependency, external routing, extra collection requests or new operating costs. The cause of the December clean exit remains unknown. The empty batch observed later does not establish a connection.
+
+## Changes
+
+- **10.1** Added the Windows maintenance menu, guarded recovery of an existing exited container, stronger volume, identity, conflict and backup checks, rollback safeguards and read-only inventory. Cleanup now needs an operator, a preview and explicit confirmation. Protect at least three usable rollback points where available, seven completed archives and the last 30 days. Health output separates current, retained, stale and unavailable prices, short-lived certificate timing and available renewal evidence. See [maintenance and rollback](MAINTENANCE.md).
+- **10.2** Limited email POST bodies to 8 KiB including streamed submissions, stopped reflecting validation inputs, tightened HTTP headers and hardened tracked-source exports. Replaced token-shaped examples in the provider schema. No active credential exposure was established. Review [security and audit limits](SECURITY.md) before sharing or deploying. Review exports omit untracked files.
+- **10.3** Narrowed radius candidates before exact distance calculation, consolidated status reads into one SQLite snapshot, protected stored prices against empty and wholly unpriced replacements and handled collection setup failure. Cancelled obsolete location lookups on edit, clear and device search. The single 300-second collector remains in place.
+- **10.4** Added navigation and search semantics, consistent postcode input bounds, About milestones, build identification and privacy explanations. Updated public metadata, homepage-only sitemap and install information. The service worker refreshes its fallback and handles connection failure and HTTP 5xx on home navigation. It does not cache private records or fuel prices, force reloads or erase personal data.
+
+## Measured locally
+
+Windows median for 60 five-mile searches on 8,200 synthetic stations fell from 3.059 to 0.294 ms with four exact distance checks instead of 8,200 and the same four results. Different station densities will produce different gains. Warm demo API medians in ms over 12 calls per endpoint follow. These figures include local test-client overhead and exclude real internet latency. Small differences may be noise.
+
+| API | Before | After |
+| --- | ---: | ---: |
+| Status | 27.189 | 10.618 |
+| Stations | 36.536 | 21.019 |
+| Heatmap | 37.158 | 20.211 |
+| Market | 2.849 | 3.111 |
+| Journey index | 10.404 | 10.768 |
+
+Selected production assets in gzip bytes, Stage 9.1 compared with Stage Ten. Lazy chunks load on demand.
+
+| Asset | Before | After |
+| --- | ---: | ---: |
+| Main JS | 168128 | 168280 |
+| Main CSS | 35286 | 35303 |
+| MapLibre renderer | 299585 | 299586 |
+| MapLibre worker | 163620 | 163620 |
+| Shared line chart | 109820 | 109820 |
+| Journey Planner | 10278 | 10278 |
+| Heatmap | 3803 | 3805 |
+| Savings Tracker | 6369 | 6369 |
+| Spending chart | 1577 | 1576 |
+
+## Verification
+
+- 187 frontend and 103 backend tests passed, including mocked email, maintenance, release failure and security tests. TypeScript and Vite production build passed. The Vite large-chunk advisory and Starlette test-client deprecation remain. npm audit and OSV lookup of 25 installed Python package versions returned no known findings. Python dependency consistency passed. These checks exclude the deployed OS and image.
+- Headless Brave against local demo data, with normal and 125% root text sizes, at 320, 360, 390, 412, 768, 1366 and 1920 px plus 844×390 landscape. All eight themes were represented. Checked panel width and accessible names, keyboard, Back, focus, reduced motion, More icon replay, touch emulation, sound dispatch, simulated device location, postcode and fuel changes, filters, favourites, station reopening, comparison, history, Garage, spending, CSV content, manual journey and GPX matching. Checked offline fallback on a dropped connection and HTTP 503, then successful online recovery.
+- Six heatmap switches produced six requests and no remaining overlay canvases. Seven GPX import/clear cycles with settings and theme changes left zero matching workers and 512 listeners after forced garbage collection each time. This short test cannot establish long-term stability. No real delivery, live host, physical device, installed-store, screen-reader or sustained production load test.
+
+## Operator handoff
+
+Review all changes including new files. After approval, prefer updating the existing Oracle checkout first with `git pull --ff-only`, `sudo python3 scripts/server_health.py`, then `sudo python3 scripts/update_oracle.py` for full verification. If the canonical container is exited, use the [guarded recovery procedure](MAINTENANCE.md) before updating. Repeat health and check `curl --fail --silent --show-error https://132.145.21.179/api/status` for the active collector, database and a fresh scheduled collection. Retained data alone is provisional. No cleanup, certificate, volume or credential operation is required.
+
+Deploy the reviewed revision to Cloudflare Pages with the existing API configuration, root `frontend`, `npm ci && npm run build` and output `dist`. The client remains compatible if Pages auto-builds first. Verify the build ID in About, response headers, prices and PWA update with a second visit. See [mobile preparation](MOBILE_PREPARATION.md) for future architecture options. Native implementation has not begun.
+
+### Samsung checks still required
+
+- Compare Chrome and the installed PWA in portrait and landscape. Check large text, TalkBack, system Back, input keyboard, safe areas, bottom sheet and map gestures.
+- Test theme, reduced motion, tap feedback, actual vibration and audio after screen lock. Deny then grant foreground location and try manual search in Driving Mode.
+- Switch fuels and heatmap, reopen stations, import and clear GPX, check spending and open a downloaded CSV locally.
+- Verify offline launch and reconnect, then update with a form open. Confirm no unexpected reload and that Garage, records, favourites and preferences survive.
+
 # Stage 9.1 · Visual consistency and interaction polish · 14 December 2026
 
 Headless Brave reproduced three missing hover animations on the Stage Nine build. Journey Planner now follows a short diagonal movement, Compare stations moves each arrow head and shaft together in opposite directions, and Quick start rotates the compass needle inside its fixed ring. Existing icon motion now also covers swap, check, share, map tools, alert actions, audio preview and discrepancy buttons. Nested SVG paths respect touch feedback and disabled motion. Back now restores the selected-vehicle Garage shortcut when it was the entry point.

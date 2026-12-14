@@ -5,13 +5,14 @@ import re
 import subprocess
 from export_project import ROOT, safe_path
 
-SECRET = re.compile(rb'(?im)^[ \t]*(?:FUEL_FINDER_CLIENT_(?:ID|SECRET)|BREVO_API_KEY|EMAIL_TOKEN_SECRET)[ \t]*=[ \t]*[\"\']?([^\r\n\"\'#]+)')
-
+SECRET = re.compile(rb'''(?im)^[ \t]*(?:export\s+)?["']?(?:FUEL_FINDER_CLIENT_(?:ID|SECRET)|BREVO_API_KEY|EMAIL_TOKEN_SECRET|SMTP_(?:PASSWORD|PASS)|API_KEY|ACCESS_TOKEN|REFRESH_TOKEN)["']?[ \t]*[:=][ \t]*["']?([^\r\n"'#]+)''')
 
 def suspicious(data):
-    if re.search(rb'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----', data):
+    if re.search(rb'-----BEGIN (?:RSA |DSA |EC |ENCRYPTED |OPENSSH )?PRIVATE KEY-----', data):
         return True
-    return any(value.strip() and value.strip().lower() not in (b'example', b'placeholder', b'change-me', b'your_client_id', b'your_client_secret', b'<your private transactional API key>'.lower(), b'<random secret of at least 32 characters>')
+    if re.search(rb'(?i)(?:xkeysib-|gh[pousr]_|github_pat_|Bearer )[A-Za-z0-9_.-]{24,}',data):
+        return True
+    return any(value.strip() and value.strip().lower() not in (b'{', b'example', b'placeholder', b'change-me', b'your_client_id', b'your_client_secret', b'<your private transactional API key>'.lower(), b'<random secret of at least 32 characters>')
                for value in SECRET.findall(data))
 
 
@@ -19,7 +20,7 @@ def known_local_secrets(root):
     from dotenv import dotenv_values
     values = dotenv_values(root / '.env') if (root / '.env').exists() else {}
     return [v.encode() for k, v in values.items() if v and len(v) >= 12 and k in
-            ('FUEL_FINDER_CLIENT_ID', 'FUEL_FINDER_CLIENT_SECRET', 'BREVO_API_KEY', 'EMAIL_TOKEN_SECRET')]
+            ('FUEL_FINDER_CLIENT_ID', 'FUEL_FINDER_CLIENT_SECRET', 'BREVO_API_KEY', 'EMAIL_TOKEN_SECRET','SMTP_PASSWORD','SMTP_PASS')]
 
 
 def main():

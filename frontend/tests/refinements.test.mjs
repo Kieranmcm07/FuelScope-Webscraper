@@ -76,4 +76,10 @@ test('PWA worker never intercepts price APIs or map tiles; offline navigation sh
   vm.runInNewContext(readFileSync(new URL('../public/sw.js',import.meta.url),'utf8'),context);
   for(const [url,mode] of [['https://fuel.example/api/stations','cors'],['https://fuel.example/api/status','navigate'],['https://tile.openstreetmap.org/1/0/0.png','no-cors']])handlers.fetch({request:{url,mode},respondWith(){assert.fail('Must remain network-only');}});
   let response;handlers.fetch({request:{url:'https://fuel.example/',mode:'navigate'},respondWith(p){response=p;}});assert.equal(await response,'/assets/offline.html');
+  for(const status of [200,404,503]){
+    context.fetch=async()=>({status});
+    handlers.fetch({request:{url:'https://fuel.example/',mode:'navigate',method:'GET'},respondWith(p){response=p;}});
+    if(status===503)assert.equal(await response,'/assets/offline.html');
+    else assert.equal((await response).status,status);
+  }
 });

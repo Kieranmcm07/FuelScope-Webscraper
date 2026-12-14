@@ -2,12 +2,13 @@
   "id": "/",
   "name": "FuelScope",
   "short_name": "FuelScope",
+  "lang": "en-GB",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#1b1f22",
   "theme_color": "#1b1f22",
-  "description": "Free UK fuel price comparisons. No ads or accounts.",
+  "description": "Compare UK petrol and diesel prices and plan journey fuel costs. Independent and ad-free.",
   "icons": [
     {
       "src": "/assets/app-192.png",

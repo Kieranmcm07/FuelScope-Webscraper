@@ -10,10 +10,20 @@ module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
 @pytest.mark.parametrize('failure', [RuntimeError('Failed test health'), KeyboardInterrupt()])
 def test_update_stops_collector_before_new_container_and_rolls_back_on_failed_health(tmp_path,monkeypatch,failure):
     original={'State':{'Running':True},'Config':{'Env':['DATA_DIR=/data'],'Cmd':['python','-m','uvicorn','backend.main:app']},'Mounts':[{'Name':'fuelscope-data','Destination':'/data','Type':'volume','RW':True}],'HostConfig':{'NetworkMode':'bridge','PortBindings':{'8000/tcp':[{'HostIp':'127.0.0.1','HostPort':'8000'}]},'RestartPolicy':{'Name':'unless-stopped'}}}
+    original.update(Id='first',Name='/fuelscope')
+    original['Config']['Env'].append('FUEL_MODE=live')
+    original['Mounts'][0]['Source']=str(tmp_path)
+    (tmp_path/'live.sqlite3').write_bytes(b'SQLite format 3\0')
     calls=[]
     monkeypatch.setattr(module,'ROOT',tmp_path)
+    monkeypatch.setattr(module,'verify_backup',lambda directory:True)
     monkeypatch.setattr(module,'inspect',lambda name:original)
-    monkeypatch.setattr(module,'docker',lambda *args,**kwargs:calls.append(args) or '')
+    def mock_docker(*args,**kwargs):
+        calls.append(args)
+        if args[0]=='volume':return str(tmp_path)
+        if args[0]=='cp':(Path(args[-1])/'live.sqlite3').write_bytes(b'backup')
+        return ''
+    monkeypatch.setattr(module,'docker',mock_docker)
     monkeypatch.setattr(module,'health',lambda *args:(_ for _ in ()).throw(failure))
     with pytest.raises(RuntimeError,match='previous container restarted'):module.update()
     commands=[c[0] for c in calls]
@@ -54,6 +64,7 @@ def test_recovery_stop_failure_checks_actual_state(monkeypatch,running):
     calls=[]
     def docker(*args,**kwargs):
         calls.append(args)
+        if args[0]=='ps':return ''
         if args[0]=='stop':raise subprocess.CalledProcessError(1,'docker')
     monkeypatch.setattr(module,'docker',docker)
     monkeypatch.setattr(module,'inspect',lambda name:{'State':{'Running':running if len(calls)==1 else True}})
@@ -71,6 +82,7 @@ def test_failed_removal_preserves_stopped_release_and_restores_previous(monkeypa
     calls=[]
     def docker(*args,**kwargs):
         calls.append(args)
+        if args[0]=='ps':return ''
         if args[0]=='rm':raise subprocess.CalledProcessError(1,'docker')
     monkeypatch.setattr(module,'docker',docker)
     monkeypatch.setattr(module,'inspect',lambda name:{'State':{'Running':True}})
@@ -112,3 +124,64 @@ def test_retention_fails_closed_without_complete_docker_inventory(tmp_path, monk
     with pytest.raises(RuntimeError, match='absent'):
         module.prune_backups(now=NOW)
     assert all(p.exists() for p in paths)
+
+def test_stopped_service_recovery_checks_volume_conflicts_and_starts_by_id(tmp_path,monkeypatch):
+    obj={'Name':'/fuelscope','Id':'original','State':{'Running':False,'Status':'exited'},
+         'Config':{'Env':['FUEL_MODE=live','DATA_DIR=/data']},
+         'HostConfig':{'PortBindings':{'8000/tcp':[]}},
+         'Mounts':[dict(Name='fuelscope-data',Source=str(tmp_path),Type='volume',Destination='/data',RW=True)]}
+    calls=[]
+    conflicts=['other']
+    def fake(*a,**kw):
+        calls.append(a)
+        if a[0]=='volume':return str(tmp_path)
+        if a[0]=='ps':return '\n'.join(conflicts)
+    monkeypatch.setattr(module,'docker',fake)
+    monkeypatch.setattr(module,'inspect',lambda name:obj)
+    monkeypatch.setattr(module,'health',lambda *a,**kw:calls.append(('health',kw['quick'])) or 'retained')
+    with pytest.raises(RuntimeError,match='database'):module.recover()
+    (tmp_path/'live.sqlite3').write_bytes(b'SQLite format 3\0')
+    with pytest.raises(RuntimeError,match='conflict'):module.recover()
+    assert not any(c[0]=='start' for c in calls)
+    conflicts.clear()
+    module.recover()
+    assert calls[-2:]==[('start','original'),('health',True)]
+    obj['Mounts'][0]['RW']=False
+    with pytest.raises(RuntimeError,match='writable'):module.recover()
+    assert not any(c[0] in ('create','rm','build') for c in calls)
+
+
+def test_short_certificate_and_menu(tmp_path):
+    from scripts import server_health as health, maintenance
+    assert [health.certificate_state(n) for n in (-.1,.99,3,6)]==[
+        'expired','approaching expiry','short-lived renewal window','valid']
+    log=tmp_path/'renewal.log'
+    log.write_text(datetime.datetime.now().isoformat()+' Failed to renew certificate for 132.145.21.179')
+    assert health.renewal_evidence('https://132.145.21.179',log).startswith('failure')
+    assert health.renewal_evidence('https://other.org',log)=='unknown'
+    assert '--recover' in maintenance.command('my-server','FuelScope','5')[-1]
+    assert '--quick' in maintenance.command('user@host','/srv/FuelScope','1')[-1]
+    assert '--backup-retention-report' in maintenance.command('host','repo','8')[-1]
+    for bad in ('../repo','abc;exit','$(echo bad)'):
+        with pytest.raises(ValueError):maintenance.command('host',bad,'5')
+    with pytest.raises(ValueError):module.retain_recovery_points(releases=1)
+
+
+@pytest.mark.parametrize('failure',['build','copy'])
+def test_build_or_copy_failure_never_stops_active(tmp_path,monkeypatch,failure):
+    obj={'Name':'/fuelscope','Id':'first','State':{'Running':True},
+         'Config':{'Env':['FUEL_MODE=live','DATA_DIR=/data']},
+         'HostConfig':{'NetworkMode':'bridge','PortBindings':{'8000/tcp':[]}},
+         'Mounts':[dict(Name='fuelscope-data',Source=str(tmp_path),Type='volume',Destination='/data',RW=True)]}
+    (tmp_path/'live.sqlite3').write_bytes(b'SQLite format 3\0')
+    calls=[]
+    def fake(*a,**kw):
+        calls.append(a[0])
+        if a[0]=='volume':return str(tmp_path)
+        if a[0]=='build' and failure=='build':raise RuntimeError('build failed')
+        return ''
+    monkeypatch.setattr(module,'ROOT',tmp_path)
+    monkeypatch.setattr(module,'docker',fake)
+    monkeypatch.setattr(module,'inspect',lambda _:obj)
+    with pytest.raises(RuntimeError,match='build failed|backup failed'):module.update(quick=True)
+    assert 'build' in calls and not {'stop','rename','create','rm','start'}.intersection(calls)

@@ -239,3 +239,40 @@ def test_collection_status_grace_and_abandoned_shared_refresh(tmp_path):
             db.set_meta('sync_state',json.dumps({'refreshing':True,'last_attempt':(now-timedelta(hours=1)).isoformat()}))
             delayed=service.status();assert delayed['stale'] and not delayed['refreshing'] and delayed['collection_state']=='delayed'
     asyncio.run(check())
+
+
+def test_search_box_matches_full_distance_scan_including_northern_boundary(tmp_path,monkeypatch):
+    import backend.database as mod
+    db=Database(tmp_path/'test.db')
+    stations=[dict(id=str(n),latitude=lat,longitude=lon,prices=[dict(fuel='E10',price=142,updated_at='2026-01-01T12:00:00Z')],closed=False)
+              for n,(lat,lon) in enumerate((lat/10,lon/10) for lat in range(490,611,2) for lon in range(-90,31,3))]
+    monkeypatch.setattr(db,'stations',lambda:stations)
+    original=mod.distance_miles
+    calls=[]
+    monkeypatch.setattr(mod,'distance_miles',lambda *a:calls.append(a) or original(*a))
+    for lat,lon in [(61,0),(49,-2),(55.86,-4.25),(54.6,-5.93)]:
+        for radius in (1,5,50):
+            calls.clear()
+            expected={s['id'] for s in stations if original(lat,lon,s['latitude'],s['longitude'])<=radius}
+            assert {s['id'] for s in db.search(lat,lon,radius,'E10','price')}==expected
+            assert len(calls)<len(stations)//10
+    assert db.search(61,0,1,'E10','price',ids={'0'})[0]['distance']>1
+
+
+def test_empty_publication_preserves_status_history_and_cached_prices(tmp_path):
+    db=Database(tmp_path/'test.db')
+    db.snapshot([sample()])
+    before=db.collection_status()
+    rows=db.stations()
+    with pytest.raises(ValueError):db.snapshot([])
+    assert db.collection_status()==before and db.stations() is rows and before[2]==1
+    with db.connect() as c:assert c.execute('SELECT count(*) FROM history').fetchone()[0]==1
+
+
+def test_local_setup_failure_clears_refresh_state(tmp_path,monkeypatch):
+    db=Database(tmp_path/'status.db')
+    service=SyncService(db,Settings(data_dir=tmp_path),None)
+    monkeypatch.setattr(db,'start_run',lambda *_:(_ for _ in ()).throw(OSError('test')))
+    with pytest.raises(OSError):asyncio.run(service.sync())
+    assert not service.refreshing and not service.status()['refreshing']
+    assert service.status()['recent_failures']==1

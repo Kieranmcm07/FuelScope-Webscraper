@@ -32,7 +32,7 @@ def maintenance_lock():
         finally:
             fcntl.flock(lock, fcntl.LOCK_UN)
 
-def prune_backups(report_only=False, now=None, ignored_containers=(), require_integrity=False):
+def prune_backups(report_only=False, now=None, ignored_containers=(), require_integrity=False, archives_to_keep=7, days=30):
     """Prune only recognised, completed, unreferenced archives; never Docker data.
 
     Legacy/incomplete archives and archives belonging to retained containers stay.
@@ -80,7 +80,7 @@ def prune_backups(report_only=False, now=None, ignored_containers=(), require_in
     archives.sort(key=lambda item: item[0], reverse=True)
     removed = []
     for index, (stamp, directory, info, files) in enumerate(archives):
-        if index < 7 or now-stamp <= datetime.timedelta(days=30) or info['rollback'] in containers - set(ignored_containers) or info['image'] in images:
+        if index < archives_to_keep or now-stamp <= datetime.timedelta(days=days) or info['rollback'] in containers - set(ignored_containers) or info['image'] in images:
             continue
         if require_integrity and not verify_backup(directory):
             print('Retained archive requiring integrity review: '+directory.name)
@@ -115,8 +115,11 @@ def verify_backup(directory):
         return False
 
 
-def retain_recovery_points(report_only=True, now=None):
+def retain_recovery_points(report_only=True, now=None, *, releases=3, archives=7, days=30):
     """Retain >=3 verified rollback containers, 7 archives and everything <=30 days."""
+    if releases < 3 or archives < 7 or not 30 <= days <= 36500:
+        raise ValueError('Unsafe retention policy.')
+    print(f'Keep at least {releases} checked releases, {archives} archives and all backups within {days} days.')
     now = now or datetime.datetime.now(datetime.timezone.utc)
     base = ROOT/'backups'
     if not base.is_dir() or base.is_symlink():
@@ -153,11 +156,19 @@ def retain_recovery_points(report_only=True, now=None):
         except (ValueError, OSError, KeyError, subprocess.CalledProcessError):
             continue
     verified = [point for point in points if verify_backup(point[1])]
-    if len(verified) < 3:
-        print('Retention skipped: fewer than three integrity-checked rollback points. Nothing removed.')
+    if len(verified) < releases:
+        print('Retention skipped: fewer than requested integrity-checked rollback points. Nothing removed.')
         return []
-    protected = {point[2] for point in verified[:3]}
-    obsolete = [p for p in points if p[2] not in protected and now-p[0] > datetime.timedelta(days=30)]
+    protected = {point[2] for point in verified[:releases]}
+    # A manifest describes the newly built image. Its paired rollback
+    # container is the *previous* build, so match the actual tag as well.
+    for _,path,old,_ in verified:
+        info = json.loads((path/'deployment.json').read_text())
+        if info.get('verification')=='verified':
+            protected.add(old)
+            protected.update(p[2] for p in verified if p[3]['Config'].get('Image')==info['image'])
+            break
+    obsolete = [p for p in points if p[2] not in protected and now-p[0] > datetime.timedelta(days=days)]
     # Keep invalid/unrecognised archives for investigation, never delete them here.
     obsolete = [p for p in obsolete if p in verified]
     surviving_names = names - {p[2] for p in obsolete}
@@ -185,7 +196,7 @@ def retain_recovery_points(report_only=True, now=None):
             except subprocess.CalledProcessError:
                 print('Release image retained: still referenced or removal unavailable.')
     # Only prune after verified replacement recovery points exist.
-    prune_backups(report_only=report_only, now=now, ignored_containers=removed if report_only else (), require_integrity=True)
+    prune_backups(report_only=report_only, now=now, ignored_containers=removed if report_only else (), require_integrity=True, archives_to_keep=archives, days=days)
     free_after = shutil.disk_usage(ROOT).free
     remaining = sum(p.stat().st_size for p in base.glob('*/*') if p.is_file() and not p.is_symlink())
     print(f'Free disk: {free_after // 1048576} MiB; reclaimed: {max(0, free_after-free_before) // 1048576} MiB; backup files: {remaining // 1048576} MiB.')
@@ -207,11 +218,11 @@ def restart_option(policy):
     return value
 
 def readiness(status, started):
-    if status.get('mode') != 'live' or status.get('database_available') is False:
+    if status.get('mode') != 'live' or status.get('database_available') is not True:
         return 'failed'
     if not status.get('collector_active'):
         return 'no_collector'
-    if not status.get('last_success') or status.get('station_count') == 0:
+    if not status.get('last_success') or not status.get('station_count'):
         return 'no_snapshot'
     try:
         fresh = datetime.datetime.fromisoformat(status['last_success'].replace('Z', '+00:00')) >= started
@@ -252,6 +263,70 @@ def health(name, port, observe_seconds=660, quick=False):
             raise RuntimeError('No usable live snapshot became available within the readiness window.')
         time.sleep(5)
 
+def inventory():
+    base = ROOT/'backups'
+    if base.is_dir() and not base.is_symlink():
+        for path in sorted(base.iterdir(), reverse=True):
+            if path.is_symlink() or not path.is_dir() or not re.fullmatch(r'\d{8}T\d{6}Z', path.name):
+                continue
+            size = sum(p.stat().st_size for p in path.iterdir() if p.is_file() and not p.is_symlink())
+            print(f'Backup {path.name} UTC  {size/1048576:.1f} MiB')
+    names = docker('ps','-a','--format','{{.Names}}',capture=True).splitlines()
+    ids = set()
+    for name in names:
+        obj = inspect(name)
+        ids.add(obj['Image'])
+        if re.fullmatch(r'fuelscope(?:-(?:rollback|failed)-\d{8}T\d{6}Z)?', name):
+            print(name, obj['State']['Status'], obj['Image'][:19])
+    rows = docker('image','ls','--no-trunc','--format','{{.Repository}}:{{.Tag}}\t{{.ID}}\t{{.Size}}',capture=True)
+    for row in rows.splitlines():
+        tag, image, size = row.split('\t')
+        if re.fullmatch(r'fuelscope:release-\d{8}T\d{6}Z',tag) and image not in ids:
+            print('Unreferenced release (review only)',tag,size)
+    print('Free disk MiB:',shutil.disk_usage(ROOT).free//1048576)
+
+
+def check_owner(name, obj):
+    """Never start a collector against a missing, shadowed or replacement data directory."""
+    env = dict(item.split('=',1) for item in obj['Config']['Env'] if '=' in item)
+    directory = env.get('DATA_DIR','/app/data')
+    mounts = [m for m in obj['Mounts'] if m.get('Name')=='fuelscope-data']
+    if (obj.get('Name') != '/'+name or len(mounts)!=1 or mounts[0].get('Type')!='volume'
+            or not mounts[0].get('RW') or mounts[0]['Destination']!=directory
+            or any(m['Destination'].startswith(directory.rstrip('/')+'/') for m in obj['Mounts'])
+            or env.get('FUEL_MODE')!='live' or env.get('SYNC_ENABLED','true').lower() not in ('true','1','yes','on')):
+        raise RuntimeError('Expected a live FuelScope collector and writable fuelscope-data mount. Nothing started.')
+    source = docker('volume','inspect','--format','{{.Mountpoint}}','fuelscope-data',capture=True).strip()
+    db = Path(source)/'live.sqlite3'
+    if not source or mounts[0]['Source']!=source or db.is_symlink() or not db.is_file():
+        raise RuntimeError('Existing volume or live database could not be verified. Nothing started.')
+    with db.open('rb') as stream:
+        if stream.read(16)!=b'SQLite format 3\0':
+            raise RuntimeError('Live database header missing. Nothing started.')
+    ports = [int(p.split('/')[0]) for p in obj['HostConfig']['PortBindings'] if p.endswith('/tcp')]
+    if len(ports)!=1:
+        raise RuntimeError('Unexpected backend port configuration.')
+    return ports[0]
+
+
+def exclusive(allowed=None):
+    rows = docker('ps','--filter','volume=fuelscope-data','--format','{{.Names}}',capture=True).splitlines()
+    names = docker('ps','--format','{{.Names}}',capture=True).splitlines()
+    if any(n!=allowed for n in rows+ [n for n in names if n.startswith('fuelscope')]):
+        raise RuntimeError('Another FuelScope container or data volume user is running. Resolve the conflict first.')
+
+
+def recover():
+    obj = inspect('fuelscope')
+    port = check_owner('fuelscope', obj)
+    if obj['State'].get('Status')!='exited' or obj['State']['Running']:
+        raise RuntimeError('Recovery only starts an existing exited container. See diagnostics.')
+    exclusive()
+    docker('start',obj['Id'])
+    state = health('fuelscope', port, observe_seconds=60, quick=True)
+    print('Existing backend started. Readiness:',state)
+
+
 def rollback(record):
     record = Path(record)
     if record.is_symlink() or record.parent.is_symlink() or record.resolve().parent.parent != (ROOT/'backups').resolve() or record.name != 'deployment.json':
@@ -263,12 +338,26 @@ def rollback(record):
     previous = inspect(old)  # Fail before touching the running service if rollback is absent.
     if previous['State']['Running'] or not any(m.get('Name') == 'fuelscope-data' for m in previous['Mounts']):
         raise RuntimeError('Rollback requires a stopped FuelScope container on the existing data volume.')
-    docker('stop', '--time', '60', name)
-    docker('rm', name)  # No -v; the named database volume is never removed.
+    port = check_owner(old,previous)
+    docker('image','inspect',previous['Image'],capture=True)
+    if not (record.parent/'live.sqlite3').is_file() or not verify_backup(record.parent):
+        raise RuntimeError('Backup integrity check failed. No containers changed.')
+    exclusive(name)
+    names = docker('ps','-a','--format','{{.Names}}',capture=True).splitlines()
+    failed = 'fuelscope-failed-'+record.parent.name
+    if name in names:
+        current = inspect(name)
+        check_owner(name,current)
+        if current['Config']['Image'] != info['image'] or failed in names:
+            raise RuntimeError('Manifest does not match the replacement or a previous recovery exists.')
+        docker('stop', '--time', '60', name)
+        docker('update','--restart','no',name)
+        docker('rename',name,failed)
+    exclusive()
     docker('rename', old, name)
     docker('update', '--restart', info['restart'], name)
     docker('start', name)
-    health(name, info['port'])
+    health(name, port)
     print('Previous image restored; existing database/history retained.')
 
 def stop_for_recovery(name):
@@ -293,6 +382,7 @@ def restore_previous(name, old, policy, created, renamed):
     if renamed:
         docker('rename', old, name)
     docker('update', '--restart', policy, name)
+    exclusive()
     docker('start', name)
     if not inspect(name)['State']['Running']:
         raise RuntimeError('Previous container was restored but is not running. Inspect its state before retrying.')
@@ -305,6 +395,8 @@ def update(quick=False):
     data = [m for m in original['Mounts'] if m.get('Name') == 'fuelscope-data']
     if len(data) != 1 or not original['State']['Running']:
         raise RuntimeError('Expected a running fuelscope container with the existing fuelscope-data volume.')
+    check_owner(name,original)
+    exclusive(name)
     if shutil.disk_usage(ROOT).free < 1024**3:
         raise RuntimeError('Less than 1 GiB free in the checkout filesystem. Review disk usage before building or backing up.')
     if host.get('NetworkMode') not in ('default', 'bridge'):
@@ -344,6 +436,8 @@ assert count, 'No SQLite database found in the expected volume'
     docker('exec', name, 'python', '-c', cleanup)
     for path in backup.iterdir():
         if path.is_file(): os.chmod(path, 0o600)
+    if not (backup/'live.sqlite3').is_file() or not verify_backup(backup):
+        raise RuntimeError('Copied backup failed integrity verification. Existing backend left running.')
     policy = restart_option(host.get('RestartPolicy', {}))
     record = backup/'deployment.json'
     record.write_text(json.dumps({'container':name,'rollback':old,'restart':policy,'port':port,'image':image}, indent=2))
@@ -381,6 +475,9 @@ assert count, 'No SQLite database found in the expected volume'
             raise RuntimeError('Multi-part entrypoint requires a manual reviewed update; nothing stopped.')
         if entrypoint: args += ['--entrypoint',entrypoint[0]]
         args += [image]+(config.get('Cmd') or [])
+        exclusive(name)
+        if inspect(name)['Id'] != original['Id']:
+            raise RuntimeError('Active container changed during backup.')
         created=False
         renamed=False
         try:
@@ -388,6 +485,7 @@ assert count, 'No SQLite database found in the expected volume'
             docker('update','--restart','no',name)
             docker('rename',name,old);renamed=True
             docker(*args, capture=True);created=True
+            exclusive()
             docker('start',name)
             verification = health(name,port,observe_seconds=60,quick=True) if quick else health(name,port)
         except BaseException:
@@ -409,31 +507,42 @@ assert count, 'No SQLite database found in the expected volume'
     print('Update running; verification='+str(verification)+'. Backup and rollback metadata: '+str(record))
     print('Rollback: sudo python3 scripts/update_oracle.py --rollback '+str(record))
     print('Previous container is stopped with automatic restart disabled. No simultaneous collectors.')
-    # Only completed deployments participate in automatic retention. Keep failed and
-    # legacy backups for manual review. Cleanup failure must not undo a healthy update.
+    # Cleanup is always separate and requires explicit operator confirmation.
     try:
         metadata = json.loads(record.read_text())
         metadata['healthy'] = True
         metadata['verification'] = verification
         record.write_text(json.dumps(metadata, indent=2))
-        retain_recovery_points(report_only=False)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
-        print('Running deployment retained. Retention skipped or incomplete; review backups manually.')
+        print('Running deployment retained. Manifest incomplete. Review the backup manually.')
 
 if __name__ == '__main__':
-    parser=argparse.ArgumentParser(description=__doc__)
+    parser=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
     actions=parser.add_mutually_exclusive_group()
+    actions.add_argument('--recover',action='store_true')
+    actions.add_argument('--inventory',action='store_true')
+    parser.add_argument('--keep-releases', type=int, default=3)
+    parser.add_argument('--keep-archives', type=int, default=7)
+    parser.add_argument('--keep-days', type=int, default=30)
     actions.add_argument('--rollback',metavar='DEPLOYMENT_JSON')
     actions.add_argument('--backup-retention-report',action='store_true',help='Dry-run integrity checks and obsolete rollback/container/image/archive report; no deployment.')
     actions.add_argument('--prune-backups',action='store_true',help='Apply bounded recovery-point retention without deploying; never removes the data volume.')
     actions.add_argument('--quick',action='store_true',help='Verify startup and retained data without requiring a fresh collection.')
     options=parser.parse_args()
+    retention = options.backup_retention_report or options.prune_backups
+    if not retention and any(arg.startswith('--keep-') for arg in sys.argv):
+        parser.error('Retention settings require a preview or cleanup action.')
     os.umask(0o077)
     try:
         with maintenance_lock():
             if options.rollback: rollback(options.rollback)
-            elif options.backup_retention_report: retain_recovery_points(report_only=True)
-            elif options.prune_backups: retain_recovery_points(report_only=False)
+            elif options.recover: recover()
+            elif options.inventory: inventory()
+            elif retention:
+                policy = dict(releases=options.keep_releases, archives=options.keep_archives, days=options.keep_days)
+                retain_recovery_points(report_only=True, **policy)
+                if options.prune_backups and input('Type DELETE to apply this retention policy: ')=='DELETE':
+                    retain_recovery_points(report_only=False, **policy)
             else: update(quick=True) if options.quick else update()
     except (subprocess.SubprocessError, RuntimeError, OSError, ValueError, KeyError, TypeError) as error:
         # CalledProcessError may contain env-bearing command details: never print it.

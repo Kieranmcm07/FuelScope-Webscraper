@@ -1,5 +1,28 @@
 # FuelScope maintenance
 
+## Windows operator menu
+
+Use `maintenance.bat` from the reviewed checkout with Python 3, Windows OpenSSH, a trusted host already in known_hosts and an existing SSH configuration. Supply your SSH alias (or user@host) and the existing checkout directory on Oracle. The directory can be absolute or relative to the remote home directory, without spaces. Optionally set `FUELSCOPE_SSH_HOST` and `FUELSCOPE_SSH_DIR` locally. Keep keys outside the project. Verify the server fingerprint independently before first use. The menu never provisions a server or pushes code.
+
+- 2 checks health. 6 also lists releases. 7 lists disk, timestamped backups, rollback containers and unreferenced release tags. 8 previews cleanup with integrity checks, which can take time. None changes releases.
+- 3 runs a fast-forward pull on Oracle. First review what is on the remote branch. Use this before running newly released scripts. If Git reports failure, inspect the checkout privately. Never force a reset. Do not sync during a deployment.
+- 5 starts only the existing exited service by container ID. 1 builds and switches with a short startup check. 4 also observes normal collection. 9 is optional cleanup. Each change requires YES. Cleanup additionally requires DELETE on Oracle. Confirm only after checking inventory, preview, free space and an independent backup.
+- Use the same checkout for all operations. The updater uses a Linux lock and checks running FuelScope names and volume use. Other operators must not issue manual Docker commands concurrently.
+
+### Stopped service and interrupted switches
+
+The December incident established a clean exit code, a retained 8,171-station snapshot and a later empty upstream page. It did not establish why the process stopped or whether the incidents were related. Check health and the restart policy first. Preserve timestamps and locally review relevant service events before any restart. Do not share logs or full Docker inspect dumps.
+
+```bash
+sudo python3 scripts/update_oracle.py --inventory
+sudo python3 scripts/update_oracle.py --recover
+sudo python3 scripts/server_health.py
+```
+
+Only run recovery with approval and an **exited** canonical container. It checks live mode, the writable named volume, data path, Docker mountpoint, SQLite header, competing processes visible through Docker and one TCP port. It starts the existing ID and checks database, collector and snapshot readiness. A quick check can report retained data. Check again after the scheduled collection. A host without the expected local Docker volume layout or explicit live configuration needs review. Never create an empty replacement volume. A build failure leaves the running backend alone. After a failed switch check health even if automatic restart succeeded. If the canonical name is missing, use the exact matching manifest procedure below after review. If the process stopped between operations and restart policy is disabled, investigate before any further deployment.
+
+
+
 This release keeps Cloudflare Pages, the existing Oracle VM, `fuelscope`,
 `fuelscope-data`, Nginx, HTTPS and Brevo. It adds no services or dependencies.
 The Oracle application runs independently of your PC. Availability still depends
@@ -20,7 +43,7 @@ The read-only health command makes one request to your cached backend, reads
 aggregate database counts and checks the public TLS certificate. It never requests
 Fuel Finder data, sends email or prints credentials, recipients or tokens. Exit 0
 means the checks passed; exit 2 means review is required (including low disk space,
-certificate expiry within 14 days, stale data or a missing automatic restart policy).
+certificate expiry within 24 hours or evidence of renewal failure, stale data or a missing automatic restart policy).
 `--https-url https://your-existing-host` selects a different existing public host.
 Do not add `curl -k` or otherwise bypass certificate validation.
 
@@ -94,7 +117,7 @@ sudo python3 scripts/update_oracle.py --backup-retention-report
 sudo python3 scripts/update_oracle.py --prune-backups
 ```
 
-Automatic retention also runs after successful application readiness:
+Retention is operator-only. No deployment automatically prunes releases or archives. The apply command repeats the preview and requires DELETE. Use the same optional `--keep-releases 5 --keep-archives 10 --keep-days 45` on both commands to raise the defaults. Values below 3, 7 and 30 respectively are refused. The latest fully verified manifest and associated retained release receive extra protection when identifiable. Unreferenced tags without a matching verified obsolete rollback are inventory-only.
 
 - Keep at least the newest **three usable, integrity-checked rollback containers**.
 - Keep every recognized rollback point and archive **30 days old or newer**.
@@ -111,7 +134,7 @@ Automatic retention also runs after successful application readiness:
 - Report free disk, observed reclaimed space and remaining archive storage. A dry run
   reclaims nothing. Image sharing and other processes affect observed free space.
 
-These rules bound normal successful deployment accumulation by time/count, not a
+When applied, these rules bound normal successful deployment accumulation by time/count, not a
 hard byte quota. Failed/legacy archives, unresolved cleanup failures, unrelated
 resources and older unlabelled images require review. Do not delete them blindly.
 With infrequent releases, the seven-archive/three-point floor can retain personal
@@ -130,8 +153,7 @@ sudo python3 scripts/server_health.py
 Replace `SELECTED_TIMESTAMP`; it is not a real backup name. Code rollback keeps the
 current volume/history. After SIGKILL, power loss or a failed recovery command,
 first list container names/states. Never start two collectors. If `fuelscope` is
-absent and the selected rollback container is stopped, rename that exact retained
-container to `fuelscope`, restore its recorded restart policy and start it. If an
+absent and the selected rollback container is stopped, the reviewed rollback command can restore the name and policy. When a replacement exists, it must match the manifest. It is parked with restart disabled. If an
 unexpected container already occupies the name, investigate before removing it.
 
 ## Database retention
@@ -242,7 +264,7 @@ On Windows, before sharing source:
 & .venv/Scripts/python.exe scripts/export_project.py FuelScope-source.zip
 ```
 
-The exporter includes only Git-tracked safe source paths, rejects symlinks and obvious
+Alternatively run `export-review.bat` after setup. It generates a new review ZIP with a random suffix. The exporter includes only Git-tracked safe source paths, rejects symlinks and obvious
 populated configuration, and refuses to overwrite an existing ZIP. Review/commit new
 source before exporting; untracked work is intentionally omitted. Git ignores do not
 protect an ordinary Explorer ZIP of the whole folder. Exports contain no dependencies:
@@ -259,19 +281,23 @@ sudo systemctl status docker nginx --no-pager
 sudo docker inspect --format '{{.HostConfig.RestartPolicy.Name}}' fuelscope
 sudo nginx -t
 systemctl list-timers --all '*certbot*'
-sudo certbot certificates
-# A staging renewal test, not read-only: run during a maintenance window.
-sudo certbot renew --dry-run
+sudo /opt/certbot/bin/certbot certificates
+# A staging renewal test, not read-only: run during a separately approved maintenance window.
+sudo /opt/certbot/bin/certbot renew --dry-run
 ```
 
 The existing container should use `unless-stopped` or `always`; deployment preserves
-the policy. A deliberately stopped container may need `sudo docker start fuelscope`
+the policy. A deliberately stopped container may need the guarded recovery command
 after reboot. Never start a retained rollback container alongside it. Review disabled
 Docker/Nginx startup and configure it deliberately if necessary. This development
 session did not inspect or modify the VM, Nginx config, timers or certificate hooks.
 Certbot installation methods differ (systemd timer, snap timer or cron); verify the
 installed method and Nginx renewal/reload hook. See the [official Certbot renewal
 guide](https://eff-certbot.readthedocs.io/en/stable/using.html#renewing-certificates).
+
+The owner verified the six-hour cron schedule, Nginx reload deploy hook, webroot `/var/www/html` and `/etc/letsencrypt/renewal/132.145.21.179.conf`. A systemd timer might therefore be absent. The public TLS check uses trust validation. For this [short-lived IP certificate](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability), more than 84 hours left is valid, 24–84 hours is the monitoring window, and 24 hours or less needs prompt attention. These are local alert thresholds. The script distinguishes expiry from validation or connectivity failure. It checks a bounded tail of the current Certbot log for host-specific failures/successes in the last 24 hours. Unknown evidence cannot confirm cron success. Check cron and the log privately if time keeps falling. Never paste private keys.
+
+For a future Python compatibility warning, record `/opt/certbot/bin/python --version` and `/opt/certbot/bin/certbot --version`. Before support ends, plan a separate approved change. Test a parallel virtual environment using a supported Python and compatible Certbot/plugins, back up configuration privately, validate a staging renewal and Nginx reload, then switch the cron executable only with approval. Retain the previous environment for rollback. Avoid changing system Python or upgrading the OS during application maintenance.
 
 Brevo's existing enabled flag, key, sender, signed tokens and rolling daily limit
 (normally 90) are preserved. HTTP 429 waits an hour; uncertain sends are not replayed

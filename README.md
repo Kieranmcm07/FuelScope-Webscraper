@@ -2,7 +2,9 @@
 
 A free UK fuel price comparison service built with FastAPI, SQLite, React, Vite, TypeScript, Tailwind CSS, Leaflet and OpenStreetMap. Map-first search, blue branding, light and dark themes, no advertisements or account required.
 
-## Production maintenance (7 December 2026)
+## Production maintenance
+
+Windows operators can use `maintenance.bat` with a trusted SSH alias. Use `export-review.bat` for tracked-source reviews. See [operator instructions](docs/MAINTENANCE.md), [security scope](docs/SECURITY.md) and [the mobile architecture note](docs/MOBILE_PREPARATION.md).
 
 See [MAINTENANCE.md](docs/MAINTENANCE.md) for safe source exports, credential checks,
 bounded rollback retention, database housekeeping, server health, HTTPS verification

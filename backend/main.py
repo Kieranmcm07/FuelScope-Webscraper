@@ -6,7 +6,8 @@ import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
 
 from .config import ROOT, Settings
 from .database import Database
@@ -19,6 +20,25 @@ from .heatmap import PriceGrid
 from .journey import JourneyIndex
 from .statistics import UKStatistics
 from .email_alerts import EmailSettings, EmailAlerts, BrevoDelivery, router as email_router
+
+
+class EmailBodyLimit:
+    """Bound JSON before parsing, including when the client streams the request."""
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope['type']!='http' or scope['method']!='POST' or not scope['path'].startswith('/api/email/'):
+            return await self.app(scope,receive,send)
+        remaining = 8192
+        async def limited():
+            nonlocal remaining
+            event = await receive()
+            remaining -= len(event.get('body',b''))
+            if remaining < 0:
+                raise HTTPException(413,'Request too large.')
+            return event
+        await self.app(scope,limited,send)
 
 
 def create_app(settings=None, email_settings=None):
@@ -62,6 +82,13 @@ def create_app(settings=None, email_settings=None):
 
     app = FastAPI(title='FuelScope', version='1.0.0', lifespan=lifespan)
     app.include_router(email_router)
+    app.add_middleware(EmailBodyLimit)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_input(request, exc):
+        # Validation errors may contain submitted addresses, tokens or entire bodies.
+        return JSONResponse({'detail':'Check the supplied fields and try again.'},status_code=422)
+
     if settings.cors_origins:
         from .cors import ScopedCORS
         app.add_middleware(ScopedCORS, origins=list(settings.cors_origins))
@@ -71,6 +98,8 @@ def create_app(settings=None, email_settings=None):
         response = await call_next(request)
         if request.url.path.startswith('/api/'):
             response.headers['Cache-Control'] = 'no-store'
+            response.headers['Content-Security-Policy'] = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        response.headers['X-Frame-Options'] = 'DENY'
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
         return response

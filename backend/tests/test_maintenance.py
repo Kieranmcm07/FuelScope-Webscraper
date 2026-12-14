@@ -76,7 +76,7 @@ def test_readiness_separates_retained_fresh_collector_and_failure():
 @pytest.mark.parametrize('collector,expected', [(True,'retained'),(False,None)])
 def test_bounded_health_outage_does_not_rollback_cached_service(monkeypatch, collector, expected):
     monkeypatch.setattr(update,'inspect',lambda n:{'State':{'StartedAt':'2026-12-07T00:00:00Z'}})
-    status={'mode':'live','collector_active':collector,'last_success':'2026-12-06T23:59:00Z','station_count':5}
+    status={'mode':'live','database_available':True,'collector_active':collector,'last_success':'2026-12-06T23:59:00Z','station_count':5}
     monkeypatch.setattr(update,'docker',lambda *a,**k:json.dumps(status))
     ticks=iter([0,0,700]);monkeypatch.setattr(update.time,'monotonic',lambda:next(ticks))
     monkeypatch.setattr(update.time,'sleep',lambda n:None)
@@ -149,12 +149,14 @@ def test_export_rejects_sensitive_paths_and_populated_examples():
     try:
         from export_project import safe_path
         from security_check import suspicious
-        for path in ('.env','backend/.env.production','key.pem','data/live.sqlite3-wal','backups/a/deployment.json','frontend/node_modules/x.js','id_ed25519','oauth-response.json'):
+        for path in ('auth.json','my-car.gpx','fuelscope-personal-2026-01-01.json','.npmrc','private/key','user.ppk','trip.csv','session.har','tmp/foo.py','../a','C:/x','cache.db3','.env','backend/.env.production','key.pem','data/live.sqlite3-wal','backups/a/deployment.json','frontend/node_modules/x.js','id_ed25519','oauth-response.json'):
             assert not safe_path(path)
         assert safe_path('.env.example') and safe_path('frontend/src/App.tsx')
         assert not suspicious(b'FUEL_FINDER_CLIENT_SECRET=\nREFRESH_SECONDS=300')
         assert suspicious(b'FUEL_FINDER_CLIENT_SECRET=sentinel-test-only')
-        assert suspicious(b'-----BEGIN PRIVATE KEY-----')
+        assert suspicious(b'export SMTP_PASSWORD=fixture')
+        assert suspicious(b'  "refresh_token": "fixture"')
+        assert suspicious(b'-----BEGIN '+b'PRIVATE KEY-----')
     finally:
         sys.path.pop(0)
 
@@ -168,7 +170,9 @@ def test_actual_export_excludes_private_files_and_refuses_overwrite(tmp_path,mon
         (tmp_path/'.env').write_text('PRIVATE_TEST_FIXTURE=not-a-real-secret')
         (tmp_path/'.env.example').write_text('FUEL_FINDER_CLIENT_SECRET=\n')
         monkeypatch.setattr(export,'ROOT',tmp_path)
-        monkeypatch.setattr(export.subprocess,'check_output',lambda *a,**k:b'README.md\0.env\0.env.example\0')
+        monkeypatch.setattr(export.subprocess,'check_output',lambda *a,**k:b'README.md\0.env\0.env.example\0token.json\0auth.ppk\0refuels.csv\0user.gpx\0secret.sqlite3\0')
+        for item in ('token.json','auth.ppk','refuels.csv','user.gpx','secret.sqlite3'):
+            (tmp_path/item).write_text('not for export')
         destination=tmp_path/'source.zip';export.export(destination)
         with zipfile.ZipFile(destination) as z:assert set(z.namelist())=={'README.md','.env.example'}
         with pytest.raises(FileExistsError):export.export(destination)
@@ -243,10 +247,24 @@ def test_health_report_filters_private_fields_and_never_changes_docker(tmp_path,
             return '{"8000/tcp":[]}'
         compile(args[-1],'<health helper>','exec')
         if 'urllib.request' in args[-1]:
-            return json.dumps({'mode':'live','collector_active':True,'last_success':'2026-12-07T00:00:00Z','stale':False,'error':'private-sentinel','recent_failures':0})
+            return json.dumps({'mode':'live','collector_active':True,'database_available':True,'station_count':1,'last_success':'2026-12-07T00:00:00Z','stale':False,'error':'private-sentinel','recent_failures':0})
         return '{"database_mib":1,"email_queue_counts":[["accepted",1]]}'
     monkeypatch.setattr(module,'docker',docker)
     assert module.report('https://example.org')==0
     output=capsys.readouterr().out
     assert 'private-sentinel' not in output and 'database_mib' in output
     assert len(calls)==5
+
+
+def test_protect_last_full_release_after_quick_updates(tmp_path,monkeypatch):
+    containers,calls=recovery_fixture(tmp_path,monkeypatch)
+    path=tmp_path/'backups'/'20260102T000000Z'/'deployment.json'
+    data=json.loads(path.read_text())
+    data['verification']='verified'
+    path.write_text(json.dumps(data))
+    # Model the previous build being held by the next deployment's rollback.
+    next_old='fuelscope-rollback-20260103T000000Z'
+    containers[next_old]['Config']['Image']=data['image']
+    removed=update.retain_recovery_points(now=dt.datetime(2026,5,1,tzinfo=dt.timezone.utc))
+    assert removed and data['rollback'] not in removed and next_old not in removed
+    assert not any(c[0]=='rm' for c in calls)

@@ -1,6 +1,6 @@
 # Verified Fuel Finder integration
 
-Official documents retrieved on 24 November 2026 and reverified on 29 November 2026. Both OpenAPI snapshots remain byte-identical to the current published versions:
+Official documents retrieved on 24 November 2026 and reverified on 29 November 2026. The local access-token reference now uses placeholders for credential-like examples. It is not a byte-for-byte copy of the upstream document.
 
 - [GOV.UK access guidance](https://www.gov.uk/guidance/access-the-latest-fuel-prices-and-forecourt-data-via-api-or-email)
 - [Public API overview](https://www.developer.fuel-finder.service.gov.uk/fuel-finder/public-api)
@@ -50,3 +50,13 @@ OpenStreetMap uses the [documented HTTPS tile URL](https://operations.osmfoundat
 ## Verification boundary
 
 On 29 November 2026, the configured production credentials successfully authenticated and completed a full pull: **8,165 stations, 37 requests, 41.449 seconds**, with one request at a time. The existing SQLite database was backed up first. Offline tests cover failed/throttled requests and recovery without deliberately provoking production throttling. This verifies one successful pull, not sustained 24-hour polling or guaranteed compliance. Full policy/licensing provenance and outstanding public-release concerns are in [COMPLIANCE.md](COMPLIANCE.md).
+
+## FuelScope client boundary
+
+Only the server communicates with the government feed. Web and future mobile clients should use the public FuelScope API. Use the generated FastAPI schema from a local demo instance to check field names and bounds before each release.
+
+- GET /api/status describes collector state, last successful snapshot, stale flag and next scheduled check. HTTP success alone does not establish price freshness.
+- GET /api/search uses a UK place or postcode. GET /api/stations uses a centre and radius or saved IDs. Keep distance and price sorts distinct. GET /api/browse serves viewport stations or clusters. GET /api/stations/{station_id}/history returns available observations.
+- GET /api/statistics/uk accepts the compact board or market view. GET /api/heatmap and /api/heatmap/stations serve cells and matching paginated station rows. Reopen a changed snapshot on 409.
+- GET /api/journey/stations provides a fuel-specific index. Match imported tracks on-device. No automatic routing provider is enabled.
+- Only email operations accept JSON POST. Subscribe, verify and unsubscribe bodies are capped at 8 KiB. Treat 413 as oversized and 422 as invalid fields. Keep tokens out of URLs sent to the API, diagnostics and analytics. Honour throttling and preserve stale labels during outages.

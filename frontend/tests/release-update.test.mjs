@@ -29,3 +29,12 @@ test('frontend configuration rejects accidentally public secrets without printin
  try{process.env[key]='sentinel-private-test';assert.throws(()=>config({mode:'test',command:'build'}),error=>error.message.includes('backend-only')&&!error.message.includes('sentinel-private-test'));}
  finally{if(old===undefined)delete process.env[key];else process.env[key]=old;}
 });
+
+test('the public sitemap contains only the canonical home page and About uses the generated build',()=>{
+ const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
+ const home=source('index.html').match(/rel="canonical" href="([^"]+)"/)[1];
+ assert.deepEqual([...source('public/sitemap.xml').matchAll(/<loc>([^<]+)/g)].map(m=>m[1]),[home]);
+ assert.ok(source('public/robots.txt').includes('Sitemap: '+home+'sitemap.xml'));
+ assert.match(source('src/components/About.tsx'),/release\.id/);
+ assert.match(source('src/main.tsx'),/updateViaCache:'none'/);
+});

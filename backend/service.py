@@ -49,8 +49,16 @@ class SyncService:
             self.last_attempt = utcnow()
             self.refreshing = True
             self.next_refresh = None
-            self._publish()
-            run_id = self.db.start_run(self.last_attempt)
+            try:
+                self._publish()
+                run_id = self.db.start_run(self.last_attempt)
+            except Exception:
+                self.refreshing = False
+                self.failures += 1
+                self.error = 'Local collection setup failed. Previous prices retained.'
+                self.next_refresh = (datetime.now(timezone.utc)+timedelta(seconds=self.settings.refresh_seconds)).isoformat()
+                self._publish()
+                raise
             requests_before = self.provider.request_count
             outcome, station_count, cooldown = 'validation_error', None, None
             try:
@@ -134,8 +142,7 @@ class SyncService:
             lock.release()
 
     def status(self):
-        last = self.db.meta('last_success')
-        shared = json.loads(self.db.meta('sync_state') or '{}')
+        last, shared, count = self.db.collection_status()
         now = datetime.now(timezone.utc)
         age = (now-datetime.fromisoformat(last)).total_seconds() if last else None
         # A poll at the cadence boundary must not announce an outage during the
@@ -148,7 +155,7 @@ class SyncService:
         if not self.settings.sync_enabled:
             state = 'disabled'
         return {'mode': self.settings.mode, 'last_success': last,
-                'database_available': True, 'station_count': len(self.db.stations()),
+                'database_available': True, 'station_count': count,
                 'recent_failures': shared.get('failures', 0),
                 'next_refresh': shared.get('next_refresh'), 'last_attempt': shared.get('last_attempt'),
                 'refreshing': self.refreshing or active_attempt, 'collector_active': self.worker_active,

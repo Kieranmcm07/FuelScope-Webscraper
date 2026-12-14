@@ -68,7 +68,17 @@ class Database:
             row = db.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
         return row[0] if row else None
 
+    def collection_status(self):
+        # One SQLite read snapshot, without decoding every station for a health poll.
+        with self.connect() as db:
+            db.execute('BEGIN')
+            meta = dict(db.execute("SELECT key,value FROM meta WHERE key IN ('last_success','sync_state')"))
+            count = db.execute('SELECT count(*) FROM stations').fetchone()[0]
+            return meta.get('last_success'), json.loads(meta.get('sync_state','{}')), count
+
     def snapshot(self, stations: list[Station], observed_at=None):
+        if not stations or not any(s.prices for s in stations):
+            raise ValueError('Refusing to replace the snapshot without any priced stations.')
         observed_at = observed_at or utcnow()
         with self.connect() as db:
             db.execute("DELETE FROM stations")
@@ -134,7 +144,17 @@ class Database:
     def search(self, lat, lon, radius, fuel, sort, ids=None, with_scope=False):
         found = []
         scope = {'in_area': 0, 'excluded_closed': 0, 'excluded_without_price': 0, 'older_price_count': 0}
+        # UK search centres are 49–61° N, radius <=50 miles. A spherical cap
+        # cannot extend farther than these angles. Keep the exact distance test.
+        bounded = ids is None and lat is not None and lon is not None and 49<=lat<=61 and 0<=radius<=50
+        if bounded:
+            angle = radius / 3958.7613
+            dy = math.degrees(angle) + 1e-9
+            dx = math.degrees(math.asin(math.sin(angle)/math.cos(math.radians(lat)))) + 1e-9
+        now = datetime.now(timezone.utc)
         for station in self.stations():
+            if bounded and (abs(station['latitude']-lat)>dy or abs(station['longitude']-lon)>dx):
+                continue
             if ids is not None and station['id'] not in ids:
                 continue
             distance = distance_miles(lat, lon, station['latitude'], station['longitude']) if lat is not None and lon is not None else None
@@ -148,7 +168,7 @@ class Database:
             if not price:
                 scope['excluded_without_price'] += 1
                 continue
-            age = datetime.now(timezone.utc) - datetime.fromisoformat(price['updated_at'].replace('Z', '+00:00'))
+            age = now - datetime.fromisoformat(price['updated_at'].replace('Z', '+00:00'))
             scope['older_price_count'] += int(age.total_seconds() > 86400)
             found.append({**station, 'distance': distance, **price})
         sort = sort if lat is not None and lon is not None else 'price'

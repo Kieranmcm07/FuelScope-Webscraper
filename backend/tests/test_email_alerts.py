@@ -144,3 +144,16 @@ def test_scheduled_snapshot_uses_same_rule_observation_only_once(tmp_path):
         assert len(rows) == 1
         assert 'Station price about 7 days earlier: 145' in rows[0][0]
         assert 'station=one&fuel=E10' in rows[0][0]
+
+
+def test_email_payload_limit_and_private_validation_errors(tmp_path):
+    settings=Settings(mode='demo',sync_enabled=False,data_dir=tmp_path)
+    with TestClient(create_app(settings,email_settings=EmailSettings())) as client:
+        for path in ('verify','unsubscribe','subscribe'):
+            invalid=client.post('/api/email/'+path,json={'token':'private-marker','email':'private-marker'})
+            assert invalid.status_code==422 and 'private-marker' not in invalid.text
+            response=client.post('/api/email/'+path,content=iter([b' '*6000,b' '*3000]),headers={'Content-Type':'application/json'})
+            assert response.status_code==413
+            assert response.headers['cache-control']=='no-store'
+            assert response.headers['x-frame-options']=='DENY'
+            assert "frame-ancestors 'none'" in response.headers['content-security-policy']
