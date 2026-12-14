@@ -15,6 +15,7 @@ from .geocoding import Geocoder
 from .models import Fuel
 from .service import SyncService
 from .browsing import viewport_result
+from .heatmap import PriceGrid
 from .statistics import UKStatistics
 from .email_alerts import EmailSettings, EmailAlerts, BrevoDelivery, router as email_router
 
@@ -32,6 +33,7 @@ def create_app(settings=None, email_settings=None):
             service = SyncService(db, settings, client)
             app.state.db, app.state.service = db, service
             app.state.statistics = UKStatistics(db)
+            app.state.heatmap = PriceGrid(db)
             app.state.geocoder = Geocoder(db, settings, client)
             app.state.email_config, app.state.fuel_mode = email_settings, settings.mode
             app.state.email_alerts = EmailAlerts(db, email_settings, BrevoDelivery(client, email_settings))
@@ -95,6 +97,32 @@ def create_app(settings=None, email_settings=None):
                 'attribution': 'Source: UK Government Fuel Finder. Contains public sector information licensed under the Open Government Licence v3.0.',
                 'licence_url': 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/',
                 'discrepancy_url': 'https://www.fuel-finder.service.gov.uk/motorist/price-report'}
+
+    @app.get('/api/heatmap')
+    def heatmap(south: float = Query(48, ge=48, le=63), west: float = Query(-13, ge=-13, le=6),
+                north: float = Query(63, ge=48, le=63), east: float = Query(6, ge=-13, le=6),
+                zoom: int = Query(5, ge=4, le=19), fuel: Fuel = 'E10'):
+        if south >= north or west >= east:
+            raise HTTPException(422, 'Invalid map bounds.')
+        # Status can change even when prices are retained. Retry a publication race once.
+        for _ in range(2):
+            view = app.state.heatmap.view(fuel, south, west, north, east, zoom)
+            status = app.state.service.status()
+            if view['last_success'] == status['last_success']:
+                return {**view, 'mode': status['mode'], 'stale': status['stale'],
+                        'retained': bool(status['error'] or status['recent_failures'])}
+        raise HTTPException(503, 'Price snapshot changed. Please retry.')
+
+    @app.get('/api/heatmap/stations')
+    def heatmap_stations(fuel: Fuel, level: int = Query(..., ge=6, le=15),
+                         x: int = Query(..., ge=0, le=32767), y: int = Query(..., ge=0, le=32767),
+                         revision: str = Query(..., min_length=1, max_length=64), offset: int = Query(0, ge=0, le=100000)):
+        if x >= 1 << level or y >= 1 << level:
+            raise HTTPException(422, 'Invalid cell.')
+        page = app.state.heatmap.page(fuel, level, x, y, revision, offset)
+        if page is None:
+            raise HTTPException(409, 'Prices have refreshed. Reopen this area.')
+        return page
 
     @app.get('/api/browse')
     def browse(south: float = Query(49, ge=48, le=63), west: float = Query(-9, ge=-13, le=6),

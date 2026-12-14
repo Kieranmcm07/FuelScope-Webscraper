@@ -1,3 +1,41 @@
+# Stage Seven · Interactive fuel price heatmap · 14 December 2026
+
+Select **Price heatmap** on the map. Tap a dot for area statistics or use the key for a keyboard-accessible list and exact band limits. **Inspect stations in this area** opens the contributing reports in price order, 30 at a time, with links to existing station details. Stations remains the default. Switching modes keeps the camera and fuel. The results sheet still follows normal search filters.
+
+## What the map measures
+
+- One current report per eligible non-closed station for the selected fuel, including unusual reports, using the same full snapshot and arithmetic mean as the UK board. No cluster minima, 80-row browse samples, interpolation or historical predictions.
+- Web Mercator grid cells follow zoom, capped at level 15 and coarsened when needed to keep at most 400 cells per response. One Canvas dot per occupied cell anchors at an observed station in view. The place name is a sample site. Statistics cover the whole cell even at viewport edges. No observations means no dot. Nearby dots can overlap, so the area list also exposes every returned cell.
+- Mean price determines colour. Thresholds are −4, −1, +1 and +4 p/l around the UK mean rounded to 0.1p/l. Each boundary starts the higher band. Grey means fewer than three reports. Coverage uses all non-closed stations in the cell as the denominator. The 50-litre comparison uses unrounded means and excludes travel. It is withheld for sparse, flagged, demo, retained, stale, failed-refresh and offline samples.
+- A six-entry in-memory cache is keyed by fuel and resolution and invalidated on a new successful collection. Status is checked separately against the revision. Failed collections keep the last valid prices. Inspection of an expired revision returns 409. The lazy client shares the existing viewport debounce and refresh clock, cancels superseded requests and removes the Canvas layer on exit.
+
+## Measurements and release checks
+
+Local Windows production builds with Node 22.23.5, gzip bytes per asset.
+
+| Asset | Before | After |
+|---|---:|---:|
+| Main JS | 167,317 | 167,652 |
+| Main CSS | 34,205 | 34,713 |
+| Heatmap JS / CSS, on demand | 0 | 3,802 / 709 |
+| Vector renderer | 299,586 | 299,585 |
+| Map worker | 163,620 | 163,620 |
+| Chart | 109,819 | 109,819 |
+| Journey Planner JS | 7,665 | 7,665 |
+
+Local synthetic benchmark with 8,171 in-memory stations and zoom 5 UK-wide bounds. Median grid view time was 11.56 ms across five cold builds and 1.36 ms across 25 cached reads, excluding SQLite, HTTP and status. The 104-cell test view compressed to 5,985 bytes. These figures do not measure production latency or phone frame rate.
+
+176 frontend and 93 backend tests passed. TypeScript and Vite build passed with the existing large-chunk advisory. The backend suite retains a Starlette test-client deprecation warning. Headless Brave rendered the production frontend with an isolated demo API and external requests blocked at 320, 360, 390, 412, 768 and 1366 px. Synthetic clicks checked lazy loading, simulated 404 recovery, marker positions, painted Canvas and dot selection, list and station details, E5 selection and layer cleanup. Real tiles, WebGL fallback, physical touch and installed PWA behaviour still need device checks.
+
+## Deployment and Samsung checklist
+
+1. Publish the Oracle backend first for the read-only /api/heatmap and /api/heatmap/stations endpoints. Use the existing updater. Verify a matching collection and UK mean against the board. No migration, new dependency, collector, credentials, infrastructure or running cost.
+2. Publish Cloudflare Pages next. An older backend leaves Stations usable and the heatmap offers Retry. No deployment was performed.
+3. Repeat the Stage Six checks below. In Samsung Chrome and the installed PWA, switch modes during a search, check Northern Ireland and coastal areas, pinch zoom, pan, rotate, resize the sheet and try the tools with both vector and raster styles. Check key visibility, keyboard list, sparse warnings and station reopening on AMOLED and Pearl.
+4. Switch all three fuels rapidly on a slow connection. Background, reconnect and confirm retained prices have a warning and no 50-litre estimate. Return to Stations and confirm the camera, fuel, prices, logos and controls.
+
+Stage Seven checkpoint. Next recommended work is real-device and live basemap validation.
+
 # Stage Six · Performance, mobile experience and usability · 13 December 2026
 
 - Successful searches and map refreshes now use their own collector status. A failed online search can still request status separately. Older or malformed collection dates cannot replace a valid dated snapshot on the same request. The collector, polling interval and backend are unchanged.

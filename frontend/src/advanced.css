@@ -144,3 +144,30 @@ input[type=radio]{accent-color:var(--action)}input[type=number]{transition:borde
 @media(max-width:360px){.comparison-panel .personal-actions{grid-template-columns:minmax(0,1fr)}}
 
 @media(max-width:767px){.station-comparison header>.icon-button{flex:0 0 44px;width:44px;height:44px}}
+
+/* Share the map tools' measured space above the draggable results sheet. */
+.map-wrap {--mode-left:max(12px,env(safe-area-inset-left));--mode-top:14px}
+.map-mode,.heat-key {position:absolute;left:var(--mode-left);z-index:401;color:var(--text);background:var(--surface);box-shadow:var(--shadow);border:1px solid var(--line);border-radius:13px;font-size:13px;font-weight:600}
+.map-mode {display:flex;top:var(--mode-top);padding:3px;width:196px}
+.map-mode button {flex:auto;min-height:38px;color:var(--muted);padding:0 6px;border-radius:10px}
+.map-mode button[aria-pressed=true] {background:var(--blue-soft);color:var(--blue)}
+.heat-key {top:calc(var(--mode-top) + 52px);width:196px;min-height:44px;padding:7px 9px;line-height:1.25}
+.map-wrap .map-error {left:var(--mode-left);top:calc(var(--mode-top) + 54px);pointer-events:none}
+.map-wrap[data-heat=true] .map-error {top:calc(var(--mode-top) + 140px)}
+@media (max-width:767px),(max-width:1023px) and (max-height:500px) and (pointer:coarse){
+  .map-wrap {--mode-top:var(--map-controls-top,128px);--mode-left:max(8px,env(safe-area-inset-left))}
+  .map-mode,.heat-key {width:min(184px,calc(100% - var(--mode-left) - 66px));font-size:12px}
+  .map-mode {padding:0}
+  .map-mode button {min-height:44px}
+  .heat-key {top:calc(var(--mode-top) + 48px)}
+  .map-wrap:not([data-map-room]) :is(.map-mode,.heat-key),.map-wrap[data-map-room=none] :is(.map-mode,.heat-key){display:none}
+  .map-wrap[data-map-room=compact] .map-mode {width:min(174px,calc(100% - var(--mode-left) - 118px));border:0}
+  .map-wrap[data-map-room=compact] .heat-key {top:var(--mode-top);left:calc(var(--mode-left) + min(174px,100% - var(--mode-left) - 118px) + 4px);width:48px;font-size:10px;padding:2px}
+  .map-wrap .map-error {top:calc(var(--mode-top) + 50px);left:var(--mode-left);right:68px;padding:5px;font-size:11px}
+  .map-wrap[data-heat=true] .map-error {top:calc(var(--mode-top) + 132px)}
+  .map-wrap:is([data-map-room=compact],[data-map-room=normal],[data-map-room=none]) .map-error {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  .map-wrap[data-map-room=compact] .heat-key:not(:has(.heat-scale)) {font-size:0}
+  .map-wrap[data-map-room=compact] .heat-key:not(:has(.heat-scale)):after {content:'Info';font-size:11px}
+  .map-wrap[data-map-room=compact] button.heat-key:not(:has(span)):after {content:'Retry'}
+  .map-wrap[data-map-room=compact] button.heat-key:disabled:after {content:'Offline'}
+}

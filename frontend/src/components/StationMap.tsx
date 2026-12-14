@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, memo, useEffect, useRef, useState } from 'react';
 import { Expand, LocateFixed, RotateCcw, Plus, Minus } from 'lucide-react';
 import L from 'leaflet';
 import {directionsUrl} from '../recommendations';
@@ -7,19 +7,24 @@ import MobileMapTools from './MobileMapTools';
 import ClusterChoices from './ClusterChoices';
 import {markerKey} from '../mapPerformance';
 import {installMapZoom} from '../mapZoom';
-import { priceWarning, formatPrice, type Location, type Station, type MapCluster, type Viewport } from '../types';
+import { priceWarning, formatPrice, type Fuel, type Location, type Station, type MapCluster, type Viewport } from '../types';
 import { logoPath, retailerFor, badgeText } from '../brands';
 import { clusterPoints,declutterServerClusters,markerDimensions,localMarkerDimensions,clusterNearbyPoints,localFocusStations,immediateClusterChoices } from '../mapClusters';
 import {playSound,interactionSound} from '../sounds';
 import { mapStyleConfig, type MapStyle } from '../mapStyles';
 
-type Props = { resultsReady?:boolean; demo?:boolean; stations: Station[]; location: Location | null; radius: number; selected: string | null; onSelect: (id: string,station?:Station) => void; clusters?:MapCluster[]; onViewport:(v:Viewport)=>void; onResetUK:()=>void; tileUrl: string; onLocate: () => void; locating: boolean; mapStyle:MapStyle; cartoKey:string };
-function StationMap({ resultsReady=false, demo=false, stations, location, radius, selected, onSelect, tileUrl, onLocate, locating, mapStyle, cartoKey, clusters, onViewport, onResetUK }: Props) {
+const Heatmap=lazy(()=>import('./Heatmap').catch(()=>({
+  default:()=> <span className="heat-key" role="status">Heatmap unavailable. Reload when online.</span>
+})));
+
+type Props = { fuel:Fuel; viewport:Viewport; resultsReady?:boolean; demo?:boolean; stations: Station[]; location: Location | null; radius: number; selected: string | null; onSelect: (id: string,station?:Station) => void; clusters?:MapCluster[]; onViewport:(v:Viewport)=>void; onResetUK:()=>void; tileUrl: string; onLocate: () => void; locating: boolean; mapStyle:MapStyle; cartoKey:string };
+function StationMap({ fuel, viewport, resultsReady=false, demo=false, stations, location, radius, selected, onSelect, tileUrl, onLocate, locating, mapStyle, cartoKey, clusters, onViewport, onResetUK }: Props) {
   const [compact,setCompact]=useState(()=>matchMedia(mobileQuery).matches);
   useEffect(()=>{const media=matchMedia(mobileQuery);const update=()=>setCompact(media.matches);media.addEventListener('change',update);return()=>media.removeEventListener('change',update);},[]);
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const markerLayer = useRef<L.LayerGroup | null>(null);
+  const [heat,setHeat]=useState(false);
   const [tileError, setTileError] = useState(false);
   const [choices,setChoices]=useState<{ids:string[];count:number}|null>(null);
   const choiceRecords=choices?[...stations,...(clusters??[]).flatMap(g=>g.station?[g.station]:g.members)]:[];
@@ -94,7 +99,7 @@ function StationMap({ resultsReady=false, demo=false, stations, location, radius
   }
   draw.current = () => {
     const instance = map.current, layer = markerLayer.current;
-    if (!instance || !layer) return;
+    if (!instance || !layer || heat) return;
     const { stations:items,selected:active,clusters:serverClusters,compact:small,local }=current.current;
     const visibleBounds=instance.getBounds().pad(.15);
     const projected=serverClusters?[]:items.filter(station=>visibleBounds.contains([station.latitude,station.longitude])).map(station=>{const p=instance.project([station.latitude,station.longitude],instance.getZoom());return {id:station.id,station,x:p.x,y:p.y};});
@@ -144,6 +149,17 @@ function StationMap({ resultsReady=false, demo=false, stations, location, radius
     }
     for(const [key,entry] of markers.current)if(!keep.has(key)){layer.removeLayer(entry.marker);markers.current.delete(key);}
   };
+  useEffect(()=>{
+    const instance=map.current,layer=markerLayer.current;
+    if(!instance||!layer)return;
+    if(heat){
+      instance.closePopup();setChoices(null);
+      layer.clearLayers();markers.current.clear();layer.remove();
+    }else if(!instance.hasLayer(layer)){
+      layer.addTo(instance);
+      draw.current();
+    }
+  },[heat]);
   useEffect(() => { draw.current(); }, [stations, clusters, ready, compact, location]);
   // Selection does not change marker geometry or cluster membership.
   useEffect(()=>{
@@ -166,12 +182,19 @@ function StationMap({ resultsReady=false, demo=false, stations, location, radius
     if (stations.length && map.current) map.current.fitBounds(L.latLngBounds(stations.map(s => [s.latitude, s.longitude] as [number, number])), { ...cameraPadding(map.current,55), maxZoom: 15 });
   }
   function resetUK(){zoomControl.current?.stop();onResetUK();if(map.current)map.current.fitBounds([[49.7,-8.5],[60.95,1.9]],cameraPadding(map.current,20));}
-  return <div className="map-wrap">
-    <div ref={container} className="station-map" role="region" aria-label="Interactive station price map"/>
+  return <div className="map-wrap" data-heat={heat}>
+    <div ref={container} className="station-map" role="region" aria-label={heat?'Price heatmap. Use the area list for a text view.':'Interactive station price map'}/>
+    <div className="map-mode" role="group" aria-label="Map mode">
+      <button data-sound={heat?'navigation':'none'} aria-pressed={!heat} onClick={()=>setHeat(false)}>Stations</button>
+      <button data-sound={heat?'none':'navigation'} aria-pressed={heat} onClick={()=>setHeat(true)}>Price heatmap</button>
+    </div>
+    {heat&&ready&&map.current&&<Suspense fallback={<span className="heat-key" role="status">Loading heatmap…</span>}>
+      <Heatmap map={map.current} fuel={fuel} viewport={viewport} onStation={id=>select.current(id)}/>
+    </Suspense>}
     <div className="map-actions"><div className="map-zoom"><button className="icon-button" aria-label="Zoom in" onClick={()=>zoomControl.current?.change(.5)}><Plus size={20}/></button><button className="icon-button" aria-label="Zoom out" onClick={()=>zoomControl.current?.change(-.5)}><Minus size={20}/></button></div><button className="icon-button" aria-label="Reset UK view" title="Reset UK view" onClick={resetUK}><RotateCcw size={20}/></button><button className="icon-button" aria-label="Fit all results on map" title="Fit results" onClick={fit} disabled={!stations.length}><Expand size={20}/></button><button data-sound="none" className="icon-button" aria-label="Recenter on my current location" title="Use my current location" onClick={onLocate} disabled={locating}><LocateFixed size={20}/></button></div>
     <MobileMapTools locating={locating} canFit={!!stations.length} onLocate={onLocate} onReset={resetUK} onFit={fit} onZoom={delta=>zoomControl.current?.change(delta)}/>
     {choices&&<ClusterChoices stations={choiceStations} count={choices.count} demo={demo} onClose={()=>setChoices(null)} onSelect={station=>{setChoices(null);selectLatest(station);}}/>}
-    <div className="map-unit">Prices in pence / litre</div>
+    {!heat&&<div className="map-unit">Prices in pence / litre</div>}
     {tileError && <div className="map-error" role="status">Map style unavailable. Using standard streets where possible; station browsing remains available.</div>}
   </div>;
 }
