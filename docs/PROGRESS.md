@@ -1,3 +1,46 @@
+# Stage Eight · Route intelligence · 14 December 2026
+
+**More → Journey Planner** keeps road mileage and adds private GPX import. Expand the journey map to inspect the supplied line, endpoints, reported prices and selected stop. Compare with another reported station using confirmed extra road miles. The app preserves My Garage defaults, fuel estimates, station details, favourites and Google Maps handoff. Unknown access, insufficient range and unverified data are surfaced. Maps can choose a different route.
+
+See [route methodology, ONS attribution, privacy and official HeiGIT research](ROUTE_INTELLIGENCE.md). Automatic routing remains disabled. No service credentials or configuration required. No live routing, new dependencies, costs, migration or collection changes.
+
+## Verification
+
+182 frontend and 94 backend tests passed. TypeScript and Vite production build passed. Existing Vite chunk-size and Starlette test-client advisories remain. Headless Brave used a temporary profile, local demo data, blocked external page requests and synthetic controls at 320, 360, 390, 412, 768 and 1366 px. Checks covered manual mileage, malformed and disconnected GPX rejection, valid track and route imports, map Canvas pixels, station selection and details, fuel changes, clearing, closing and heatmap restoration. Changing corridor width did not repeat the index request. Live map tiles, physical touch, live routing and real Maps handoff were not tested.
+
+Same Windows portable Node 22.23.5 toolchain, individual production assets in gzip bytes.
+
+| Asset | Before | After |
+|---|---:|---:|
+| Main JS | 167,650 | 167,745 |
+| Main CSS | 34,713 | 34,713 |
+| Journey Planner JS / CSS | 7,668 / 1,120 | 10,268 / 1,437 |
+| GPX reader and coverage mask | 0 | 6,046 |
+| Matching worker | 0 | 831 |
+| Route stops | 0 | 2,579 |
+| Journey map | 0 | 1,557 |
+| Heatmap JS | 3,803 | 3,803 |
+| Vector renderer / worker | 299,585 / 163,620 | 299,587 / 163,620 |
+| Chart | 109,819 | 109,820 |
+
+A local Node run matching 8,171 synthetic stations against a 4,000-point track with a two-mile corridor found 43 candidates in about 1.1 ms per run (sixth ordered time of 12 runs). This excludes download, worker startup, message transfer and rendering.
+
+## Release and acceptance
+
+1. After review and publication of the backend code, update Oracle from its existing checkout for the new read-only station index. No changes to credentials, Docker, HTTPS or the updater. Observe the usual readiness checks in [maintenance](MAINTENANCE.md).
+
+```bash
+git pull --ff-only
+sudo python3 scripts/update_oracle.py
+sudo python3 scripts/server_health.py
+curl -fsS --compressed 'https://132.145.21.179/api/journey/stations?fuel=E10' | python3 -c 'import json,sys; r=json.load(sys.stdin); print(r["fuel"],r["last_success"],len(r["stations"]))'
+```
+
+2. Publish the frontend via the existing Cloudflare Pages GitHub workflow on main, root frontend, Node 22, npm run build, output dist. Prefer backend first. If a single push triggers Pages first, GPX candidates remain unavailable until Oracle updates. Manual estimates still work.
+3. Samsung acceptance while parked: try Chrome and installed PWA, portrait and landscape, keyboard, file picker, clear/reopen, route map zoom and pinch, dark/light/AMOLED, screen rotation, long routes, interrupted connection, sound and Back. Confirm a low tank excludes distant waypoints and check route differences in Maps. Retest the Stage Seven checklist below.
+
+Checkpoint only. No production changes. Next recommended work is physical-device acceptance and privacy review before considering any hosted provider.
+
 # Stage Seven · Interactive fuel price heatmap · 14 December 2026
 
 Select **Price heatmap** on the map. Tap a dot for area statistics or use the key for a keyboard-accessible list and exact band limits. **Inspect stations in this area** opens the contributing reports in price order, 30 at a time, with links to existing station details. Stations remains the default. Switching modes keeps the camera and fuel. The results sheet still follows normal search filters.

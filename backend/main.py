@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager, suppress
 from typing import Literal
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,6 +16,7 @@ from .models import Fuel
 from .service import SyncService
 from .browsing import viewport_result
 from .heatmap import PriceGrid
+from .journey import JourneyIndex
 from .statistics import UKStatistics
 from .email_alerts import EmailSettings, EmailAlerts, BrevoDelivery, router as email_router
 
@@ -34,6 +35,7 @@ def create_app(settings=None, email_settings=None):
             app.state.db, app.state.service = db, service
             app.state.statistics = UKStatistics(db)
             app.state.heatmap = PriceGrid(db)
+            app.state.journey = JourneyIndex(db)
             app.state.geocoder = Geocoder(db, settings, client)
             app.state.email_config, app.state.fuel_mode = email_settings, settings.mode
             app.state.email_alerts = EmailAlerts(db, email_settings, BrevoDelivery(client, email_settings))
@@ -97,6 +99,11 @@ def create_app(settings=None, email_settings=None):
                 'attribution': 'Source: UK Government Fuel Finder. Contains public sector information licensed under the Open Government Licence v3.0.',
                 'licence_url': 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/',
                 'discrepancy_url': 'https://www.fuel-finder.service.gov.uk/motorist/price-report'}
+
+    @app.get('/api/journey/stations')
+    def journey_stations(request: Request, fuel: Fuel):
+        encodings = request.headers.get('accept-encoding', '').lower().split(',')
+        return app.state.journey.response(fuel, any(e.strip() == 'gzip' for e in encodings))
 
     @app.get('/api/heatmap')
     def heatmap(south: float = Query(48, ge=48, le=63), west: float = Query(-13, ge=-13, le=6),

@@ -11,7 +11,8 @@ import { priceWarning, formatPrice, type Fuel, type Location, type Station, type
 import { logoPath, retailerFor, badgeText } from '../brands';
 import { clusterPoints,declutterServerClusters,markerDimensions,localMarkerDimensions,clusterNearbyPoints,localFocusStations,immediateClusterChoices } from '../mapClusters';
 import {playSound,interactionSound} from '../sounds';
-import { mapStyleConfig, type MapStyle } from '../mapStyles';
+import type {MapStyle} from '../mapStyles';
+import {installBasemap} from '../basemap';
 
 const Heatmap=lazy(()=>import('./Heatmap').catch(()=>({
   default:()=> <span className="heat-key" role="status">Heatmap unavailable. Reload when online.</span>
@@ -57,15 +58,7 @@ function StationMap({ fuel, viewport, resultsReady=false, demo=false, stations, 
   useEffect(() => {
     if (!ready||!map.current) return;
     setTileError(false);
-    const instance=map.current,style=mapStyleConfig(mapStyle,cartoKey,tileUrl);
-    let disposed=false,removeVector:(()=>void)|undefined,tiles:L.TileLayer|undefined;
-    const fallback=()=>{if(disposed||tiles)return;removeVector?.();removeVector=undefined;instance.attributionControl.removeAttribution(style.attribution);
-      const raster=mapStyleConfig('street','',tileUrl);tiles=L.tileLayer(raster.url,{noWrap:true,maxZoom:19,bounds:[[48,-13],[63,6]],attribution:raster.attribution}).addTo(instance);
-      if(style.vector)setTileError(true);tiles.on('tileerror',()=>setTileError(true));
-    };
-    if(!style.vector)fallback();
-    else {instance.attributionControl.addAttribution(style.attribution);void import('../vectorMap').then(({addVectorMap})=>{if(!disposed)try{removeVector=addVectorMap(instance,style.url,mapStyle==='amoled',fallback);}catch{fallback();}}).catch(fallback);}
-    return()=>{disposed=true;removeVector?.();tiles?.remove();instance.attributionControl.removeAttribution(style.attribution);};
+    return installBasemap(map.current,mapStyle,cartoKey,tileUrl,setTileError);
   }, [tileUrl, mapStyle, cartoKey, ready]);
   useEffect(() => {
     const instance = map.current;

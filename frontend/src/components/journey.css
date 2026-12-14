@@ -49,3 +49,17 @@
   .journey .journey-chosen {flex-wrap:wrap;gap:2px 8px}
   .journey .personal-metrics {gap:8px}
 }
+
+.route-stops,.route-result,.route-preview {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+.route-result {padding-block:16px;border-bottom:1px solid var(--line)}
+.route-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.route-actions button {min-inline-size:44px;padding-inline:10px}
+.route-actions button[aria-pressed=true] {background:var(--blue-soft);color:var(--blue);border-radius:10px}
+.journey .journey-map {width:100%;height:clamp(215px,38dvh,360px);isolation:isolate;z-index:0;border-radius:14px;background:var(--subtle)}
+.journey .journey-endpoint {display:grid;place-items:center;font-size:14px;font-weight:800;border-radius:50%;background:var(--surface);color:var(--blue);border:2px solid currentColor;pointer-events:none}
+.journey .leaflet-control-attribution {white-space:normal;font-size:10px;text-align:left;max-width:100%}
+.journey .leaflet-bottom {max-width:100%}
+.journey input[type=file] {font-size:14px;padding:0;overflow:hidden}
+.journey input::file-selector-button {min-height:44px;border-radius:10px;background:var(--blue-soft);color:var(--blue);border:1px solid var(--line);font:inherit;padding:8px 12px}
+.journey .route-result .icon-button {width:44px}
+.journey .route-result .personal-station>strong {font-variant-numeric:tabular-nums;font-size:1.2rem}
