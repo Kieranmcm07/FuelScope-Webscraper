@@ -129,6 +129,16 @@ test('Settings and milestones render accessible controls; unsupported Touch does
         {...vehicle,id:'a'},{...vehicle,id:'b',nickname:'Family car',fuel:'B7_STANDARD',mpg:51}]})};
       assert.match(renderMenu(),/Family car.*Diesel · 51 UK MPG/);
       assert.doesNotMatch(renderMenu(),/Test &amp; Co/);
+      const icons=[...renderMenu().matchAll(/<button[^>]*><svg[^>]*class="lucide (lucide-[\w-]+)"[^>]*>(.*?)<\/svg>/g)];
+      const css=readFileSync(new URL('../src/advanced.css',import.meta.url),'utf8');
+      const hover=css.slice(css.indexOf('@media(hover:hover) and (pointer:fine)'),css.indexOf('@keyframes icon-route'));
+      assert.equal(icons.length,16); // 15 destinations plus selected vehicle
+      for(const [,name] of icons)assert.ok(hover.includes('.'+name),name);
+      const shapes=name=>[...icons.find(m=>m[1]===name)[2].matchAll(/<(path|circle)\b/g)].map(m=>m[1]);
+      assert.deepEqual(shapes('lucide-arrow-down-up'),['path','path','path','path']);
+      assert.deepEqual(shapes('lucide-compass'),['path','circle']);
+      assert.match(hover,/lucide-arrow-down-up path:nth-child\(n\+3\).*--arrow-step:-/);
+      assert.match(hover,/lucide-compass path.*animation:icon-compass/);
     } finally {globalThis.localStorage=garageStorage;}
     const {default:Overlay}=await server.ssrLoadModule('/src/components/Overlay.tsx');
     const overlay=renderToStaticMarkup(createElement(Overlay,{title:'Settings',onClose(){}},'Content'));

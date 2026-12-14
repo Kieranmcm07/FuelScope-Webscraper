@@ -1,3 +1,11 @@
+# Stage 9.1 · Visual consistency and interaction polish · 14 December 2026
+
+Headless Brave reproduced three missing hover animations on the Stage Nine build. Journey Planner now follows a short diagonal movement, Compare stations moves each arrow head and shaft together in opposite directions, and Quick start rotates the compass needle inside its fixed ring. Existing icon motion now also covers swap, check, share, map tools, alert actions, audio preview and discrepancy buttons. Nested SVG paths respect touch feedback and disabled motion. Back now restores the selected-vehicle Garage shortcut when it was the entry point.
+
+- All 186 frontend tests, TypeScript, production build and Git whitespace checks passed. Existing Vite chunk-size advisory remains. No backend changes or backend suite run.
+- Local production build in headless Brave with demo data and a temporary profile. Mouse input and computed transforms verified each of the 15 destinations and the Garage shortcut in Pearl, Midnight and AMOLED. Pearl also covered replay after exit, both Garage focus targets, one audio source start per Garage activation and none on hover, Enter, Escape and reopening. OS reduced motion and the app setting each suppressed all 16 effects. A 360 × 800 emulated touch opened Journey Planner and returned without stuck press or icon animations. Physical Android, audible volume, haptics and assistive technology remain manual checks.
+- Main gzip JS 168,084 → 168,128 bytes and CSS 35,037 → 35,286 bytes. No new runtime dependencies, requests, services or costs. Existing menu layout, panel widths and personal data are unchanged. Release through Cloudflare Pages only after review. No Oracle update or deployment performed.
+
 # Stage Nine · Navigation and personal insights · 14 December 2026
 
 **More** groups all 15 destinations under Planning & driving, My vehicle & finances, Fuel intelligence, Explore & support and Preferences. Desktop uses two columns. Narrow phones use paired buttons and vertical scrolling. The optional vehicle shortcut shows the selected Garage nickname, fuel and saved UK MPG. Back returns focus to the relevant menu destination. Existing shortcuts and browser history remain in place.

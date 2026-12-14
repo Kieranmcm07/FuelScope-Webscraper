@@ -33,6 +33,14 @@ input[type=radio]{accent-color:var(--action)}input[type=number]{transition:borde
  .volume-percentage{animation:control-value 120ms ease-out}
  :is(button,a):active:not(:disabled)>svg.lucide{animation:icon-press 160ms ease-out}
  @media(hover:hover) and (pointer:fine){
+  :is(button,a):hover:not(:disabled) .lucide-route{animation:icon-route 280ms ease-out}
+  /* Each vertical arrow is a head followed by a shaft, in a 24-unit viewBox. */
+  :is(button,a):hover:not(:disabled) .lucide-arrow-down-up path{animation:icon-separate 260ms ease-out}
+  :is(button,a):hover:not(:disabled) .lucide-arrow-down-up path:nth-child(n+3){--arrow-step:-1.8px}
+  :is(button,a):hover:not(:disabled) .lucide-compass path{transform-box:view-box;transform-origin:center;animation:icon-compass 300ms ease-out}
+  :is(button,a):hover:not(:disabled) .lucide-arrow-left-right{animation:icon-swap 280ms ease-out}
+  :is(button,a):hover:not(:disabled) :is(.lucide-check,.lucide-check-check,.lucide-share2){animation:icon-press 240ms ease-out}
+  :is(button,a):hover:not(:disabled) :is(.lucide-volume2,.lucide-flag,.lucide-trash2){animation:scope-bell 280ms ease-out}
   :is(button,a):hover:not(:disabled) .lucide-search{animation:icon-search 260ms ease-out}
   :is(button,a):hover:not(:disabled) .lucide-bookmark{animation:scope-bookmark 260ms ease-out}
   :is(button,a):hover:not(:disabled) .lucide-ellipsis circle{animation:icon-dot 300ms ease-in-out}
@@ -48,13 +56,17 @@ input[type=radio]{accent-color:var(--action)}input[type=number]{transition:borde
   :is(button,a):hover:not(:disabled) .lucide-calculator{animation:icon-press 240ms ease-out}
   :is(button,a):hover:not(:disabled) .lucide-database ellipse{animation:icon-dot 260ms ease-out}
   :is(button,a):hover:not(:disabled) .lucide-arrow-left{animation:icon-back 260ms ease-out}
-  :is(button,a):hover:not(:disabled) .lucide-navigation{animation:icon-arrow 260ms ease-out}
-  :is(button,a):hover:not(:disabled) :is(.lucide-locate-fixed,.lucide-plus,.lucide-minus,.lucide-expand){animation:icon-press 260ms ease-out}
+  :is(button,a):hover:not(:disabled) :is(.lucide-navigation,.lucide-arrow-up-right){animation:icon-arrow 260ms ease-out}
+  :is(button,a):hover:not(:disabled) :is(.lucide-locate-fixed,.lucide-plus,.lucide-minus,.lucide-expand,.lucide-sliders-horizontal){animation:icon-press 260ms ease-out}
   :is(button,a):hover:not(:disabled) :is(.lucide-rotate-ccw,.lucide-x){animation:icon-gear 280ms ease-out}
   :is(button,a):hover:not(:disabled) .lucide-mail path{animation:icon-dot 260ms ease-out}
   :is(button,a):hover:not(:disabled) .lucide-award{animation:scope-bookmark 260ms ease-out}
  }
 }
+@keyframes icon-route{35%{transform:translate(-1px,1px) rotate(-5deg)}70%{transform:translate(1px,-1px) rotate(3deg)}}
+@keyframes icon-separate{45%{transform:translateY(var(--arrow-step,1.8px))}}
+@keyframes icon-compass{40%{transform:rotate(32deg)}75%{transform:rotate(-7deg)}}
+@keyframes icon-swap{35%{transform:translateX(2px)}70%{transform:translateX(-2px)}}
 @keyframes icon-search{45%{transform:translate(1px,-2px) rotate(-7deg)}}@keyframes icon-dot{50%{transform:translateY(-2px)}}
 @keyframes icon-suspension{35%{transform:translateY(1px)}70%{transform:translateY(-1px)}}@keyframes icon-paper{50%{transform:translateY(-2px) rotate(-5deg)}}
 @keyframes icon-needle{50%{transform:rotate(18deg)}}@keyframes icon-gear{60%{transform:rotate(30deg)}}@keyframes icon-press{50%{transform:scale(.88)}}
@@ -89,6 +101,8 @@ input[type=radio]{accent-color:var(--action)}input[type=number]{transition:borde
  /* The touch handler owns movement. Avoid stacked :active/hover animations. */
  .touch-pressed:not(.price-pin){transform:none!important}
  .touch-pressed svg.lucide,.touch-pressed .theme-preview{animation:none!important;transition:none!important}
+ /* Nested SVG paths can animate independently of their parent. */
+ .touch-pressed svg.lucide *,:root[data-animations=off] :is(button,a) :is(svg.lucide,svg.lucide *){animation:none!important}
  label.touch-pressed .theme-preview{transform:none}
 }
 .mobile-cluster-choices{width:100%;min-width:0}
