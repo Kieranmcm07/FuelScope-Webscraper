@@ -180,12 +180,37 @@ h3 { font-size:16px; font-weight:650; }
 .sources code { background:var(--subtle); padding:2px 4px; border-radius:4px; }
 .logo-credits { display:flex; flex-wrap:wrap; gap:12px; }
 .logo-credits a+a { margin:0; }
-.more-menu>button { display:flex; align-items:center; gap:16px; width:100%; padding:18px 6px; border-bottom:1px solid var(--line); text-align:left; }
-.more-menu>button>svg:first-child { color:var(--blue); }
-.more-menu>button>svg:last-child { margin-left:auto; color:var(--muted); }
-.more-menu span { font-size:15px; }
-.more-menu small { display:block; font-size:12px; color:var(--muted); margin-top:5px; }
-.more-menu p { font-size:12px; line-height:1.7; color:var(--muted); padding:22px 0 0; }
+/* Size by destination, including while the lazy panel is loading. */
+@media (min-width:768px) {
+  .overlay[data-panel="more"] {--panel-width:820px}
+  .overlay:is([data-panel="garage"],[data-panel="history"]) {--panel-width:900px}
+  .overlay:is([data-panel="tracker"],[data-panel="compare"],[data-panel="ukprices"]) {--panel-width:1000px}
+  .overlay[data-panel="journey"] {--panel-width:1080px}
+  .overlay[data-panel] {width:min(var(--panel-width,720px),calc(100vw - 48px))}
+}
+.more-menu {overflow-wrap:anywhere}
+.more-groups,.more-groups>div {display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start}
+.more-groups h2 {font-size:.8125rem;letter-spacing:.025em;color:var(--muted);margin:0 0 5px 5px}
+.more-groups section>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.more-groups button:last-child:nth-child(odd) {grid-column:1/-1}
+.more-menu button {display:flex;align-items:center;gap:8px;text-align:left;min-height:44px;padding:6px 8px;background:var(--subtle);font-size:.875rem;line-height:1.25;white-space:normal}
+.more-menu button>svg {flex:none;color:var(--blue)}
+.more-menu button>svg:last-child {margin-left:auto;color:var(--muted)}
+.more-menu button span {min-width:0}
+.more-menu .more-vehicle {width:100%;background:var(--blue-soft);margin-bottom:16px;padding:10px 12px}
+.more-vehicle span+span {margin-left:auto;font-size:.8125rem;color:var(--blue)}
+.more-menu .more-vehicle svg:last-child {margin-left:0}
+.more-menu small,.more-menu p {display:block;font-size:.75rem;line-height:1.4;color:var(--muted);font-weight:400}
+.more-menu p {margin:14px 0 0}
+@media (max-width:639px) {
+  .more-groups button>svg:last-child {display:none}
+  .more-groups,.more-groups>div {gap:12px}
+}
+@media (min-width:640px) {
+  .more-groups {grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+  .more-groups section>div {grid-template-columns:minmax(0,1fr)}
+  .more-menu button {gap:12px;font-size:.9375rem;padding-inline:12px}
+}
 .fatal { padding:40px; }
 @media (min-width:768px) and (max-width:1050px) {
   .search-workspace { grid-template-columns:370px minmax(0,1fr); }

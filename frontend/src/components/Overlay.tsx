@@ -1,9 +1,9 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, X } from 'lucide-react';
 import {playSound} from '../sounds';
 import {exitOnce,PANEL_EXIT_MS} from '../uiInteractions';
 
-export default function Overlay({ title, onClose, onBack, direction='forward', children, closeRequested=false }: { title: string; onClose: () => void; onBack?:()=>void;direction?:'forward'|'back';children: ReactNode;closeRequested?:boolean }) {
+export default function Overlay({ panel, title, onClose, onBack, direction='forward', children, closeRequested=false }: { panel?: string; title: string; onClose: () => void; onBack?:()=>void;direction?:'forward'|'back';children: ReactNode;closeRequested?:boolean }) {
   const [closing,setClosing]=useState(false),headingId=useId();
   const latestClose=useRef(onClose);latestClose.current=onClose;
   const exit=useRef<ReturnType<typeof exitOnce>|null>(null),backdropPress=useRef(false);
@@ -12,9 +12,15 @@ export default function Overlay({ title, onClose, onBack, direction='forward', c
   useEffect(()=>{if(closeRequested)requestClose();},[closeRequested]);
   const dialog = useRef<HTMLDialogElement>(null);
   const heading=useRef<HTMLHeadingElement>(null);
-  useEffect(() => { const el = dialog.current; el?.showModal(); return () => el?.close(); }, []);
-  useEffect(()=>{heading.current?.focus();},[title]);
-  return <dialog ref={dialog} className={`overlay ${closing?'overlay-closing':''}`} aria-labelledby={headingId} onCancel={e=>{e.preventDefault();e.stopPropagation();requestClose();}} onPointerDown={e=>{backdropPress.current=e.target===e.currentTarget;}} onClick={e => { if (e.target === e.currentTarget&&backdropPress.current) requestClose(); }}>
+  useLayoutEffect(() => { const el = dialog.current; el?.showModal(); return () => el?.close(); }, []);
+  const previous = useRef(panel);
+  useEffect(()=>{
+    const origin = panel==='more' && direction==='back'
+      ? dialog.current?.querySelector<HTMLButtonElement>('[data-destination="'+previous.current+'"]') : null;
+    (origin || heading.current)?.focus();
+    previous.current=panel;
+  },[panel,title,direction]);
+  return <dialog data-panel={panel} ref={dialog} className={`overlay ${closing?'overlay-closing':''}`} aria-labelledby={headingId} onCancel={e=>{e.preventDefault();e.stopPropagation();requestClose();}} onPointerDown={e=>{backdropPress.current=e.target===e.currentTarget;}} onClick={e => { if (e.target === e.currentTarget&&backdropPress.current) requestClose(); }}>
     <div className="overlay-inner" inert={closing}><header className="overlay-heading"><button type="button" className={`icon-button ${onBack?'':'mobile-panel-back'}`} onClick={onBack??requestClose} aria-label={onBack?'Back to previous panel':'Back to map'}><ArrowLeft size={20}/></button><h1 id={headingId} tabIndex={-1} ref={heading}>{title}</h1><button type="button" className="icon-button" onClick={requestClose} aria-label="Close panel"><X size={20}/></button></header>
       <div key={title} className={`overlay-content slide-${direction}`}>{children}</div>
     </div>

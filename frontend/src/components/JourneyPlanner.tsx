@@ -221,8 +221,10 @@ export default function JourneyPlanner({fuel,litres,saved,onSave,online,status,m
     {!start&&!end?<p>Choose a departure or destination to see nearby stations.</p>:<>
       <strong>{fuelName[car.fuel]} · {amount?amount+' litre refill':'Check your refill amount'}</strong>
       <small>Within {radius} {radius===1?'mile':'miles'} of each point, measured in a straight line. These stations may be off your route. Check opening hours and prices before travelling.</small>
-      {start&&<JourneyStops key={from.key} label="Near departure" stop={from} onPick={stopChanged} litres={amount} saved={saved} onSave={onSave}/>}
-      {end&&!same&&<JourneyStops key={to.key} label="Near destination" stop={to} onPick={stopChanged} litres={amount} saved={saved} onSave={onSave}/>}
+      <div className="journey-endpoints">
+        {start&&<JourneyStops key={from.key} label="Near departure" stop={from} onPick={stopChanged} litres={amount} saved={saved} onSave={onSave}/>}
+        {end&&!same&&<JourneyStops key={to.key} label="Near destination" stop={to} onPick={stopChanged} litres={amount} saved={saved} onSave={onSave}/>}
+      </div>
     </>}
     {a&&b&&<div className="journey-comparison">
       <h3>Fill-up comparison</h3>

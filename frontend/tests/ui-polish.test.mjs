@@ -112,6 +112,24 @@ test('Settings and milestones render accessible controls; unsupported Touch does
     const bands=renderToStaticMarkup(createElement(Distribution,{market,average:142,count:2,unusual:1}));
     assert.match(bands,/50\.0%/);
     assert.match(bands,/Below 140p/);
+    const {default:MoreMenu}=await server.ssrLoadModule('/src/components/MoreMenu.tsx');
+    const garageStorage=globalThis.localStorage;
+    try {
+      const renderMenu=()=>renderToStaticMarkup(createElement(MoreMenu,{actions:{}}));
+      globalThis.localStorage={getItem:()=>null};
+      const menu=renderMenu();
+      assert.doesNotMatch(menu,/more-vehicle/);
+      assert.equal((menu.match(/<h2>/g)??[]).length,5);
+      assert.deepEqual([...menu.matchAll(/data-destination="(\w+)"/g)].map(m=>m[1]),
+        ['journey','driving','calculator','garage','tracker','quiz','welcome','sources','ukprices','history','compare','filters','notifications','settings','about']);
+      const vehicle={nickname:'Test & Co',makeModel:'',fuel:'E5',mpg:47,tank:52,refill:30};
+      globalThis.localStorage={getItem:key=>key==='fuelscope-vehicle-v1'?JSON.stringify(vehicle):null};
+      assert.match(renderMenu(),/Test &amp; Co.*Super unleaded · 47 UK MPG/);
+      globalThis.localStorage={getItem:()=>JSON.stringify({version:2,selectedId:'b',vehicles:[
+        {...vehicle,id:'a'},{...vehicle,id:'b',nickname:'Family car',fuel:'B7_STANDARD',mpg:51}]})};
+      assert.match(renderMenu(),/Family car.*Diesel · 51 UK MPG/);
+      assert.doesNotMatch(renderMenu(),/Test &amp; Co/);
+    } finally {globalThis.localStorage=garageStorage;}
     const {default:Overlay}=await server.ssrLoadModule('/src/components/Overlay.tsx');
     const overlay=renderToStaticMarkup(createElement(Overlay,{title:'Settings',onClose(){}},'Content'));
     assert.match(overlay,/<dialog[^>]*aria-labelledby=/);assert.match(overlay,/aria-label="Close panel"/);
@@ -124,6 +142,18 @@ test('Settings and milestones render accessible controls; unsupported Touch does
     const demoChoices=renderToStaticMarkup(createElement(ClusterChoices,{stations,count:2,demo:true,onSelect(){},onClose(){}}));assert.doesNotMatch(demoChoices,/api=1/);
 
   }finally{await server.close();}
+});
+
+test('wide panels are desktop-only and leave narrow overlays and the main shortcuts intact',()=>{
+  const css=readFileSync(new URL('../src/styles.css',import.meta.url),'utf8');
+  const sizes=css.slice(css.lastIndexOf('@media',css.indexOf('--panel-width')),css.indexOf('.more-menu {'));
+  assert.match(sizes,/min-width:768px/);
+  for(const panel of ['journey','ukprices','garage','tracker','compare','history','more'])assert.ok(sizes.includes('data-panel="'+panel+'"'));
+  assert.doesNotMatch(sizes,/data-panel="settings"/);
+  assert.match(css,/\.more-menu button \{[^}]*min-height:44px/);
+  const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
+  assert.match(app,/UKPriceBoard onTrends=\{openMarket\}/);
+  assert.match(app,/onRefuel=\{id=>\{setRefuelVehicle\(id\);setModal\('tracker'\)/);
 });
 
 test('shared motion respects reduced motion and exit CSS matches the controller duration',()=>{

@@ -1,3 +1,40 @@
+# Stage Nine · Navigation and personal insights · 14 December 2026
+
+**More** groups all 15 destinations under Planning & driving, My vehicle & finances, Fuel intelligence, Explore & support and Preferences. Desktop uses two columns. Narrow phones use paired buttons and vertical scrolling. The optional vehicle shortcut shows the selected Garage nickname, fuel and saved UK MPG. Back returns focus to the relevant menu destination. Existing shortcuts and browser history remain in place.
+
+Desktop panels now allow 820 px for More, 900 px for Garage and price history, 1,000 px for comparisons, Market Centre and spending, and 1,080 px for Journey Planner, subject to viewport limits. The planner places endpoints and stop comparisons side by side when space permits and gives the route map more height.
+
+**More → Fuel spending & savings** includes personal insights. The current month and year follow the vehicle selection. The trend compares equal calendar days with the previous month when both have entries. The selected period controls the recorded totals, average gap between visits, chart and text table, economy intervals, history and CSV export. Choose All time for the complete history and All vehicles to include unassigned visits. Charts include annual totals and up to 60 recent visit dates.
+
+- Weighted pence per litre uses receipt pence (or rounded purchase amounts) divided by total litres. Estimated pump savings and travel costs are separate from recorded spending. No verified cash savings are inferred.
+- Measured UK MPG and cost per mile use complete full-tank intervals for the same vehicle and fuel within the selection. The opening purchase is excluded, subsequent partial fills and the closing purchase are included. Missing fills can distort results.
+- Budget progress always covers all vehicles this month. The existing daily-rate projection requires at least 14 elapsed calendar days, visits on three dates, a first-week visit and a recent visit. It depends on logging completeness.
+- Exports are local UTF-8 CSV files with quoted text and spreadsheet formula protection. They include notes. Store and share them carefully. The existing personal backup remains the restore format. No storage schema changes.
+
+## Verification
+
+186 frontend and 94 backend tests passed. Production TypeScript and Vite build passed. Existing Vite chunk-size and Starlette test-client advisories remain.
+
+Headless Brave used local demo data, a temporary profile and synthetic interactions at 320, 360, 390, 412, 768, 1366 and 1920 px. Coverage included Pearl, Midnight and AMOLED, normal zoom and selected 125% root text checks, More with and without a vehicle, Back and focus, Garage, history, comparisons, Market Centre, filtered spending, text chart values, nested deletion cancellation, GPX import, route rendering and heatmap restoration. The empty-Garage menu measured 820 × 627 px at 1366 and 1920. At 320 × 568 it required 188 px of vertical scrolling. A second pass with animations off checked button focusability, dialog cancellation via requestClose, focus restoration, reopening and the planner layout at all seven widths. No live tiles, physical Samsung, Android system Back, physical Escape key or screen reader tests.
+
+Gzip bytes from local production builds using the same Node zlib settings
+
+| Asset | Stage Eight | Stage Nine |
+| --- | ---: | ---: |
+| Main JS | 167,737 | 168,084 |
+| Main CSS | 34,713 | 35,037 |
+| Journey Planner JS | 10,272 | 10,280 |
+| Journey Planner CSS | 1,437 | 1,516 |
+| Spending JS | 6,113 | 6,373 |
+| Spending CSS | included in main | 539 additional |
+| Spending chart JS | included in spending | 1,577 on demand |
+| Shared chart library | 109,820 | 109,820 |
+| MapLibre renderer / worker | 299,586 / 163,620 | 299,586 / 163,620 |
+
+**Release** requires only the normal Cloudflare Pages frontend deployment after review. No Oracle update, dependency, external service, data migration or additional cost. Automatic routing remains disabled. Nothing deployed.
+
+**Next checkpoint** Keep the existing Samsung checks and add More at enlarged font size, hardware Back and keyboard focus, long vehicle names, nested cancellation, offline CSV download and opening the exported file in a spreadsheet. Check chart summaries and budget text with TalkBack.
+
 # Stage Eight · Route intelligence · 14 December 2026
 
 **More → Journey Planner** keeps road mileage and adds private GPX import. Expand the journey map to inspect the supplied line, endpoints, reported prices and selected stop. Compare with another reported station using confirmed extra road miles. The app preserves My Garage defaults, fuel estimates, station details, favourites and Google Maps handoff. Unknown access, insufficient range and unverified data are surfaced. Maps can choose a different route.

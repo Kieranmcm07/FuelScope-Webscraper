@@ -1,5 +1,6 @@
 import {readStationLink} from './stationInsights';
 import {priceWarning} from './types';
+import MoreMenu from './components/MoreMenu';
 import Disclosure from './components/Disclosure';
 import {usableDeviceFix,changedDeviceFix,type DeviceFix} from './deviceFix';
 import {readDrivingPreferences,saveDrivingPreferences,drivingQuery,sameDrivingArea} from './drivingMode';
@@ -8,7 +9,7 @@ import {collectionLabel} from './collectionLabel';
 import {installAmbientVisibility} from './ambientMotion';
 import {release,claimReleaseUpdate} from './release';
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownUp, Bookmark, Calculator as CalculatorIcon, ChevronRight, Database, Fuel as FuelIcon, LocateFixed, MapPin, MoreHorizontal, Search, TrendingDown, X, Settings, Bell, Info, Navigation, Mail, CarFront, Receipt, Gauge, Route } from 'lucide-react';
+import { ArrowDownUp, Bookmark, ChevronRight, Fuel as FuelIcon, LocateFixed, MapPin, MoreHorizontal, Search, TrendingDown, X, Settings, Bell, Navigation, Mail, CarFront } from 'lucide-react';
 import {installTouchFeedback} from './touchFeedback';
 import {usePanelNavigation} from './usePanelNavigation';
 import Toast from './components/Toast';
@@ -415,7 +416,7 @@ export default function App() {
     </main>
     <EmailAction/><nav className="mobile-nav" aria-label="Mobile navigation"><button className={view === 'search' && !modal ? 'active' : ''} onClick={() => navigate('search')}><Search size={22}/>Find fuel</button><button className={modal==='driving'?'active':''} onClick={()=>{setView('search');setModal('driving');}}><CarFront size={22}/>Driving</button><button className={isSaved && !modal ? 'active' : ''} onClick={() => navigate('saved')}><Bookmark size={22}/>Saved</button><button className={modal&&modal!=='driving'?'active':''} onClick={() => setModal('more')}><MoreHorizontal size={22}/>More</button></nav>
     {toast&&!modal&&<Toast key={toast.id} notice={toast} onDismiss={()=>setToast(null)} onRetry={()=>{setReload(n=>n+1);searchInput.current?.focus();}}/>}
-    {modal && <Overlay title={modalTitle[modal]} onClose={() => setModal(null)} onBack={panels.canBack?panels.back:undefined} direction={panels.direction}>
+    {modal && <Overlay panel={modal} title={modalTitle[modal]} onClose={() => setModal(null)} onBack={panels.canBack?panels.back:undefined} direction={panels.direction}>
       {toast&&<Toast key={toast.id} notice={toast} onDismiss={()=>setToast(null)} inline/>}
       <Suspense fallback={<div className="panel-loading" role="status">Loading panel...</div>}>{modal === 'settings' && <SettingsPanel settings={settings} onChange={updateSettings}/>}
       {modal === 'about' && <About/>}
@@ -434,7 +435,14 @@ export default function App() {
       {modal === 'sources' && <><Sources demo={!!demo} status={status}/>{(connectionError || error) && <p className="data-warning">Latest browser request: {connectionError || error}</p>}</>}
       {modal === 'filters'&&<StationFiltersPanel value={stationFilters} onChange={changeStationFilters} stations={rawData?.stations??[]} available={filtersAvailable}/>}
       {modal === 'compare'&&<StationComparison key={fuel} data={data} fuel={fuel} saved={saved} onSave={toggleSaved} onSmart={()=>{setCalculatorSmart(true);setModal('calculator');}}/>}
-      {modal === 'more' && <div className="more-menu"><button onClick={()=>setModal('journey')}><Route/><span>Journey Planner<small>Estimate journey costs and compare fuel at both ends</small></span><ChevronRight size={18}/></button><button onClick={()=>{setView('search');setModal('driving');}}><Navigation/><span>Driving Mode<small>Plan a nearby fuel stop while parked</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('filters')}><Search/><span>Station filters<small>Retailers, prices and reported facilities</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('compare')}><ArrowDownUp/><span>Compare stations<small>Two or three stations, including travel estimates</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('welcome')}><Search/><span>Quick start<small>Find nearby fuel in three steps</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('garage')}><CarFront/><span>My Garage<small>Your vehicle and calculator defaults</small></span><ChevronRight size={18}/></button><button onClick={()=>{setRefuelVehicle(null);setModal('tracker');}}><Receipt/><span>Fuel spending & savings<small>Refuel log, budgets and estimated savings</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('quiz')}><Gauge/><span>Fuel Price Quiz<small>A daily guess at the UK average</small></span><ChevronRight size={18}/></button><button onClick={openMarket}><FuelIcon/><span>Fuel Market Centre<small>UK fuel prices, trends, regions and retailers</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('settings')}><Settings/><span>Settings<small>Appearance, maps and sounds</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('notifications')}><Bell/><span>Notifications<small>Saved-station price alerts and activity</small></span><ChevronRight size={18}/></button><button onClick={()=>setModal('about')}><Info/><span>About FuelScope<small>Privacy, feedback and the project</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('history')}><TrendingDown/><span>Price history<small>See collected prices over time</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('calculator')}><CalculatorIcon/><span>Fuel calculator<small>Quick estimates and Smart Savings</small></span><ChevronRight size={18}/></button><button onClick={() => setModal('sources')}><Database/><span>Data & sources<small>Freshness, licences and reporting</small></span><ChevronRight size={18}/></button><p>Free to use. No advertisements, subscriptions or sponsored rankings.</p></div>}
+      {modal === 'more' && <MoreMenu actions={{
+        journey:()=>setModal('journey'), driving:()=>{setView('search');setModal('driving');},
+        calculator:()=>setModal('calculator'), garage:()=>setModal('garage'),
+        tracker:()=>{setRefuelVehicle(null);setModal('tracker');},
+        ukprices:openMarket, history:()=>setModal('history'), compare:()=>setModal('compare'), filters:()=>setModal('filters'),
+        quiz:()=>setModal('quiz'), welcome:()=>setModal('welcome'), sources:()=>setModal('sources'),
+        notifications:()=>setModal('notifications'), settings:()=>setModal('settings'), about:()=>setModal('about'),
+      }}/>}
     </Suspense></Overlay>}
   </div>;
 }

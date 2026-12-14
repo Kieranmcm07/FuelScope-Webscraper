@@ -1,7 +1,4 @@
 /* Scoped to the lazy-loaded Market Centre, independent of the LED board. */
-@media (min-width:768px) {
-  .overlay:has(.market) {width:min(760px,calc(100vw - 48px));max-width:760px}
-}
 .uk-dashboard.market {
   margin:0; padding:0; border:0; color:var(--text); font-variant-numeric:tabular-nums;
   overflow-wrap:anywhere; container-type:inline-size;

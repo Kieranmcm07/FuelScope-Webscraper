@@ -63,3 +63,10 @@
 .journey input::file-selector-button {min-height:44px;border-radius:10px;background:var(--blue-soft);color:var(--blue);border:1px solid var(--line);font:inherit;padding:8px 12px}
 .journey .route-result .icon-button {width:44px}
 .journey .route-result .personal-station>strong {font-variant-numeric:tabular-nums;font-size:1.2rem}
+
+.journey-endpoints {display:grid;gap:16px;grid-template-columns:minmax(0,1fr);align-items:start}
+@container (min-width:760px) {
+  .journey .journey-places,.journey-endpoints:has(>:nth-child(2)) {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  .journey-places>:not(.journey-place) {grid-column:1/-1}
+  .journey .journey-map {height:clamp(320px,46dvh,480px)}
+}

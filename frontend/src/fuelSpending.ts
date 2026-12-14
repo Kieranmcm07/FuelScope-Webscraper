@@ -21,6 +21,7 @@ export function periodRange(period:string,today:string):[string,string]{
   if(period==='month')return [today.slice(0,7)+'-01',today];
   if(period==='previous')return [day(new Date(Date.UTC(year,month-1,1))),day(new Date(Date.UTC(year,month,0)))];
   if(period==='quarter')return [day(new Date(Date.UTC(year,month-2,1))),today];
+  if(period==='lastYear')return [(year-1)+'-01-01',(year-1)+'-12-31'];
   if(period==='year')return [year+'-01-01',today];
   return ['0001-01-01',today];
 }
@@ -28,27 +29,31 @@ export function spendingSummary(records:Refuel[],start:string,end:string,vehicle
   const selected=records.filter(r=>r.completed.slice(0,10)>=start&&r.completed.slice(0,10)<=end&&(!vehicleId||r.vehicleId===vehicleId)).sort((a,b)=>b.completed.localeCompare(a.completed)||a.id.localeCompare(b.id));
   const pence=selected.reduce((n,r)=>n+paidPence(r),0),litres=selected.reduce((n,r)=>n+r.litres,0);
   const compared=selected.filter(r=>!r.manual);
-  return {records:selected,pence,litres,count:selected.length,averageCost:selected.length?pence/100/selected.length:null,weightedPrice:litres?pence/litres:null,
+  const pump=compared.reduce((n,r)=>n+r.litres*(r.referencePrice-r.price)/100,0);
+  const travel=compared.reduce((n,r)=>n+r.travelCost,0);
+  const dateAt=(index:number)=>Date.parse(selected[index].completed.slice(0,10));
+  const averageGap=selected.length>1?(dateAt(0)-dateAt(selected.length-1))/86400000/(selected.length-1):null;
+  return {averageGap,records:selected,pence,litres,count:selected.length,averageCost:selected.length?pence/100/selected.length:null,weightedPrice:litres?pence/litres:null,
     lowest:selected.length?Math.min(...selected.map(r=>r.price)):null,highest:selected.length?Math.max(...selected.map(r=>r.price)):null,
-    savings:compared.reduce((n,r)=>n+r.litres*(r.referencePrice-r.price)/100-r.travelCost,0),compared:compared.length};
+    pump,travel,savings:pump-travel,compared:compared.length};
 }
-export type EconomyPoint={id:string;completed:string;vehicleId:string;mpg:number;miles:number;litres:number};
+export type EconomyPoint={id:string;completed:string;vehicleId:string;mpg:number;miles:number;litres:number;pence:number};
 export function recordedEconomy(records:Refuel[]):EconomyPoint[]{
   const points:EconomyPoint[]=[];
   for(const vehicleId of new Set(records.map(r=>r.vehicleId).filter((v):v is string=>!!v))){
     const rows=records.filter(r=>r.vehicleId===vehicleId).sort((a,b)=>a.completed.localeCompare(b.completed));
     const counts=new Map<string,number>();for(const row of rows){const day=row.completed.slice(0,10);counts.set(day,(counts.get(day)??0)+1);}
-    let baseline:Refuel|null=null,used=0,lastOdo:number|undefined;
+    let baseline:Refuel|null=null,used=0,cost=0,lastOdo:number|undefined;
     for(const r of rows){
       // Date-only entries cannot establish the sequence of two fills on one day.
-      if((counts.get(r.completed.slice(0,10))??0)>1){baseline=null;used=0;lastOdo=undefined;continue;}
+      if((counts.get(r.completed.slice(0,10))??0)>1){baseline=null;used=0;cost=0;lastOdo=undefined;continue;}
       const invalid= r.odometer!==undefined&&lastOdo!==undefined&&r.odometer<=lastOdo;
-      if(invalid||baseline&&baseline.fuel!==r.fuel){baseline=null;used=0;}
+      if(invalid||baseline&&baseline.fuel!==r.fuel){baseline=null;used=0;cost=0;}
       if(r.odometer!==undefined)lastOdo=r.odometer;
-      if(baseline)used+=r.litres;
+      if(baseline){used+=r.litres;cost+=paidPence(r);}
       if(r.fullTank){
-        if(baseline&&r.odometer!==undefined&&used>0){const miles=r.odometer-baseline.odometer!,mpg=miles/used*GALLON;if(miles>0&&mpg>=1&&mpg<=200)points.push({id:r.id,completed:r.completed,vehicleId,mpg,miles,litres:used});}
-        baseline=r.odometer!==undefined?r:null;used=0;
+        if(baseline&&r.odometer!==undefined&&used>0){const miles=r.odometer-baseline.odometer!,mpg=miles/used*GALLON;if(miles>0&&mpg>=1&&mpg<=200)points.push({id:r.id,completed:r.completed,vehicleId,mpg,miles,litres:used,pence:cost});}
+        baseline=r.odometer!==undefined?r:null;used=0;cost=0;
       }
     }
   }

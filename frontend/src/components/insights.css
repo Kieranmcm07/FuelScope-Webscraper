@@ -1,0 +1,17 @@
+.insights {grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.insights-calendar {background:var(--panel-glow),var(--blue-soft);padding:16px;border-radius:var(--feature-radius,14px)}
+.insights-calendar dl {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 8px}
+.insights-calendar dt {font-size:.875rem}
+.insights-calendar dd {font-size:clamp(1.2rem,4vw,1.65rem);font-weight:700;margin:4px 0}
+.insights-heading {display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center}
+.insights-heading button,.insights select {min-height:44px}
+.insights .insights-grid {margin:0;gap:8px}
+.insights-grid>div {background:var(--subtle);border-radius:var(--control-radius,10px);padding:12px}
+.insights-budget {border-block:1px solid var(--line);padding-block:12px}
+.insights-budget progress {display:block;margin-block:8px}
+.insights .personal-fields label,.insights .personal-label {grid-template-columns:minmax(0,1fr)}
+.insights .personal-table {table-layout:fixed;width:100%}
+@media (min-width:768px) {
+  .insights .insights-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .insights .spending-chart>.personal-label {max-width:360px}
+}

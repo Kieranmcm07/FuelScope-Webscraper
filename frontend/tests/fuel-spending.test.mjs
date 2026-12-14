@@ -1,3 +1,4 @@
+import {calendarInsights,refuelCsv} from '../src/spendingInsights.ts';
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import {purchaseValues,paidPence,periodRange,recordedEconomy,spendingSummary,budgetStatus,validDay} from '../src/fuelSpending.ts';
@@ -38,4 +39,43 @@ test('versioned refuel migration preserves old records without letting old clien
  globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
  try{assert.deepEqual(readRefuels(),[r]);const next=[r,{...r,id:'second',completed:'2026-12-02'}];writeLocal(personalKeys.refuels,next);store.set(personalKeys.legacyRefuels,'[]');assert.deepEqual(readRefuels(),next);writeLocal(personalKeys.refuels,[]);assert.deepEqual(readRefuels(),[]);}
  finally{globalThis.localStorage=previous;}
+});
+
+test('calendar totals follow vehicle, year boundary and matching days without assuming missing visits',()=>{
+ const rows=['2025-12-02','2025-12-20','2026-01-10','2026-01-15','2026-01-21'].map((completed,i)=>({...r,id:String(i),completed}));
+ rows.push({...r,vehicleId:'v2',completed:'2026-01-05'});
+ assert.deepEqual(calendarInsights(rows,'2026-01-15','v1'),{month:12000,year:12000,change:6000,days:15});
+ assert.equal(calendarInsights(rows,'2026-01-15','v2').change,null);
+ assert.deepEqual(calendarInsights(rows,'2026-03-31'),{month:0,year:24000,change:null,days:28});
+ assert.deepEqual(periodRange('lastYear','2026-01-01'),['2025-01-01','2025-12-31']);
+ const previous=spendingSummary(rows,...periodRange('lastYear','2026-01-01'));
+ assert.equal(previous.pence,12000);assert.equal(previous.averageGap,18);
+ assert.equal(spendingSummary([r],'2026-01-01','2026-12-01').averageGap,null);
+ assert.equal(budgetStatus(rows,'2026-01-15',18000).remaining,0);
+});
+
+test('interval costs include partial visits but exclude the starting receipt or invalid intervals',()=>{
+ const rows=[r,{...r,id:'partial',fullTank:false,completed:'2026-12-05',odometer:undefined,litres:10,totalPence:1500},
+   {...r,id:'end',completed:'2026-12-12',odometer:1400}];
+ const [interval]=recordedEconomy(rows);
+ assert.equal(interval.pence,7500);assert.equal(interval.pence/interval.miles,18.75);
+ assert.deepEqual(recordedEconomy(rows.slice(1)),[]);
+ assert.deepEqual(recordedEconomy([...rows.slice(0,2),{...rows[2],odometer:undefined}]),[]);
+ const compared={...r,manual:false,referencePrice:155,travelCost:3};
+ const totals=spendingSummary([compared],'2026-12-01','2026-12-31');
+ assert.equal(totals.pump,2);assert.equal(totals.travel,3);assert.equal(totals.savings,-1);
+});
+
+test('CSV quotes delimiters, embedded quotes and newlines and neutralises spreadsheet formulas',()=>{
+ const output=refuelCsv([{...r,station:'Shop, "West"',vehicleName:'  =1+2',notes:'First\r\nSecond'}]);
+ assert.match(output,/^\uFEFFDate,Vehicle/);
+ assert.ok(output.includes('"Shop, ""West"""'));
+ assert.ok(output.includes('"First\r\nSecond"'));
+ assert.ok(output.includes('"\u0027  =1+2"'));
+ assert.ok(output.includes(',40,150,60,1000,"Yes","",,,,'));
+ for(const prefix of ['+','-','@','\t','\r','\n','\u200b=','  @','＝']){
+   assert.ok(refuelCsv([{...r,notes:prefix+'test'}]).includes('"\u0027'+prefix+'test"'));
+ }
+ const compared={...r,manual:false,referencePrice:155,travelCost:3,alternative:'Other'};
+ assert.ok(refuelCsv([compared]).includes('"Other",155,3,-1,'));
 });
