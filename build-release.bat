@@ -25,13 +25,18 @@ if /i "%~1"=="--verify" (
 java -cp "%CLASSES%" %TOOL% check
 if errorlevel 1 goto failed
 if /i "%~1"=="--check" goto done
+if /i "%~1"=="--retry-sign" (
+  java -cp "%CLASSES%" %TOOL% retry true
+  if errorlevel 1 goto failed
+  goto done
+)
 set "UPDATES=false"
 if /i "%~1"=="--with-updates" (
   java -cp "%CLASSES%" %TOOL% approve
   if errorlevel 1 goto failed
   set "UPDATES=true"
 ) else if not "%~1"=="" (
-  echo Usage: build-release.bat [--check ^| --create-key ^| --with-updates ^| --verify]
+  echo Usage: build-release.bat [--check ^| --create-key ^| --with-updates ^| --retry-sign ^| --verify]
   goto failed
 ) else (
   echo Manual-only build. For a production update channel use --with-updates.
