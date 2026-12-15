@@ -37,6 +37,19 @@ public class ReleaseTest {
         assertFalse(Release.channelAllowed(false,false,Release.ID));
         assertTrue(Release.channelAllowed(true,false,Release.ID));
     }
+    @Test public void consecutiveReleasesAndReplayedMetadata() throws Exception {
+        Release next=new Release("1.2.2",5,data.length,release.sha,24,"2026-12-15","Local fixture");
+        Release first=Release.verify(sign(release.body()),issuer.getPublic());
+        Release second=Release.verify(sign(next.body()),issuer.getPublic());
+        second.rejectRollback(first.code);
+        assertTrue(second.newer(first.code));
+        assertFalse(second.newer(second.code));
+        assertThrows(IllegalArgumentException.class,()->first.rejectRollback(second.code));
+        ByteArrayOutputStream out=new ByteArrayOutputStream();
+        second.copy(new ByteArrayInputStream(data),out,()->false,n->{});
+        assertArrayEquals(data,out.toByteArray());
+        second.verifyPackage(Release.ID,first.code,5,"1.2.2",false,24,data,data);
+    }
     @Test public void evenSignedMalformedFieldsAreRefused() throws Exception {
         String s=release.body();
         for(String bad:new String[]{s.replace(Release.ID,"other.app"),s.replace("channel=release","channel=debug"),

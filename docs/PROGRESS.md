@@ -1,3 +1,13 @@
+# Stage 11.3.1 · Release activation readiness · 15 December 2026
+
+**Prepared locally. Permanent signing, distribution and physical acceptance remain pending.** [Owner commands, backup precautions and Samsung test plan](ANDROID.md#preparing-an-update-enabled-release). No installation, publication, deployment, new dependency or cost. Oracle, CORS, collection and Cloudflare Pages remain unchanged.
+
+- Proposed 1.2.1, code 4. The installed 1.2-debug code 3 remains separate. The owner can enable update support per build with `build-release.bat --with-updates` and two explicit confirmations. `--verify` independently checks the final three artifacts against the public certificate pin. Missing keys correctly stopped the release workflow. The GitHub remote still resolved to public Kieranmcm07/FuelScope-Webscraper, ID 1471014363.
+- Shared Android status feeds both More buttons, About and Software updates. One announcement per signed release or requested reminder period, with no forced dialog. Signed metadata older than the highest previously verified code is rejected. The existing device-only JSON backup picker is accessible from Updates with clearer update, restore and migration guidance.
+- 205 frontend tests, 25 backend compatibility and security tests and 10 Android JVM tests per variant passed. TypeScript, web and Android builds, sync, Git whitespace and debug signature checks passed. npm audit found zero vulnerabilities. Android release lint found 0 errors and 8 dependency/resource warnings.
+- Both default APKs omitted installer permission. A separate Gradle fixture confirmed the approved configuration adds it and the private receiver to release only. Headless Brave used simulated Android callbacks and local data at 320×568, 390×844 and 844×390 for the notice, backup shortcut, controls and progress. JVM tests used ephemeral signing fixtures. No real release key, live GitHub transfer, signed release upgrade or Samsung test in this stage.
+- Debug output `frontend/android/app/build/outputs/apk/debug/app-debug.apk` matches the original development certificate. `frontend/android/app/build/outputs/apk/release/app-release-unsigned.apk` is an unsigned intermediate. Neither is for public distribution.
+
 # Stage 11.3 · Secure Android releases and opt-in checks · 15 December 2026
 
 **Prepared and tested locally. Signing and public distribution await owner approval.** See [Android signing, update security, migration and device checklist](ANDROID.md). The owner reports working sound and vibration on the previous Samsung build. No permanent key generated, APK installed, release published, infrastructure changed or additional cost incurred. Neither Oracle nor Cloudflare Pages needs an update.

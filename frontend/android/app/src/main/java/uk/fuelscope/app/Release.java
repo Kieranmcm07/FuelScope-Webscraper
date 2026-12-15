@@ -44,6 +44,9 @@ final class Release {
     static boolean mayInstall(boolean permitted, boolean foreground, boolean verified) {
         return permitted && foreground && verified;
     }
+    void rejectRollback(int highestVerified) {
+        require(code>=highestVerified);
+    }
     boolean newer(long installed) { return code > installed; }
     static String fileName(int code) { return "FuelScope-" + code + ".apk"; }
     String url() { return ROOT + "download/android-v" + code + "/" + fileName(code); }

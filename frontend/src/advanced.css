@@ -196,3 +196,7 @@ input[type=radio]{accent-color:var(--action)}input[type=number]{transition:borde
 .apk-updates .disclosure-content { min-width: 0; overflow-wrap: anywhere; }
 .apk-updates .personal-actions button { max-width: 100%; white-space: normal; }
 .apk-updates progress { width: min(75%, 20rem); accent-color: var(--accent); }
+:is(.mobile-nav,.desktop-nav) button:has(.apk-dot){position:relative}
+.apk-dot{position:absolute;top:6px;right:8%;inline-size:9px;block-size:9px;border-radius:50%;background:var(--blue);pointer-events:none}
+.more-menu .apk-notice{margin:0 0 8px;padding:8px 12px;background:var(--blue-soft);border-radius:10px;color:var(--text);font-size:.86rem}
+.more-menu .more-groups .apk-version{color:var(--blue);font-weight:600}

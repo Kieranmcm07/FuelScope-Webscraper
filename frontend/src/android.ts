@@ -1,3 +1,4 @@
+import {updateFeed,type UpdatePlugin} from './updateStatus';
 import {App} from '@capacitor/app';
 import {Capacitor,registerPlugin} from '@capacitor/core';
 import {Geolocation} from '@capacitor/geolocation';
@@ -14,6 +15,7 @@ const actions=registerPlugin<Pick<AndroidBridge,'save'|'open'|'mediaStatus'>&{
 
 export function startAndroid(){
   if(!isPackagedAndroid(Capacitor.getPlatform(),location.origin))return;
+  const stopUpdates=updateFeed.connect(registerPlugin<UpdatePlugin>('FuelScopeUpdates'));
   attachAndroid({
     position:options=>Geolocation.getCurrentPosition(options),
     mediaStatus:()=>actions.mediaStatus(),
@@ -56,6 +58,7 @@ export function startAndroid(){
   document.addEventListener('click',external);
   window.addEventListener('pagehide',event=>{
     if(event.persisted)return;
+    stopUpdates();
     document.removeEventListener('click',external);
     void back.then(handle=>handle.remove());
     void state.then(handle=>handle.remove());

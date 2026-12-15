@@ -1,6 +1,7 @@
+import {saveLocalBackup} from '../saveLocalBackup';
 import {android} from '../platform';
 import Disclosure from './Disclosure';
-﻿import {useEffect,useState} from 'react';
+import {useEffect,useState} from 'react';
 import {Download,Upload} from 'lucide-react';
 import {createBackup,deletePersonalData,importBackup,MAX_BACKUP_BYTES,parseBackup,restorePreviousPersonalData,type PersonalBackup} from '../personalBackup';
 
@@ -9,15 +10,8 @@ export default function PersonalDataPanel(){
  useEffect(()=>()=>{if(download)URL.revokeObjectURL(download);},[download]);
  const run=(fn:()=>void)=>{try{fn();}catch(error){setMessage(error instanceof Error?error.message:'Could not complete the change.');}};
  async function saveLocal(){
-   if(!android)return;
    setBusy(true);
-   try{
-     const content=JSON.stringify(createBackup(),null,2);
-     if(new Blob([content]).size>MAX_BACKUP_BYTES){setMessage('Backup exceeds the 4 MB import limit.');return;}
-     const result=await android.save({kind:'json',content});
-     setMessage(result.saved?'Backup saved. Keep it private.':'Save cancelled.');
-   }catch{setMessage('Could not save the backup. Please retry.');}
-   finally{setBusy(false);}
+   try{setMessage(await saveLocalBackup());}finally{setBusy(false);}
  }
  async function load(file:File|undefined){setPreview(null);setConfirmed(false);setMessage('');if(!file)return;if(file.size>MAX_BACKUP_BYTES){setMessage('Choose a FuelScope JSON backup smaller than 4 MB.');return;}setBusy(true);try{setPreview(parseBackup(await file.text()));}catch(error){setMessage(error instanceof Error?error.message:'Could not read this file.');}finally{setBusy(false);}}
  return <section className="personal-panel"><p>Garage vehicles, refuel and savings records, budgets, quiz history, saved stations, local price alerts and preferences stay in this app or browser. Clearing site storage removes them. Download a backup to transfer them to another device.</p>

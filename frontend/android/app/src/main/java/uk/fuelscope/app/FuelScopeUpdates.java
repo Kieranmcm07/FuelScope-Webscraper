@@ -92,9 +92,11 @@ public final class FuelScopeUpdates extends Plugin {
             .put("channel",BuildConfig.DEBUG?"debug":"release").put("enabled",enabled)
             .put("automatic",automatic()).put("last",last()).put("phase",phase)
             .put("message",message).put("percent",percent).put("permitted",enabled && allowed());
-        if(System.currentTimeMillis()<prefs.getLong("later",0)){
+        long later=prefs.getLong("later",0);
+        if(System.currentTimeMillis()<later){
             state.put("message","Deferred for 24 hours. Check manually to see it sooner.");
         } else if(offer!=null){
+            state.put("reminder",later>0?later:prefs.getLong("reminder",0));
             state.put("offer",new JSObject().put("version",offer.version).put("code",offer.code)
                 .put("date",offer.date).put("notes",offer.notes).put("size",offer.size));
         }
@@ -168,17 +170,21 @@ public final class FuelScopeUpdates extends Plugin {
 
     private void check(){
         discard();offer=null;
-        prefs.edit().putLong("last",System.currentTimeMillis()).remove("manifest").remove("later").apply();
+        long now=System.currentTimeMillis(),later=prefs.getLong("later",0);
+        SharedPreferences.Editor attempt=prefs.edit().putLong("last",now).remove("manifest").remove("later");
+        if(later>0 && now>=later)attempt.putLong("reminder",later);
+        attempt.apply();
         UpdateTransfer operation=transfer=new UpdateTransfer();
         state("checking","Checking GitHub Releases…");
         worker.execute(()->{
             try {
                 byte[] data=operation.metadata();
                 Release candidate=Release.verify(data,key);
+                candidate.rejectRollback(prefs.getInt("highestVerified",0));
                 ui(()->{
                     if(transfer!=operation)return;
                     transfer=null;
-                    prefs.edit().putString("manifest",new String(data,StandardCharsets.UTF_8)).apply();
+                    prefs.edit().putString("manifest",new String(data,StandardCharsets.UTF_8)).putInt("highestVerified",candidate.code).apply();
                     if(eligible(candidate))offer=candidate;
                     state("idle",offer!=null?"A signed update is available.":candidate.newer(installedCode)
                         ?"The newer release needs a later Android version.":"No newer release found.");

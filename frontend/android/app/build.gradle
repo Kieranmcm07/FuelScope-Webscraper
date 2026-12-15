@@ -2,7 +2,7 @@ apply plugin: 'com.android.application'
 
 def releaseInfo = new Properties()
 rootProject.file('version.properties').withInputStream { releaseInfo.load(it) }
-def enableUpdates = releaseInfo.getProperty('enableUpdates') == 'true'
+def enableUpdates = providers.gradleProperty('fuelScopeUpdates').orElse(releaseInfo.getProperty('enableUpdates')).get() == 'true'
 
 android {
     buildFeatures { buildConfig true }

@@ -1,3 +1,4 @@
+import {UpdateBadge,UpdateNotice} from './UpdateIndicator';
 import {useState} from 'react';
 import {ArrowDownUp, Bell, Calculator, CarFront, ChevronRight, Database, Fuel, Gauge, Info, Navigation, Receipt, Route, Search, Settings, TrendingDown, Compass} from 'lucide-react';
 import {readVehicle, type Vehicle} from '../personalData';
@@ -38,6 +39,7 @@ type Destination = typeof groups[number][1][number][0];
 export default function MoreMenu({actions}: {actions: Record<Destination, () => void>}) {
   const [vehicle] = useState<Vehicle | null>(readVehicle);
   return <nav className="more-menu" aria-label="More features">
+    {import.meta.env.MODE==='android'&&<UpdateNotice/>}
     {vehicle && <button className="more-vehicle" onClick={actions.garage}>
       <CarFront aria-hidden="true"/>
       <span><strong>{vehicle.nickname}</strong><small>{fuelName[vehicle.fuel]} · {vehicle.mpg} UK MPG saved</small></span>
@@ -50,7 +52,7 @@ export default function MoreMenu({actions}: {actions: Record<Destination, () => 
           <div>{items.map(([key, label, Icon]) =>
             <button key={key} data-destination={key} onClick={actions[key]}>
               <Icon size={19} aria-hidden="true"/>
-              <span>{label}{key==='tracker' && <small>Personal insights</small>}</span>
+              <span>{label}{import.meta.env.MODE==='android'&&key==='about'&&<UpdateBadge label/>}{key==='tracker' && <small>Personal insights</small>}</span>
               <ChevronRight size={16} aria-hidden="true"/>
             </button>
           )}</div>

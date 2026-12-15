@@ -1,47 +1,39 @@
-import {registerPlugin,type PluginListenerHandle} from '@capacitor/core';
-import {useEffect,useState} from 'react';
+import {useState,useSyncExternalStore} from 'react';
+import {updateFeed,type UpdateAction} from '../updateStatus';
+import {saveLocalBackup} from '../saveLocalBackup';
 import Disclosure from './Disclosure';
 
-interface UpdateState {
-  name:string; code:number; channel:'release'|'debug'; enabled:boolean; automatic:boolean;
-  last:number; phase:'idle'|'checking'|'downloading'|'ready'|'installing'; percent:number;
-  permitted:boolean; message:string;
-  offer?:{version:string;code:number;size:number;date:string;notes:string};
-}
-type Action='auto'|'check'|'permission'|'download'|'cancel'|'install'|'later';
-const updates=registerPlugin<{
-  status():Promise<UpdateState>;
-  addListener(name:'status',listener:(state:UpdateState)=>void):Promise<PluginListenerHandle>;
-  action(data:{action:Action;value?:boolean}):Promise<void>;
-}>('FuelScopeUpdates');
-
 export default function SoftwareUpdates(){
-  const [state,setState]=useState<UpdateState>();
+  const state=useSyncExternalStore(updateFeed.subscribe,updateFeed.snapshot);
+  const unavailable=useSyncExternalStore(updateFeed.subscribe,updateFeed.failed);
   const [error,setError]=useState('');
-  useEffect(()=>{
-    let closed=false;
-    const receive=(next:UpdateState)=>{if(!closed){setState(next);setError('');}};
-    const listener=updates.addListener('status',receive);
-    void listener.then(()=>updates.status()).then(receive).catch(()=>{
-      if(!closed)setError('Android update information is unavailable.');
-    });
-    return ()=>{closed=true;void listener.then(handle=>handle.remove()).catch(()=>{});};
-  },[]);
-  function send(action:Action,value?:boolean){
+  const [saving,setSaving]=useState(false);
+  const [saved,setSaved]=useState('');
+  async function backup(){
+    setSaving(true);setSaved('');
+    try{setSaved(await saveLocalBackup());}finally{setSaving(false);}
+  }
+  function send(action:UpdateAction,value?:boolean){
     setError('');
-    void updates.action({action,value}).catch(()=>setError('This action is unavailable. Reopen About and try again.'));
+    void updateFeed.send(action,value).catch(()=>setError('This action is unavailable. Reopen About and try again.'));
   }
   const busy=state?.phase==='checking'||state?.phase==='downloading';
   const locked=busy||state?.phase==='installing';
-  const offer=state?.offer;
+  const offer=updateFeed.offer();
   return <Disclosure title={offer?'Software updates · '+offer.version+' available':'Software updates'} className="personal-details apk-updates">
+    {unavailable&&<p role="alert">Android update information is unavailable.</p>}
     {error&&<p role="alert">{error}</p>}
     {state&&<>
       <p><strong>Installed {state.name}</strong> · build {state.code} · {state.channel}</p>
+      <p><strong>Back up before updating.</strong> Uninstalling or clearing app storage can erase your Garage, spending and favourites. Save the JSON file in a private local folder outside the app.</p>
+      <div className="personal-actions"><button className="secondary" disabled={saving||locked} onClick={backup}>Prepare backup</button></div>
+      <small role="status">{saved}</small>
+      <p>Restore via Settings → Personal data → Import backup. Review the preview before confirming.</p>
       {!state.enabled?<p>{state.channel==='debug'
-        ?'Development builds are updated manually. A release installs separately. Back up your records before switching apps.'
+        ?'Debug builds update manually. The release installs alongside this app. Keep this copy until you have restored and checked your records.'
         :state.message||'Online distribution is disabled for this build.'}</p>:<>
-        <label className="toggle-setting"><span>Automatically check for updates<small>Checks GitHub at most daily on launch or return. GitHub receives your network request. Downloads require approval.</small></span>
+        <p>For this release, choose Update in Android. If asked to uninstall, stop and keep your current app.</p>
+        <label className="toggle-setting"><span>Automatically check for updates<small>Contacts GitHub at most once a day on launch or return. You choose when to download and install.</small></span>
           <input type="checkbox" checked={state.automatic} onChange={event=>send('auto',event.target.checked)}/></label>
         <p>Last check: {state.last?new Date(state.last).toLocaleString('en-GB'):'Never'}</p>
         <div className="personal-actions">
