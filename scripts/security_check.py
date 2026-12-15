@@ -5,9 +5,15 @@ import re
 import subprocess
 from export_project import ROOT, safe_path
 
-SECRET = re.compile(rb'''(?im)^[ \t]*(?:export\s+)?["']?(?:FUEL_FINDER_CLIENT_(?:ID|SECRET)|BREVO_API_KEY|EMAIL_TOKEN_SECRET|SMTP_(?:PASSWORD|PASS)|API_KEY|ACCESS_TOKEN|REFRESH_TOKEN)["']?[ \t]*[:=][ \t]*["']?([^\r\n"'#]+)''')
+SECRET = re.compile(rb'''(?im)^[ \t]*(?:export\s+)?["']?(?:FUEL_FINDER_CLIENT_(?:ID|SECRET)|BREVO_API_KEY|EMAIL_TOKEN_SECRET|SMTP_(?:PASSWORD|PASS)|API_KEY|ACCESS_TOKEN|REFRESH_TOKEN|(?:[\w.-]+[_.-])?(?:KEY_?STORE|STORE|KEY)_?PASSWORD)["']?[ \t]*[:=][ \t]*["']?([^\r\n"'#]+)''')
 
 def suspicious(data):
+    # JKS / JCEKS magic or a PKCS#12 v3 header with the PKCS#7 data OID.
+    # Also refuse renamed signing files in a tracked source archive.
+    if data.startswith((b'\xfe\xed\xfe\xed', b'\xce\xce\xce\xce')) or (
+            data.startswith(b'\x30') and b'\x02\x01\x03' in data[:10]
+            and b'\x06\x09\x2a\x86\x48\x86\xf7\x0d\x01\x07\x01' in data[:32]):
+        return True
     if re.search(rb'-----BEGIN (?:RSA |DSA |EC |ENCRYPTED |OPENSSH )?PRIVATE KEY-----', data):
         return True
     if re.search(rb'(?i)(?:xkeysib-|gh[pousr]_|github_pat_|Bearer )[A-Za-z0-9_.-]{24,}',data):

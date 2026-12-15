@@ -193,3 +193,6 @@ input[type=radio]{accent-color:var(--action)}input[type=number]{transition:borde
 .feedback-details dl{user-select:text}
 .feedback-details dt,.feedback-details button{overflow-wrap:anywhere;white-space:normal;max-width:100%}
 .feedback-details .feedback-test{margin:0}
+.apk-updates .disclosure-content { min-width: 0; overflow-wrap: anywhere; }
+.apk-updates .personal-actions button { max-width: 100%; white-space: normal; }
+.apk-updates progress { width: min(75%, 20rem); accent-color: var(--accent); }

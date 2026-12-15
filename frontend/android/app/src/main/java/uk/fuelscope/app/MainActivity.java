@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle state) {
         SplashScreen.installSplashScreen(this);
         registerPlugin(FuelScopeActions.class);
+        registerPlugin(FuelScopeUpdates.class);
         super.onCreate(state);
         EdgeToEdge.enable(this);
     }

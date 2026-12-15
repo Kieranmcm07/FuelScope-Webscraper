@@ -7,7 +7,7 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-PRIVATE_PARTS = {'.git', '.tools', '.venv', 'node_modules', 'dist', 'data', 'backups', '__pycache__', '.aws', '.secrets', '.ssh', '.tmp', '.pytest_cache', '.cache', '.vscode', '.idea', 'coverage', 'build', 'venv', 'logs', 'tmp', 'private', '.npm'}
+PRIVATE_PARTS = {'.git', '.tools', '.venv', 'node_modules', 'dist', 'dist-android', '.gradle', '.fuelscope', 'data', 'backups', '__pycache__', '.aws', '.secrets', '.ssh', '.tmp', '.pytest_cache', '.cache', '.vscode', '.idea', 'coverage', 'build', 'venv', 'logs', 'tmp', 'private', '.npm'}
 
 
 def safe_path(name):
@@ -26,7 +26,8 @@ def safe_path(name):
         return False
     return not (path.is_absolute() or '..' in path.parts or any(p.lower() in PRIVATE_PARTS for p in path.parts)
                 or (lower.startswith('.env') and lower != '.env.example')
-                or re.search(r'\.(?:db|sqlite3?|log|pem|key|p12|pfx|zip|tgz|tar|7z|rar|ppk|der|crt|bak|dump|sql|csv|tsv|gpx|kml|pyc|tsbuildinfo|har|jsonl|db3)(?:[-.]|$)', lower)
+                or re.search(r'\.(?:db|sqlite3?|log|pem|key|p12|pfx|jks|jceks|keystore|pkcs12|apk|aab|idsig|zip|tgz|tar|7z|rar|ppk|der|crt|bak|dump|sql|csv|tsv|gpx|kml|pyc|tsbuildinfo|har|jsonl|db3)(?:[-.]|$)', lower)
+                or re.search(r'^(?:key|keystore|signing|release-signing|local|gradle\.local)\.properties(?:\.|$)', lower)
                 or lower.startswith(('token.', 'auth.', 'password', 'fuelscope-personal-', 'credentials', 'service-account', 'secrets', 'oauth-response', 'token-response', 'id_rsa', 'id_ed25519')))
 
 

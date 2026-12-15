@@ -68,3 +68,10 @@ frontend/dist-android/
 *.jks
 *.keystore
 key.properties
+*.jceks
+*.pkcs12
+*.idsig
+keystore.properties
+signing.properties
+release-signing.properties
+.fuelscope/

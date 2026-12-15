@@ -1,6 +1,6 @@
 # FuelScope Android development and free installation
 
-Stage 11.2 · 15 December 2026 · Developer build only
+Stage 11.3 · 15 December 2026 · Developer build only
 
 The public installation method is the [FuelScope web app](https://fuelscope-webscraper.pages.dev/). No store account, subscription, payment details, additional infrastructure or build service is needed. This local debug build is for personal testing only. Additional costs remain £0.
 
@@ -54,7 +54,7 @@ Always check the current build result. To use Studio, sync the web assets first 
 
 ### Samsung personal testing
 
-The Stage 11.2 debug APK was built at `frontend\android\app\build\outputs\apk\debug\app-debug.apk`. Its package ID and signing certificate match the previous local APK. Version code increased from 1 to 2 (`1.1-debug`). Keep the existing debug keystore private and intact, normally at `%USERPROFILE%\.android\debug.keystore`. A newly generated key cannot update this installation.
+The Stage 11.3 debug APK was built at `frontend\android\app\build\outputs\apk\debug\app-debug.apk`. Its package ID and signing certificate match the previous local APK. Version code increased from 2 to 3 (`1.2-debug`). Keep the existing debug keystore private and intact, normally at `%USERPROFILE%\.android\debug.keystore`. A newly generated key cannot update this installation.
 
 1. In the existing app use **More → Settings → Personal data → Prepare backup**. Keep the file private. Leave the app installed and preserve its storage.
 2. Copy the trusted APK to the phone's Downloads folder over USB using File transfer. Open **My Files → Downloads**, select the new APK and choose **Update**. Grant per-source permission only if permitted and revoke it afterwards. Never distribute the debug package.
@@ -72,11 +72,51 @@ The original activation path relied on pointer-down. [User activation](https://d
 
 Browser vibration uses [sticky activation and the API result](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/vibrate). Native requests no longer depend on browser activation. Android 13+ uses a system touch pulse and earlier versions use [Capacitor Haptics](https://capacitorjs.com/docs/v8/apis/haptics) after checking device support and touch settings. [Android haptic restrictions](https://developer.android.com/develop/ui/views/haptics/haptics-apis) and browser policies can still prevent output.
 
+## Release signing and updates · Stage 11.3
+
+**Local preparation only.** No permanent signing key, signed release, public update or store registration was created. The debug build is for development. The APK in `frontend\android\app\build\outputs\apk\release\app-release-unsigned.apk` is an intermediate build. Never install or distribute it. The PWA remains the general public option at £0.
+
+### Play Protect
+
+The owner's warning matches Google's [Uncommon wording](https://developers.google.com/android/play-protect/warning-strings). It does not establish the underlying assessment of this particular file. Release signing establishes continuity for updates. It cannot guarantee approval or remove warnings. Leave Play Protect, Auto Blocker and platform policies intact. Stop on a block and use the PWA.
+
+Follow Google's [developer guidance](https://developers.google.com/android/play-protect/warning-dev-guidance). Record the exact warning, package, version, APK SHA-256 and signer fingerprint. Review permissions, SDKs, dependency results, privacy, ZIP structure and signatures. If the developer believes the warning is incorrect after that review, use **Appeal Play Protect Warning Status → File a Play Protect appeal** on that page. Provide only the requested build evidence through Google's official form after owner approval. Never send a keystore, password or personal backup. A Play Store removal has a separate process.
+
+The local release targets SDK 36, minimum 24. The launcher activity is exported. AndroidX's profile receiver requires the system DUMP permission. File and startup providers and the Google API activity are private. Backup and transfer exclusions, HTTPS-only packaged origin, mixed-content protection and release WebView debugging defaults remain in place. Existing plugins handle lifecycle, one-shot location, haptics, sharing and local actions. No background location or broad storage permission. Only the optional update-enabled release requests package installation and adds a private receiver.
+
+### First permanent key · owner only
+
+1. Confirm ownership of `uk.fuelscope.app`, the repository and the intended distribution channel. Search your secure backups for an existing key first. If one exists, restore that identity. **Losing the key or password may permanently prevent compatible updates.**
+2. Use a private Windows account, a trusted checkout and a local, access-controlled user profile outside the repository and cloud sync. Start Command Prompt at the project root. Run `build-android.bat --check`. With the owner's explicit approval only, run `build-release.bat --create-key` and type `CREATE PERMANENT KEY` to confirm. If a signing directory exists the action stops. Never remove it to get past this check.
+3. Enter a long unique password privately when prompted by keytool. Repeat it when prompted to verify the certificate. No password belongs in a command, environment variable, Gradle property, ticket or chat. The launcher creates a 3072-bit RSA PKCS#12 key with alias `fuelscope` and a public certificate fingerprint file in `%USERPROFILE%\.fuelscope\signing\`. If creation stops partway, preserve those files. Inspect with `keytool -list -v -keystore "%USERPROFILE%\.fuelscope\signing\release.p12" -alias fuelscope` from a JDK 21 terminal before proceeding. Never generate another key to repair a missing fingerprint.
+4. Keep two tested, encrypted offline copies of the folder in separate secure locations. Store the password separately. Record the public SHA-256 fingerprint independently and compare it to the restored certificate before each release. Never upload the signing folder to GitHub, Cloudflare, Oracle or a review archive. Keep the debug key separate.
+
+### Preparing a signed release
+
+- `frontend/android/version.properties` supplies the version name and strictly increasing integer code for both builds. Never reuse a published code. The current values are 1.2 and 3. Debug adds the suffix `.debug` to the ID and `-debug` to the display version.
+- **Public distribution is off by default.** After explicit approval and a policy review, set `enableUpdates=true` **before signing the first update-capable release**. A build with this flag off needs a manual same-signer update to get the feature. Debug always disables it. Do not enable it in a Play Store build without reviewing the applicable store policies.
+- From Command Prompt run `build-release.bat --check` to check tools and signing files. Run `build-release.bat` to build and sync the assets, compile the release and inspect metadata. Use the configured SDK, JDK 21 and existing locked frontend dependencies. At the separate signing prompt review the identity and type `SIGN RELEASE` only with approval. Supply the intended release date (YYYY-MM-DD), a short plain-text summary and the hidden password. The date describes the owner's planned release, never proof of publication. The password goes to the SDK tool through standard input. Gradle does not receive it.
+- The launcher verifies the pinned certificate and uses [Android apksigner](https://developer.android.com/tools/apksigner) to sign and verify, then checks the signed identity, SDKs, debug flag, installer permission and versions. Only successful verification creates `frontend\android\app\build\verified-apks\verified-3\` for code 3. Expect `FuelScope-3.apk`, `FuelScope-3.apk.sha256` and `fuelscope-release.txt`. Existing verified directories are never overwritten. Do not distribute staging files.
+- Independently check the APK with SDK Build Tools 35.0.0 using `apksigner.bat verify --verbose --print-certs FuelScope-3.apk`, `aapt.exe dump badging FuelScope-3.apk` and PowerShell `Get-FileHash .\FuelScope-3.apk -Algorithm SHA256`. Compare the certificate against the independent original fingerprint. Check the ID, increasing code and digest before transfer. Never substitute a debug or unsigned APK.
+
+### Release source and trust
+
+The Git remote `Kieranmcm07/FuelScope` resolved through GitHub to public repository [Kieranmcm07/FuelScope-Webscraper](https://github.com/Kieranmcm07/FuelScope-Webscraper) (ID 1471014363). Reconfirm ownership, visibility, distribution rules and the asset redirect path before any publication. A published APK is public. No token or private fallback is supported. With separate publication approval, use a stable GitHub release tagged `android-v3` for code 3. Attach exactly the verified three files, substituting the code in the tag and APK name for future releases. The [latest release asset](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases) must resolve to `releases/latest/download/fuelscope-release.txt`. An unrelated latest release or changed GitHub CDN path can prevent checking. Do not relax host checks to address this.
+
+The canonical LF-delimited UTF-8 manifest includes schema 1, package, channel, version, exact tagged URL, size, SHA-256, minimum SDK, date and notes. The final line signs all preceding bytes with SHA256withRSA. Never reformat it. Android verifies this using the installed signer. HTTPS redirects are limited to the repository tag and its GitHub asset namespace. Checks are limited to 8 KiB and downloads to 64 MiB, with timeouts. Temporary files stay in private cache. The app checks the APK identity, non-debuggable flag, certificate, SDK, size and increasing code, hashes the bytes again when writing the installer session and requires Android approval through [PackageInstaller](https://developer.android.com/reference/android/content/pm/PackageInstaller.SessionParams). Android performs the final package signature and policy checks. A compromised signing key remains a serious risk.
+
+### Updating and migrating on Samsung
+
+- Use **More → About FuelScope → Software updates**. The installed debug build shows its channel and version only. In an enabled release, use **Check for updates** or opt in to checks on launch or foreground return at most once every 24 hours. GitHub receives an ordinary network request including your IP address. The app stores the preference, check time, reminder time and verified manifest locally. No background polling, automatic downloads, remote JavaScript updates or forced restarts.
+- Save open work and park before updating. Review notes, size, version and date. **Remind me later** hides the offer for a day unless checked manually. Android may require separate approval for this source. Only proceed if permitted. Confirm any download, including mobile data, then review the verified installation through Android. Cancel or decline at any prompt. Switching away cancels active transfers. A failed check leaves fuel searches available. If the installer is unavailable, verify the approved signed release independently on your PC as above and transfer it privately for normal Android installation where permitted. Respect every security block.
+- The debug and release apps have **separate storage**. Before migration, in the debug app export a JSON file under **More → Settings → Personal data → Prepare backup** to private local storage. Install the approved release alongside it. In the release app back up any existing data, select **Import backup**, inspect the preview and choose **Replace** only if you want to copy the old settings and budget over the target. Tick confirmation and confirm import. **Merge** preserves target settings and budget. Verify the Garage, refuels, spending, favourites, local alerts and preferences on the target. Keep the original app and its data. Personal Insights is derived from the records. Email subscriptions remain server-side.
+- Before distribution, test two consecutive signed versions on authorised hardware. Check consent denial, policy blocks, network loss, cancellation, leaving the app, a real signed download, updates with preserved records, cold launch, Back, map, audio and vibration. Verify no automatic downloads and no offers on debug or PWA. A successful mock or build cannot prove these hardware behaviours.
+
 ## Integration and release order
 
 **Oracle** requires no update, migration or restart. The owner confirmed HTTPS access and the existing exact origins `https://fuelscope-webscraper.pages.dev` and `https://android.fuelscope.localhost`. Leave this allowlist intact. Only the existing backend collector talks to Fuel Finder.
 
-**Cloudflare Pages** — For the new browser and PWA feedback behaviour use the existing `frontend` project root, Node 22+, `npm ci && npm run build`, output `dist`, and unchanged public API environment. Never publish `dist-android` or an APK as the Pages build. Website deployment is independent of the Android configuration. Packaged UI changes require rebuilding, syncing and installing a new APK.
+**Cloudflare Pages** — Stage 11.3 requires no Pages deployment. For ordinary website or PWA releases use the existing `frontend` project root, Node 22+, `npm ci && npm run build`, output `dist`, and unchanged public API environment. Never publish `dist-android` or an APK as the Pages build. Website deployment is independent of the Android configuration. Packaged UI changes require rebuilding, syncing and installing a new APK.
 
 ## Distribution review · 15 December 2026
 
@@ -89,7 +129,7 @@ Browser vibration uses [sticky activation and the API result](https://developer.
 
 ## Outstanding real-device checklist
 
-The owner confirmed launcher, splash, launch, map, live stations, location, More, Android Back, AMOLED and reopening on the original Samsung build. The new build and updated PWA still need real-device acceptance.
+The owner confirmed launcher, splash, launch, map, live stations, location, More, Android Back, AMOLED and reopening on the original Samsung build. The owner also reports working sound and vibration on the Stage 11.2 APK. Stage 11.3 update acceptance remains outstanding.
 
 - Test the first tap after launch, navigation, panel close, fuel switch, markers, favourite, vehicle save and a confirmation. Check rapid taps, cancelled gestures, typing and map drags for stray feedback. Test each duration and toggle each feedback category off and on.
 - Switch apps, lock/unlock, then tap again. Check for silence on return until interaction, reliable next-tap output and no delayed burst. Repeat in aeroplane mode and after reconnecting. Check an open form and restart to verify saved settings. If playback fails, copy local diagnostics immediately and record what you actually heard or felt.

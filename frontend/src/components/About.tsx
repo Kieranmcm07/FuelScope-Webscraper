@@ -1,8 +1,9 @@
-import {useEffect,useState} from 'react';
+import {lazy,Suspense,useEffect,useState} from 'react';
 import {android,installation} from '../platform';
 import {release} from '../release';
 import RefuellingScene from './RefuellingScene';
 import { discrepancyUrl, licenceUrl } from '../types';
+const SoftwareUpdates=import.meta.env.MODE==='android'?lazy(()=>import('./SoftwareUpdates')):null;
 const repo='https://github.com/Kieranmcm07/FuelScope-Webscraper';
 function Installation(){
   const [installed,setInstalled]=useState(()=>typeof window==='undefined'||!!android||
@@ -22,6 +23,7 @@ function Installation(){
 
 export default function About() {
   return <section className="sources about-panel"><RefuellingScene/><h2>FuelScope</h2><p>Find nearby fuel prices without advertisements, paid placements, subscriptions or compulsory accounts. Every retailer is compared on the same terms.</p>
+    {android&&SoftwareUpdates&&<Suspense fallback={<p>Reading installed version…</p>}><SoftwareUpdates/></Suspense>}
     <Installation/>
     <h3>Made by Kieranmcm07</h3><p><a href="https://github.com/Kieranmcm07" target="_blank" rel="noreferrer">Developer on GitHub</a> · <a href={repo} target="_blank" rel="noreferrer">Project repository</a></p><p><a href={`${repo}/issues/new`} target="_blank" rel="noreferrer">Send feedback or report a bug</a>. GitHub issues are public; please do not include credentials or precise personal locations.</p>
     <h3>How FuelScope developed</h3>

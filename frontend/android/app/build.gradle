@@ -1,14 +1,23 @@
 apply plugin: 'com.android.application'
 
+def releaseInfo = new Properties()
+rootProject.file('version.properties').withInputStream { releaseInfo.load(it) }
+def enableUpdates = releaseInfo.getProperty('enableUpdates') == 'true'
+
 android {
+    buildFeatures { buildConfig true }
+    if (enableUpdates) {
+        sourceSets.release.manifest.srcFile 'src/updates/AndroidManifest.xml'
+    }
     namespace = "uk.fuelscope.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "uk.fuelscope.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
-        versionName "1.1"
+        versionCode releaseInfo.versionCode.toInteger()
+        versionName releaseInfo.versionName
+        buildConfigField 'boolean', 'UPDATES', 'false'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,6 +31,8 @@ android {
             versionNameSuffix "-debug"
         }
         release {
+            debuggable false
+            buildConfigField 'boolean', 'UPDATES', enableUpdates.toString()
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

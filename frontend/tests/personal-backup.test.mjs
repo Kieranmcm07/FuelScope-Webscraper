@@ -33,3 +33,17 @@ test('replace is recoverable and supported data deletion leaves unrelated email 
 test('new imported local alerts start without fabricating a threshold-crossing notification',()=>{
  const s=store(),b=createBackup(s);b.data.alerts=[{id:'a',stationId:'s',stationName:'Station',fuel:'E10',threshold:150,below:false,lastNotifiedPrice:160}];importBackup(b,'merge',s);const rule=createBackup(s).data.alerts[0];assert.equal(rule.below,true);assert.equal(rule.lastNotifiedPrice,undefined);
 });
+
+test('debug to release import preserves v1 records and leaves the original installation intact',()=>{
+ const original=populated(),release=store(),backup=createBackup(original);
+ backup.data.budget=12345;
+ backup.data.favourites=['station'];
+ backup.data.alerts=[{id:'alert',stationId:'station',stationName:'Local',fuel:'E10',threshold:150,paused:true}];
+ backup.data.settings.hapticPreset='stronger';
+ importBackup(backup,'replace',original);
+ const originalState=Array.from(original.data);
+ const localFile=JSON.stringify(createBackup(original));
+ importBackup(parseBackup(localFile),'replace',release);
+ assert.deepEqual(createBackup(release).data,createBackup(original).data);
+ assert.deepEqual(Array.from(original.data),originalState);
+});
