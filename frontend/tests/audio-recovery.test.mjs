@@ -55,3 +55,53 @@ test('background transitions discard audio and lifecycle cleanup releases listen
  audio.unlockSound();audio.playSound('click');await tick();assert.equal(fake.sources.length,1);
  dispose();assert.equal(events.size,0);assert.equal(fake.contexts[0].state,'closed');assert.equal(fake.contexts[0].events.size,0);
 });
+
+test('trusted mouse down, touch/pen release, click fallback and keyboard activate first-tap audio exactly once',async()=>{
+ for(const [type,pointerType] of [['pointerdown','mouse'],['pointerup','touch'],['pointerup','pen'],['click',''],['keydown','']]){
+   const sound=await import('../src/sounds.ts?gesture-'+type+pointerType),fake=fakeAudio();
+   sound.configureSound(true,.25);
+   const event={type,pointerType,button:0,isPrimary:true,isTrusted:true,key:'Enter'};
+   for(const rejected of [{...event,isTrusted:false},{...event,type:'pointerdown',pointerType:'touch'},{...event,type:'pointercancel'},{...event,type:'keydown',repeat:true}]){
+     sound.activateAudio(rejected);
+   }
+   assert.equal(fake.contexts.length,0);
+   sound.activateAudio(event);sound.activateAudio({...event,type:'click'});
+   sound.playSound('open');sound.playSound('click');
+   const ctx=fake.contexts[0];assert.equal(ctx.calls,1);
+   ctx.change('suspended');ctx.change('running');await tick();
+   assert.equal(fake.sources.length,1,'state event resumes even before the promise resolves');
+   ctx.resolve();await tick();assert.equal(fake.sources.length,1);
+   sound.setAudioForeground(false);assert.equal(ctx.state,'closed');
+   sound.setAudioForeground(true);sound.playSound('notification');await tick();
+   assert.equal(fake.sources.length,1,'no resume autoplay');
+   sound.activateAudio(event);sound.playSound('fuel');fake.contexts[1].resolve();await tick();
+   assert.equal(fake.sources.length,2);
+   sound.setAudioForeground(false);
+ }
+});
+
+test('background cancels a pending preview and the next explicit test recovers while muted',async()=>{
+ const sound=await import('../src/sounds.ts?paused-preview'),fake=fakeAudio();
+ sound.previewSound('save',.3);
+ sound.setAudioForeground(false);fake.contexts[0].resolve();await tick();
+ assert.equal(fake.sources.length,0);
+ sound.setAudioForeground(true);sound.previewSound('save',.3);fake.contexts[1].resolve();await tick();
+ assert.equal(fake.sources.length,1);assert.equal(sound.audioSnapshot().lastCue,'Preview · save');
+ sound.playSound('station');await tick();assert.equal(fake.sources.length,1);
+ sound.setAudioForeground(false);
+});
+
+test('a frozen running clock cannot silence later taps indefinitely',async()=>{
+ const sound=await import('../src/sounds.ts?frozen'),fake=fakeAudio('running');
+ const real=Date.now;let now=10000;
+ try{
+   Date.now=()=>now;
+   sound.configureSound(true,.3);
+   for(let i=0;i<2;i++){
+     sound.unlockSound();sound.playSound('station');await tick();
+     now+=sound.RESUME_TIMEOUT_MS+1;
+   }
+   assert.equal(fake.sources.length,2);assert.equal(fake.contexts.length,2);
+   assert.match(sound.audioSnapshot().lastFailure,/clock stalled/);
+ }finally{Date.now=real;sound.setAudioForeground(false);}
+});

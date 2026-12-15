@@ -1,3 +1,4 @@
+import {haptic} from '../haptics';
 import {useEffect,useLayoutEffect,useMemo,useState} from 'react';
 import L from 'leaflet';
 import {ChevronRight, List} from 'lucide-react';
@@ -52,7 +53,7 @@ function PriceLayer({map,fuel,path,onStation}:Props & {path:string}){
       });
       const tip=document.createElement('span');
       tip.textContent=cell.label+' · '+(cell.sparse?'Sparse sample':pence(cell.average)+'/l')+' · '+cell.count+' reports'+(cell.unusual?' · Check price':'');
-      dot.bindTooltip(tip,{direction:'top'}).on('click',()=>{playSound('station');show(cell);}).addTo(layer);
+      dot.bindTooltip(tip,{direction:'top'}).on('click',()=>{haptic('interaction');playSound('station');show(cell);}).addTo(layer);
     }
     return ()=>{layer.clearLayers();layer.remove();canvas.remove();};
   },[map,grid?.cells,cuts]);

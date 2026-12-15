@@ -86,7 +86,7 @@ test('Opt-in native haptic failure falls back once even on rapid taps',async()=>
   attachAndroid({pulse:async()=>{throw Error('Unavailable')}});
   try{
     haptic();haptic();await Promise.resolve();
-    assert.deepEqual(calls,[10]);
+    assert.deepEqual(calls,[32]);
   }finally{
     attachAndroid(undefined);delete globalThis.localStorage;
     if(saved)Object.defineProperty(globalThis,'navigator',saved);else delete globalThis.navigator;

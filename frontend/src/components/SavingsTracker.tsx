@@ -1,3 +1,4 @@
+import {haptic} from '../haptics';
 import {android} from '../platform';
 ﻿import {useConfirm} from './useConfirm';
 import {lazy,Suspense,useEffect,useMemo,useState} from 'react';
@@ -28,7 +29,7 @@ export default function SavingsTracker({onCalculator,initialVehicleId}:{onCalcul
  const budgetInfo=budgetStatus(records,today,savedBudget);
  const names=new Map(garage.vehicles.map(v=>[v.id,v.nickname]));for(const r of records)if(r.vehicleId&&!names.has(r.vehicleId))names.set(r.vehicleId,(r.vehicleName??'Removed vehicle')+' (retained records)');
  function persist(nextRecords:Refuel[]){if(!writeLocal(personalKeys.refuels,nextRecords)){setMessage('Your browser could not save the changes. Existing records were kept.');return false;}setRecords(nextRecords);setMessage('Changes saved on this device.');return true;}
- function save(record:Refuel){const result=putRefuel(readRefuels(),record);if(result.error){setMessage(result.error);return false;}return persist(result.records);}
+ function save(record:Refuel){const result=putRefuel(readRefuels(),record);if(result.error){haptic('warning');setMessage(result.error);return false;}const saved=persist(result.records);haptic(saved?'confirmation':'warning');return saved;}
  return <section className="personal-panel insights">{confirmation.dialog}<p>Personal insights use visits you record on this device. Savings are estimates against named alternatives.</p>
  <div className="personal-actions"><button className="primary" onClick={()=>{setEdit(null);setEditing(true);setMessage('');}}><Receipt size={17}/>Record refuel</button><button className="secondary" onClick={onCalculator}>Compare & record savings</button></div>
  {editing&&<FuelRecordForm key={edit?.id??'new'} record={edit} initialVehicleId={initialVehicleId} onSave={save} onCancel={()=>{setEditing(false);setEdit(null);}}/>}

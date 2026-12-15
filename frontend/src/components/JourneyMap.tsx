@@ -1,3 +1,4 @@
+import {haptic} from '../haptics';
 import {useEffect,useRef,useState} from 'react';
 import L from 'leaflet';
 import {installBasemap} from '../basemap';
@@ -57,7 +58,7 @@ export default function JourneyMap({route,start,end,stations,selected,fuel,style
           tip.textContent=formatPrice(s.price)+'p/l'+(s.price_warning?' · Check price':'');
           dot.bindTooltip(tip,{permanent:true,direction:'top',offset:[0,-12]});
         }else dot.bindTooltip(tip);
-        if(onPick.current)dot.on('click',()=>{playSound('station');onPick.current?.(s.id);});
+        if(onPick.current)dot.on('click',()=>{haptic('interaction');playSound('station');onPick.current?.(s.id);});
       }
     };
     draw();instance.on('moveend',draw);

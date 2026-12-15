@@ -16,16 +16,19 @@ if errorlevel 1 (
   echo npm.cmd missing. Install Node.js with npm.
   set "MISSING=1"
 )
-if not defined JAVA_HOME if exist "%ProgramFiles%\Android\Android Studio\jbr\bin\javac.exe" set "JAVA_HOME=%ProgramFiles%\Android\Android Studio\jbr"
-if not defined JAVA_HOME if exist "%USERPROFILE%\.jdks\fuelscope-21\bin\javac.exe" set "JAVA_HOME=%USERPROFILE%\.jdks\fuelscope-21"
-if exist "%JAVA_HOME%\bin\javac.exe" (
-  "%JAVA_HOME%\bin\javac.exe" -version 2>&1 | findstr /b /c:"javac 21." >nul
-  if errorlevel 1 (
-    echo Set JAVA_HOME to a JDK 21 directory for this project.
-    set "MISSING=1"
-  )
+set "JDK21="
+if defined JAVA_HOME call :checkJdk "%JAVA_HOME%"
+for %%P in ("%ProgramFiles%\Eclipse Adoptium" "%LOCALAPPDATA%\Programs\Eclipse Adoptium" "%ProgramFiles%\Java" "%ProgramFiles%\Microsoft" "%ProgramFiles%\Amazon Corretto" "%USERPROFILE%\.jdks" "%USERPROFILE%\.gradle\jdks") do (
+  if not defined JDK21 for /d %%J in ("%%~P\*21*") do if not defined JDK21 call :checkJdk "%%~fJ"
+)
+if not defined JDK21 call :checkJdk "%ProgramFiles%\Android\Android Studio\jbr"
+if not defined JDK21 for /f "delims=" %%J in ('where javac.exe 2^>nul') do if not defined JDK21 call :checkJdk "%%~dpJ.."
+if defined JDK21 (
+  set "JAVA_HOME=%JDK21%"
+  set "PATH=%JDK21%\bin;%PATH%"
+  echo Selected JDK 21: "%JDK21%"
 ) else (
-  echo Missing Java compiler. Install a free JDK 21 and set JAVA_HOME.
+  echo No compatible Java compiler found. Install a free JDK 21 or point JAVA_HOME at it.
   set "MISSING=1"
 )
 if not defined ANDROID_HOME set "ANDROID_HOME=%ANDROID_SDK_ROOT%"
@@ -83,3 +86,10 @@ exit /b 1
 echo Cancelled.
 popd
 exit /b 1
+
+:checkJdk
+if not exist "%~f1\bin\java.exe" exit /b 0
+if not exist "%~f1\bin\javac.exe" exit /b 0
+"%~f1\bin\javac.exe" -version 2>&1 | findstr /r /b /c:"javac 21\." /c:"javac 21$" >nul
+if not errorlevel 1 set "JDK21=%~f1"
+exit /b 0

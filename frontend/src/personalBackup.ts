@@ -1,5 +1,5 @@
 ﻿import {personalKeys,validGarage,validVehicle,validRefuel,validQuiz,putRefuel,type Garage,type Refuel,type Quiz} from './personalData.ts';
-import {readSettings,appearanceOptions,type UserSettings} from './settings.ts';
+import {readSettings,pulseLengths,appearanceOptions,type UserSettings} from './settings.ts';
 import type {PriceAlert} from './notifications';
 import type {Filters} from './searchState';
 
@@ -17,11 +17,14 @@ const vehicleFields=['id','nickname','makeModel','fuel','tank','mpg','refill','m
 const refuelFields=['id','completed','fuel','stationId','station','alternativeId','alternative','litres','price','referencePrice','travelCost','collected','retailerUpdated','referenceUpdated','manual','vehicleId','vehicleName','totalPence','odometer','fullTank','notes'];
 const quizFields=['day','fuel','answer','snapshot','started','guess'];
 const alertFields=['id','stationId','stationName','fuel','threshold','paused','below','lastNotifiedPrice'];
-const settingFields=['appearance','mapStyle','sound','interactionSounds','notificationSounds','startupSound','haptics','animations','volume','litres'];
+const settingFields=['appearance','mapStyle','sound','interactionSounds','notificationSounds','startupSound','haptics','hapticPreset','hapticInteractions','hapticConfirmations','animations','volume','litres'];
 const pick=(v:object,names:string[])=>Object.fromEntries(Object.entries(v).filter(([k])=>names.includes(k)));
 const unique=(rows:{id:string}[])=>new Set(rows.map(r=>r.id)).size===rows.length;
 function validSettings(v:unknown):v is UserSettings{
  if(!only(v,settingFields))return false;const s=v as UserSettings;
+ // Older v1 backups omit the three optional feedback settings.
+ if('hapticPreset' in v&&(typeof v.hapticPreset!=='string'||!Object.hasOwn(pulseLengths,v.hapticPreset)))return false;
+ if(['hapticInteractions','hapticConfirmations'].some(k=>k in v&&typeof v[k]!=='boolean'))return false;
  return Object.hasOwn(appearanceOptions,s.appearance)&&['auto','light','dark','amoled','street'].includes(s.mapStyle)&&['sound','interactionSounds','notificationSounds','startupSound','haptics','animations'].every(k=>typeof (s as unknown as Record<string,unknown>)[k]==='boolean')&&Number.isFinite(s.volume)&&s.volume>=0&&s.volume<=1&&Number.isFinite(s.litres)&&s.litres>=1&&s.litres<=200;
 }
 function validAlerts(v:unknown):v is PriceAlert[]{return Array.isArray(v)&&v.length<=30&&v.every(a=>only(a,alertFields)&&text(a.id)&&text(a.stationId)&&text(a.stationName)&&fuel(a.fuel)&&typeof a.threshold==='number'&&Number.isFinite(a.threshold)&&a.threshold>0&&a.threshold<1000&&['paused','below'].every(k=>a[k]===undefined||typeof a[k]==='boolean')&&(a.lastNotifiedPrice===undefined||typeof a.lastNotifiedPrice==='number'&&Number.isFinite(a.lastNotifiedPrice)&&a.lastNotifiedPrice>0))&&unique(v);}

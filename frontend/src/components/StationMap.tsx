@@ -1,3 +1,4 @@
+import {haptic} from '../haptics';
 import { lazy, Suspense, memo, useEffect, useRef, useState } from 'react';
 import { Expand, LocateFixed, RotateCcw, Plus, Minus } from 'lucide-react';
 import L from 'leaflet';
@@ -125,7 +126,7 @@ function StationMap({ fuel, viewport, resultsReady=false, demo=false, stations, 
       if(existing){existing.marker.setIcon(icon);const el=existing.marker.getElement();if(el)el.title=title;existing.signature=signature;continue;}
       const marker=L.marker([group.latitude,group.longitude],{title,zIndexOffset:chosen?1000:0,icon}).addTo(layer);
       const entry={marker,group,signature,selected:!!chosen,lowest:group.price===lowest};markers.current.set(key,entry);
-      marker.on('click',()=>{playSound('station');const group=entry.group,single=group.count===1&&group.station;
+      marker.on('click',()=>{haptic('interaction');playSound('station');const group=entry.group,single=group.count===1&&group.station;
         if(single){instance.closePopup();selectLatest(single);return;}
         const bounds=L.latLngBounds(group.bounds);
         if(!immediateClusterChoices(current.current.local,group.count,group.members.length)&&instance.getZoom()<19&&(instance.getZoom()<18||group.members.length<group.count)){zoomControl.current?.stop();instance.fitBounds(bounds,{...cameraPadding(instance,70),maxZoom:Math.min(19,instance.getZoom()+3)});}

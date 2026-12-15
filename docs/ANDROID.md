@@ -1,8 +1,8 @@
 # FuelScope Android development and free installation
 
-Stage 11.1 · 15 December 2026 · Developer build only
+Stage 11.2 · 15 December 2026 · Developer build only
 
-The public installation method is the [FuelScope web app](https://fuelscope-webscraper.pages.dev/). No store account, subscription, payment details, additional infrastructure or build service is needed. This stage adds a local Android development project. No APK has been produced or published during this checkpoint.
+The public installation method is the [FuelScope web app](https://fuelscope-webscraper.pages.dev/). No store account, subscription, payment details, additional infrastructure or build service is needed. This local debug build is for personal testing only. Additional costs remain £0.
 
 ## Install the public PWA
 
@@ -36,49 +36,47 @@ Use the project root containing `build-android.bat`. The CLI checks prerequisite
 1. Install [Node.js LTS](https://nodejs.org/en/download) with npm if needed. Capacitor 8 requires Node 22 or later. The launcher also recognises the project's existing portable Node 22.23.5.
 2. Install [Android Studio](https://developer.android.com/studio) Otter 2025.2.1 or newer. A shortcut alone does not establish an installation. See [Capacitor 8 setup](https://capacitorjs.com/docs/v8/getting-started/environment-setup) and the [version requirements](https://capacitorjs.com/docs/updating/8-0). No emulator is required for a build.
 3. From the welcome screen choose **More Actions → SDK Manager**, or **Tools → SDK Manager** inside Studio. Note the SDK location. In SDK Platforms install **Android 16, API 36**. Under SDK Tools enable **Show Package Details** and select **Android SDK Build-Tools 35.0.0** and **Android SDK Platform-Tools**. Review licences yourself. Keep other installed platforms. API 37 alone does not supply the API 36 compile target. Minimum Android API 24, target and compile API 36, [Android Gradle Plugin 8.13.0](https://developer.android.com/build/releases/agp-8-13-0-release-notes) and Gradle 8.14.3.
-4. Use **JDK 21** including `javac.exe`. If Studio's `jbr` is another version, download the free [Eclipse Temurin 21 JDK](https://adoptium.net/temurin/releases/?version=21&os=windows&arch=x64&package=jdk) ZIP. Extract so that `%USERPROFILE%\.jdks\fuelscope-21\bin\javac.exe` exists. In Studio use the same JDK for Gradle. A Java 8 runtime cannot build this project.
-5. In Command Prompt at the repository root set these **session-only** paths, adapting either if installed elsewhere. Use the JDK directory above `bin`.
+4. Use **JDK 21**. The launcher validates the compiler version in `JAVA_HOME`, then searches common Temurin and other JDK locations, Studio and the command path. It skips incompatible Java 8 and 25 installations. The selected directory is printed and used only for this build. If none is found, extract the free [Temurin 21 JDK](https://adoptium.net/temurin/releases/?version=21&os=windows&arch=x64&package=jdk) so that `%USERPROFILE%\.jdks\fuelscope-21\bin\javac.exe` exists. Choose that JDK for Gradle in Studio too.
+5. In Command Prompt at the repository root run the check first. If the SDK is outside its default folder, set `ANDROID_HOME` in that window to your SDK path.
 
 ```bat
-set "JAVA_HOME=%USERPROFILE%\.jdks\fuelscope-21"
-set "ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk"
-"%JAVA_HOME%\bin\javac.exe" -version
 build-android.bat --check
 build-android.bat
 ```
 
-Confirm **Y** only when ready for local package and Gradle downloads and automatic creation of a development debug key. The launcher checks tools, installs locked npm packages if the Capacitor CLI is missing, builds, syncs and runs `assembleDebug`. With a previously used checkout run `npm ci` from `frontend` when the lockfile changes. Keep debug keys on the developer machine. No production signing credential is needed. The wrapper download has a pinned SHA-256. Success should produce
+Confirm **Y** only when ready for local package and Gradle downloads and use of the local debug key (created if missing). The launcher checks tools, installs locked npm packages if the Capacitor CLI is missing, builds, syncs and runs `assembleDebug`. With a previously used checkout run `npm ci` from `frontend` when the lockfile changes. Keep debug keys on the developer machine. No production signing credential is needed. The wrapper download has a pinned SHA-256. Success should produce
 
 ```text
 frontend\android\app\build\outputs\apk\debug\app-debug.apk
 ```
 
-Always check the current build result. No APK was generated in this session. To use Studio, sync the web assets first and open **frontend/android**. Run local JVM tests with `gradlew.bat testDebugUnitTest` inside that folder. The device test in `app/src/androidTest` requires separate approval because it installs test software.
+Always check the current build result. To use Studio, sync the web assets first and open **frontend/android**. Run local JVM tests with `gradlew.bat testDebugUnitTest` inside that folder. The device test in `app/src/androidTest` requires separate approval because it installs test software.
 
 ### Samsung personal testing
 
-1. Use only the APK you built and trust. Never post a debug APK. Back up personal data first.
-2. Connect your own unlocked phone by USB, choose File transfer and copy the APK into Downloads. Disconnect, open **My Files → Downloads** and select it.
-3. Follow the normal Android install prompts only if permitted. If Android offers per-source approval, limit it to this trusted source and revoke it afterwards. Stop on a policy block or security warning. Do not disable device protections. Use the PWA instead.
-4. Launch FuelScope while parked. Verify the app storage explanation before importing anything. Updates require the same ID and compatible signing key. If Android refuses an update, preserve the original installation and records while investigating.
+The Stage 11.2 debug APK was built at `frontend\android\app\build\outputs\apk\debug\app-debug.apk`. Its package ID and signing certificate match the previous local APK. Version code increased from 1 to 2 (`1.1-debug`). Keep the existing debug keystore private and intact, normally at `%USERPROFILE%\.android\debug.keystore`. A newly generated key cannot update this installation.
+
+1. In the existing app use **More → Settings → Personal data → Prepare backup**. Keep the file private. Leave the app installed and preserve its storage.
+2. Copy the trusted APK to the phone's Downloads folder over USB using File transfer. Open **My Files → Downloads**, select the new APK and choose **Update**. Grant per-source permission only if permitted and revoke it afterwards. Never distribute the debug package.
+3. If Android blocks installation or offers a separate install unexpectedly, stop and check the APK, package and signer. Do not uninstall, clear storage or disable device protections. After updating, check your Garage, favourites and settings.
+
+### Sound and vibration checks
+
+Configure the APK and installed PWA separately. Both features remain opt-in. While parked, check phone media volume, Bluetooth output, Do Not Disturb and system touch vibration first.
+
+- In **More → Settings → Sounds**, enable **Enable sounds** and **Interaction sounds**, set a non-zero volume and tap **Apply sounds**. Notification sounds and the welcome cue remain separate choices. An explicit preview can play even with automatic sound off.
+- In **Touch feedback**, use **Test vibration**. Enable automatic vibration if desired. Choose interactions and confirmations/warnings separately. Subtle, Medium and Stronger request 18, 32 and 48 ms pulses. Hardware and Android control the actual strength. These changes save immediately. Unsupported browsers omit these controls.
+- Expand **Sounds → Feedback diagnostics**. Use **Test sound** and **Test vibration** where available. **Copy local diagnostics** copies the platform, preferences, audio activation and recovery state, last requests, errors and available media volume information to the clipboard. No automatic upload or user records. Reopen the panel after changing device volume. An API accepting a request cannot prove physical output.
+
+The original activation path relied on pointer-down. [User activation](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/User_activation) differs for mouse and touch. Web Audio now unlocks on mouse-down, touch/pen release, keyboard and trusted click fallback. [Chrome autoplay restrictions](https://developer.chrome.com/blog/autoplay/) still apply. Expired cues, inactive sessions and suspended contexts are handled without replay on resume. No second audio engine or change to system volume or audio focus.
+
+Browser vibration uses [sticky activation and the API result](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/vibrate). Native requests no longer depend on browser activation. Android 13+ uses a system touch pulse and earlier versions use [Capacitor Haptics](https://capacitorjs.com/docs/v8/apis/haptics) after checking device support and touch settings. [Android haptic restrictions](https://developer.android.com/develop/ui/views/haptics/haptics-apis) and browser policies can still prevent output.
 
 ## Integration and release order
 
-**Oracle** — No backend source update or migration is required. The installed app uses the existing `https://132.145.21.179/api` over system-trusted HTTPS. The local origin is distinct from Pages. Before live Android testing an authorised operator must check the existing exact `CORS_ORIGINS` list. If absent, append `https://android.fuelscope.localhost` as a comma-separated origin without a trailing slash. Preserve all current origins. For example, if the only existing entry is the production Pages origin the new value would be
+**Oracle** requires no update, migration or restart. The owner confirmed HTTPS access and the existing exact origins `https://fuelscope-webscraper.pages.dev` and `https://android.fuelscope.localhost`. Leave this allowlist intact. Only the existing backend collector talks to Fuel Finder.
 
-```text
-CORS_ORIGINS=https://fuelscope-webscraper.pages.dev,https://android.fuelscope.localhost
-```
-
-Do not replace an unknown list with this example. With approval use the existing protected Oracle checkout configuration and [maintenance procedure](MAINTENANCE.md) to apply that environment change. The existing updater overlays the checkout's private configuration on the current container environment. A simple restart does not replace container environment variables. Do not add a wildcard or allow cleartext, bypass TLS, pin a short-lived certificate or put server credentials into the client. The backend test uses temporary data and checks both legitimate origins, rejected origins, and the existing email-only POST preflight. Live CORS has not been checked. After approval, verify on the host or a trusted PC with
-
-```bash
-curl -fsS -D - -o /dev/null -H 'Origin: https://android.fuelscope.localhost' https://132.145.21.179/api/status
-```
-
-Expect an exact matching Access-Control-Allow-Origin response. Validate the existing Pages origin too. Only the existing backend collector talks to Fuel Finder. No schedule or rate-limit change.
-
-**Cloudflare Pages** — For the updated website guidance use the existing `frontend` project root, Node 22+, `npm ci && npm run build`, output `dist`, and unchanged public API environment. Never publish `dist-android` or an APK as the Pages build. Website deployment is independent of the Android configuration. Packaged UI changes require rebuilding, syncing and installing a new APK.
+**Cloudflare Pages** — For the new browser and PWA feedback behaviour use the existing `frontend` project root, Node 22+, `npm ci && npm run build`, output `dist`, and unchanged public API environment. Never publish `dist-android` or an APK as the Pages build. Website deployment is independent of the Android configuration. Packaged UI changes require rebuilding, syncing and installing a new APK.
 
 ## Distribution review · 15 December 2026
 
@@ -91,9 +89,11 @@ Expect an exact matching Access-Control-Allow-Origin response. Validate the exis
 
 ## Outstanding real-device checklist
 
-- Build and inspect the merged manifest and permissions, launcher, splash, dark and light system bars, cutout, gestures and three-button navigation.
-- Test portrait and landscape, large fonts, keyboard resize, modal scroll, fullscreen map, heatmap, GPU fallback, logos and attribution.
+The owner confirmed launcher, splash, launch, map, live stations, location, More, Android Back, AMOLED and reopening on the original Samsung build. The new build and updated PWA still need real-device acceptance.
+
+- Test the first tap after launch, navigation, panel close, fuel switch, markers, favourite, vehicle save and a confirmation. Check rapid taps, cancelled gestures, typing and map drags for stray feedback. Test each duration and toggle each feedback category off and on.
+- Switch apps, lock/unlock, then tap again. Check for silence on return until interaction, reliable next-tap output and no delayed burst. Repeat in aeroplane mode and after reconnecting. Check an open form and restart to verify saved settings. If playback fails, copy local diagnostics immediately and record what you actually heard or felt.
+- Check system bars, cutouts, gesture and three-button navigation, portrait and landscape, keyboard resize, large text, modal scrolling, map controls, all themes and Back behaviour.
 - Deny and allow approximate and precise foreground location, check manual fallback, then verify no tracking after leaving Driving Mode.
-- Check Back in confirmation, detail, More and root views. Test resume after lock, offline start, interrupted search and reconnect. Verify real sound and opt-in vibration.
 - Use disposable records to check backup merge, replace confirmation, cancellation, CSV and image saves, share sheet, Maps and GPX file selection. Check process recreation and same-key update with saved data.
 - On an iPhone verify Safari installation, standalone launch, offline fallback, keyboard and return from background.

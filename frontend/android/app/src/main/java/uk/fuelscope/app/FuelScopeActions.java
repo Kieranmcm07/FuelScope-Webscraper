@@ -2,6 +2,12 @@ package uk.fuelscope.app;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.media.AudioManager;
+import android.os.Build;
+import android.os.VibrationAttributes;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.provider.Settings;
 import android.net.Uri;
 import android.util.Base64;
 import androidx.activity.result.ActivityResult;
@@ -19,6 +25,64 @@ public class FuelScopeActions extends Plugin {
     static boolean validExport(String kind, String content) {
         return ("png".equals(kind) || "csv".equals(kind) || "json".equals(kind))
             && !content.isEmpty() && content.length() <= 6 * 1024 * 1024;
+    }
+
+    private volatile boolean paused;
+
+    @Override
+    protected void handleOnPause() { paused = true; }
+
+    @Override
+    protected void handleOnResume() { paused = false; }
+
+    // Read on demand only. No hardware identifiers or volume changes.
+    @PluginMethod
+    public void mediaStatus(PluginCall call) {
+        AudioManager audio = getContext().getSystemService(AudioManager.class);
+        JSObject info = new JSObject();
+        if (audio != null) {
+            info.put("muted", audio.isStreamMute(AudioManager.STREAM_MUSIC));
+            info.put("level", audio.getStreamVolume(AudioManager.STREAM_MUSIC));
+            info.put("max", audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        }
+        call.resolve(info);
+    }
+
+    // The stock plugin's one-shot vibration has no usage tag. On API 33+ let
+    // Android apply the user's touch settings, including intensity, directly.
+    @SuppressWarnings("deprecation")
+    @PluginMethod
+    public void touchPulse(PluginCall call) {
+        int ms = call.getInt("duration", 0);
+        if (ms < 1 || ms > 50) {
+            call.reject("Invalid duration");
+            return;
+        }
+        try {
+            call.resolve(new JSObject().put("result", requestPulse(ms)));
+        } catch (SecurityException denied) {
+            call.resolve(new JSObject().put("result", "disabled"));
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private String requestPulse(int ms) {
+        Vibrator motor = getContext().getSystemService(Vibrator.class);
+        String result;
+        if (motor == null || !motor.hasVibrator()) {
+            result = "unavailable";
+        } else if (paused) {
+            result = "inactive";
+        } else if (Build.VERSION.SDK_INT >= 33) {
+            motor.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE),
+                new VibrationAttributes.Builder().setUsage(VibrationAttributes.USAGE_TOUCH).build());
+            result = "requested";
+        } else {
+            int enabled = Settings.System.getInt(getContext().getContentResolver(),
+                Settings.System.HAPTIC_FEEDBACK_ENABLED, 1);
+            result = enabled == 0 ? "disabled" : "capacitor";
+        }
+        return result;
     }
 
     // Android chooses the Maps handler or browser. Never navigate the privileged local WebView.

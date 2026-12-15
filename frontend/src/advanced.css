@@ -185,3 +185,11 @@ input[type=radio]{accent-color:var(--action)}input[type=number]{transition:borde
   .map-wrap[data-map-room=compact] button.heat-key:not(:has(span)):after {content:'Retry'}
   .map-wrap[data-map-room=compact] button.heat-key:disabled:after {content:'Offline'}
 }
+
+.feedback-test{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-block:8px;min-width:0}
+.feedback-test button{min-height:44px}
+.feedback-test small{flex:1 1 150px;overflow-wrap:anywhere}
+.feedback-details.motion-diagnostics{margin:0;padding:0;border:0;min-width:0}
+.feedback-details dl{user-select:text}
+.feedback-details dt,.feedback-details button{overflow-wrap:anywhere;white-space:normal;max-width:100%}
+.feedback-details .feedback-test{margin:0}

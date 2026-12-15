@@ -49,7 +49,7 @@ const About=lazy(()=>import('./components/About'));
 const NotificationsPanel=lazy(()=>import('./components/NotificationsPanel'));
 const AlertEditor=lazy(()=>import('./components/NotificationsPanel').then(m=>({default:m.AlertEditor})));
 import { readSettings, saveSettings, effectiveAppearance, type UserSettings } from './settings';
-import { configureSound, installAudioLifecycle, unlockSound, playSound, interactionSound } from './sounds';
+import { configureSound, installAudioLifecycle, activateAudio, playSound, interactionSound } from './sounds';
 import { alertTransition, readAlerts, readNotices, consolidateNotices, type Notice, type NoticeKind, type PriceAlert } from './notifications';
 import { deviceArea, readArea, rememberArea } from './preferences';
 import { api, dateTime, formatPrice, fuelName, licenceUrl, type Fuel, type Location, type Results, type Station, type Status, type Viewport } from './types';
@@ -218,7 +218,7 @@ export default function App() {
   },[status?.stale,reload,notify]);
   useEffect(()=>{if(android||document.hidden)return;const ctrl=new AbortController();void fetch('/release.json',{signal:ctrl.signal,cache:'no-store'}).then(r=>r.ok?r.json():null).then(r=>{if(ctrl.signal.aborted)return;try{if(claimReleaseUpdate(r,release,localStorage)){notify('FuelScope update available','Refresh the page when convenient to load the latest interface.',false,'info',{category:'app',action:'reload'});playSound('update');}}catch{/* Optional update information. */}}).catch(()=>{});return()=>ctrl.abort();},[reload,notify]);
   function updateSettings(next:UserSettings){setSettings(next);setFillLitres(next.litres);if(!saveSettings(next))setStorageError('Settings will last for this session only because browser storage is unavailable.');}
-  function addAlert(rule:PriceAlert){setAlerts(prev=>{const existing=prev.find(a=>a.id===rule.id);return [...prev.filter(a=>a.id!==rule.id),existing?.threshold===rule.threshold?{...existing,paused:rule.paused??existing.paused}:rule].slice(-30);});notify('Price alert set',`${rule.stationName}: below ${rule.threshold}p/l ${fuelName[rule.fuel]}. Checks while FuelScope is open.`,false,'success');playSound('confirmation');}
+  function addAlert(rule:PriceAlert){setAlerts(prev=>{const existing=prev.find(a=>a.id===rule.id);return [...prev.filter(a=>a.id!==rule.id),existing?.threshold===rule.threshold?{...existing,paused:rule.paused??existing.paused}:rule].slice(-30);});notify('Price alert set',`${rule.stationName}: below ${rule.threshold}p/l ${fuelName[rule.fuel]}. Checks while FuelScope is open.`,false,'success');playSound('confirmation');haptic();}
   useLayoutEffect(() => {
     document.documentElement.dataset.mode = mode;
     const colour=getComputedStyle(document.documentElement).getPropertyValue('--surface').trim();
@@ -359,7 +359,7 @@ export default function App() {
     setSaved(next);
     if(saved.includes(id))setAlerts(prev=>prev.filter(a=>a.stationId!==id));
     notify(saved.includes(id)?'Station removed':'Station saved',saved.includes(id)?'Removed from saved stations and local price alerts. Email rules are separate; use their unsubscribe link.':'Find it in Saved. Open station details to add a price alert.');
-    playSound(saved.includes(id)?'remove':'save');if(!saved.includes(id))haptic();
+    playSound(saved.includes(id)?'remove':'save');haptic();
     try { localStorage.setItem('fuelscope-favourites', JSON.stringify(next)); setStorageError(''); }
     catch { setStorageError('Saved stations will last for this session only because browser storage is unavailable.'); }
   }
@@ -389,7 +389,7 @@ export default function App() {
   const unavailable = !status?.last_success && status && !demo;
   const staleSnapshot=status?.stale || (!!status?.last_success && Date.now()-new Date(status.last_success).getTime()>15*60*1000 && !demo);
 
-  return <div className="app-shell" onPointerDownCapture={e=>{unlockSound();beginRange(e.target);}} onPointerUp={e=>finishRange(e.target)} onKeyDownCapture={e=>{unlockSound();if(!e.repeat)beginRange(e.target);}} onKeyUp={e=>{finishRange(e.target);numberStepFeedback(e.target,e.key);}} onClick={e=>interactionSound(e.target,e.nativeEvent)} onChange={e=>interactionSound(e.target,e.nativeEvent,'change')}>
+  return <div className="app-shell" onPointerDownCapture={e=>{activateAudio(e.nativeEvent);beginRange(e.target);}} onPointerUpCapture={e=>activateAudio(e.nativeEvent)} onClickCapture={e=>activateAudio(e.nativeEvent)} onPointerUp={e=>finishRange(e.target)} onKeyDownCapture={e=>{activateAudio(e.nativeEvent);if(!e.repeat)beginRange(e.target);}} onKeyUp={e=>{finishRange(e.target);numberStepFeedback(e.target,e.key);}} onClick={e=>interactionSound(e.target,e.nativeEvent)} onChange={e=>interactionSound(e.target,e.nativeEvent,'change')}>
     <a className="skip-link" href="#station-results">Skip to station results</a>
     <header className="app-header">
       <a className="brand" href="#" onClick={e => { e.preventDefault(); navigate('search'); }} aria-label="FuelScope search"><span className="brand-icon"><FuelIcon size={21}/></span>FuelScope</a>

@@ -1,24 +1,38 @@
 import {App} from '@capacitor/app';
 import {Capacitor,registerPlugin} from '@capacitor/core';
 import {Geolocation} from '@capacitor/geolocation';
-import {Haptics,ImpactStyle} from '@capacitor/haptics';
+import {Haptics} from '@capacitor/haptics';
 import {Share} from '@capacitor/share';
 import {attachAndroid,backAction,externalUrl,openExternal,isPackagedAndroid,type AndroidBridge} from './platform';
+import {setAudioForeground} from './sounds';
+import {haptic,setHapticForeground} from './haptics';
 import {resumeRefresh} from './refresh';
 
-const files=registerPlugin<Pick<AndroidBridge,'save'|'open'>>('FuelScopeActions');
+const actions=registerPlugin<Pick<AndroidBridge,'save'|'open'|'mediaStatus'>&{
+  touchPulse(data:{duration:number}):Promise<{result:Awaited<ReturnType<AndroidBridge['pulse']>>}>;
+}>('FuelScopeActions');
 
 export function startAndroid(){
   if(!isPackagedAndroid(Capacitor.getPlatform(),location.origin))return;
   attachAndroid({
     position:options=>Geolocation.getCurrentPosition(options),
-    pulse:()=>Haptics.impact({style:ImpactStyle.Light}),
+    mediaStatus:()=>actions.mediaStatus(),
+    pulse:async duration=>{
+      const started=Date.now();
+      const {result}=await actions.touchPulse({duration});
+      if(result==='capacitor'){
+        if(document.hidden||Date.now()-started>180)return 'inactive';
+        await Haptics.vibrate({duration});
+      }
+      return result;
+    },
     share:data=>Share.share(data),
-    save:data=>files.save(data),
-    open:data=>files.open(data),
+    save:data=>actions.save(data),
+    open:data=>actions.open(data),
   });
   const back=App.addListener('backButton',({canGoBack})=>{
     const nested=document.querySelector<HTMLDialogElement>('dialog[open]:not([data-panel])');
+    if(nested||history.state?.fuelscopePanels?.length||document.fullscreenElement)haptic('interaction');
     switch(backAction(!!nested,!!document.fullscreenElement,history.state?.fuelscopePanels?.length??0,canGoBack)){
       case 'cancel':nested?.dispatchEvent(new Event('cancel',{cancelable:true}));break;
       case 'back':history.back();break;
@@ -26,7 +40,11 @@ export function startAndroid(){
       case 'minimize':void App.minimizeApp();
     }
   });
-  const state=App.addListener('appStateChange',({isActive})=>{if(isActive)resumeRefresh();});
+  const state=App.addListener('appStateChange',({isActive})=>{
+    setAudioForeground(isActive);
+    setHapticForeground(isActive);
+    if(isActive)resumeRefresh();
+  });
   function external(event:MouseEvent){
     const anchor=event.target instanceof Element?event.target.closest<HTMLAnchorElement>('a[href]'):null;
     if(!anchor||anchor.hasAttribute('download')||event.defaultPrevented)return;

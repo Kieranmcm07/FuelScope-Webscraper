@@ -4,7 +4,8 @@ export type ExportKind = 'csv'|'json'|'png';
 export interface AndroidBridge {
   open(data:{url:string}):Promise<void>;
   position(options:PositionOptions):Promise<Fix>;
-  pulse():Promise<void>;
+  pulse(duration:number):Promise<'requested'|'capacitor'|'unavailable'|'disabled'|'inactive'>;
+  mediaStatus():Promise<{muted?:boolean;level?:number;max?:number}>;
   share(data:{title:string;text:string;url:string}):Promise<unknown>;
   save(data:{kind:ExportKind;content:string}):Promise<{saved:boolean}>;
 }

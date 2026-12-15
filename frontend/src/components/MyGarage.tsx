@@ -14,10 +14,10 @@ export default function MyGarage({onCalculator,onFuel,onRefuel,data,fuel}:{onCal
   const [records]=useState(readRefuels),economy=useMemo(()=>recordedEconomy(records),[records]);
   const selected=garage.vehicles.find(v=>v.id===garage.selectedId);
   useEffect(()=>{const sync=(e:StorageEvent)=>{if(e.key===personalKeys.garage)setGarage(readGarage());};window.addEventListener('storage',sync);return()=>window.removeEventListener('storage',sync);},[]);
-  function persist(next:typeof garage){if(!saveGarage(next)){setMessage('Could not save your garage. Check the details and browser storage permissions.');return false;}setGarage(next);setMessage('Garage saved on this device.');return true;}
+  function persist(next:typeof garage){if(!saveGarage(next)){haptic('warning');setMessage('Could not save your garage. Check the details and browser storage permissions.');return false;}setGarage(next);setMessage('Garage saved on this device.');return true;}
   function save(){if(!edit)return;const current=readGarage(),vehicle={...edit,nickname:edit.nickname.trim(),makeModel:edit.manufacturer||edit.model?[edit.manufacturer,edit.model].filter(Boolean).join(' '):edit.makeModel};
     const next={...current,vehicles:[...current.vehicles.filter(v=>v.id!==vehicle.id),vehicle],selectedId:current.selectedId??vehicle.id};
-    if(!validGarage(next)){setMessage('Enter a name, a 1–200 litre tank, 1–200 UK MPG and a refill no larger than the tank. Check optional year and mileage.');return;}
+    if(!validGarage(next)){haptic('warning');setMessage('Enter a name, a 1–200 litre tank, 1–200 UK MPG and a refill no larger than the tank. Check optional year and mileage.');return;}
     if(persist(next)){setEdit(null);haptic();}
   }
   const price=(v:GarageVehicle)=>data?.status.mode==='live'&&data.status.last_success&&v.fuel===fuel?data.average:null;

@@ -78,7 +78,7 @@ test('haptics are opt-in, persist without changing audio preferences and silentl
   Object.defineProperty(globalThis,'navigator',{value:{maxTouchPoints:1,vibrate:n=>calls.push(n),userActivation:{isActive:true}},configurable:true});
   try{
     assert.equal(readSettings().haptics,false);haptic();assert.deepEqual(calls,[]);
-    saveSettings({...readSettings(),volume:.17,sound:false,haptics:true});haptic();haptic();assert.deepEqual(calls,[10]);assert.equal(readSettings().volume,.17);assert.equal(readSettings().sound,false);
+    saveSettings({...readSettings(),volume:.17,sound:false,haptics:true});haptic();haptic();assert.deepEqual(calls,[32]);assert.equal(readSettings().volume,.17);assert.equal(readSettings().sound,false);
     Object.defineProperty(globalThis,'navigator',{value:{},configurable:true});assert.doesNotThrow(haptic);
     saveSettings({...readSettings(),haptics:false});assert.equal(readSettings().haptics,false);
   }finally{globalThis.localStorage=storage;if(descriptor)Object.defineProperty(globalThis,'navigator',descriptor);else delete globalThis.navigator;}

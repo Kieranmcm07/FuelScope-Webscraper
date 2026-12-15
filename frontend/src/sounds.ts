@@ -1,3 +1,4 @@
+import {controlHaptic} from './haptics.ts';
 import {renderCue,type Sound} from './soundPalette.ts';
 export type {Sound} from './soundPalette.ts';
 export const soundGroups=[
@@ -17,11 +18,12 @@ let enabled=false,interactions=true,notifications=true,volume=.25,unlocked=false
 type Request={kind:Sound;preview:boolean;level:number;generation:number;created:number};
 let pending:Request|null=null;
 let active:{source:AudioBufferSourceNode;bus:GainNode;end:number;rank:number;preview:boolean;kind:Sound;timer:ReturnType<typeof setTimeout>}|null=null;
-let diagnostics={state:'not created',attempts:0,failures:0,recoveries:0,contexts:0,status:'Waiting for user interaction'};
+let foreground=true,scheduledAt=0;
+let diagnostics={activated:false,lastCue:'None',lastResult:'No request yet',lastFailure:'None',state:'not created',attempts:0,failures:0,recoveries:0,contexts:0,status:'Waiting for user interaction'};
 const listeners=new Set<()=>void>();
 export const audioSnapshot=()=>diagnostics;
 export function subscribeAudio(listener:()=>void){listeners.add(listener);return()=>{listeners.delete(listener);};}
-function report(status:string,changes:Partial<typeof diagnostics>={}){diagnostics={...diagnostics,state:context?.state??'not created',status,...changes};for(const listener of listeners)listener();}
+function report(status:string,changes:Partial<typeof diagnostics>={}){diagnostics={...diagnostics,activated:unlocked,state:context?.state??'not created',status,...(changes.failures?{lastFailure:status,lastResult:'Audio unavailable'}:{}),...changes};for(const listener of listeners)listener();}
 function disconnect(source:AudioBufferSourceNode,bus:GainNode){try{source.disconnect();bus.disconnect();}catch{/* Already released. */}}
 function retire(immediate=false){if(!active)return;const old=active;active=null;clearTimeout(old.timer);const now=context?.currentTime??0;
  try{old.bus.gain.cancelScheduledValues(now);if(!immediate)old.bus.gain.setTargetAtTime(0,now,.006);old.source.stop(immediate?now:now+.035);}catch{/* Ended or interrupted. */}
@@ -36,60 +38,119 @@ function resetContext(){
  if(old&&old.state!=='closed')try{void old.close?.().catch(()=>{});}catch{/* Best-effort disposal. */}
 }
 export function configureSound(on:boolean,level:number,welcome=false,interaction=true,notification=true){
+ if(enabled===on&&volume===level&&startup===welcome&&interactions===interaction&&notifications===notification)return;
  enabled=on;volume=Number.isFinite(level)?Math.max(0,Math.min(1,level)):.25;startup=welcome;interactions=interaction;notifications=notification;generation++;pending=null;
- if(!on||!interaction||!notification)retire();else if(active&&!active.preview&&context)active.bus.gain.setTargetAtTime(volume*cueLevel(active.kind),context.currentTime,.02);
+ if(!on||(active&&!active.preview&&!allowed(active.kind)))retire(true);else if(active&&!active.preview&&context)active.bus.gain.setTargetAtTime(volume*cueLevel(active.kind),context.currentTime,.02);
+}
+function recovered(){
+ if(!attempt)return;
+ abandonResume();
+ report('Audio recovered',{recoveries:diagnostics.recoveries+1});
+ flush();
 }
 /** Called only by user gestures or explicit previews, never by lifecycle events. */
 function ensureAudio(){
  try{
+  // If the WebView reports running but the render clock never advanced, the
+  // duplicate guard would otherwise suppress every further tap.
+  if(context?.state==='running'&&last>=0&&context.currentTime===last&&Date.now()-scheduledAt>RESUME_TIMEOUT_MS){
+    stalled=true;
+    report('Audio clock stalled; rebuilding',{failures:diagnostics.failures+1});
+  }
   if(context?.state==='closed'||stalled)resetContext();
   if(!context){context=new AudioContext();master=context.createGain();master.gain.value=.8;
    const filter=context.createBiquadFilter();filter.type='lowpass';filter.frequency.value=4200;filter.Q.value=.5;
    const limiter=context.createDynamicsCompressor();limiter.threshold.value=-5;limiter.knee.value=6;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.08;
    graph=[master,filter,limiter];master.connect(filter);filter.connect(limiter);limiter.connect(context.destination);
-   const owned=context;stateListener=()=>{if(context!==owned)return;if(owned.state!=='running'){discard();}report('Context state changed');};owned.addEventListener?.('statechange',stateListener);
+   const owned=context;stateListener=()=>{
+    if(context!==owned)return;
+    if(owned.state==='running'&&attempt){recovered();return;}
+    // A suspension event can be delivered after a gesture has already begun resuming.
+    if(owned.state==='closed'){abandonResume();discard();}
+    else if(owned.state!=='running'&&!attempt)discard();
+    report('Context state changed');
+   };owned.addEventListener?.('statechange',stateListener);
    report('Audio pipeline ready',{contexts:diagnostics.contexts+1});
   }
-  if(context.state==='running'){if(attempt){abandonResume();report('Audio recovered',{recoveries:diagnostics.recoveries+1});}return;}
+  if(context.state==='running'){recovered();return;}
   if(attempt)return;
   const owned=context,request={context:owned,timer:setTimeout(()=>{},0)};clearTimeout(request.timer);
-  request.timer=setTimeout(()=>{if(attempt!==request)return;attempt=null;stalled=true;discard();report('Resume timed out; next interaction rebuilds audio',{failures:diagnostics.failures+1});},RESUME_TIMEOUT_MS);attempt=request;
+  request.timer=setTimeout(()=>{if(attempt!==request)return;if(owned.state==='running'){recovered();return;}attempt=null;stalled=true;discard();report('Resume timed out; next interaction rebuilds audio',{failures:diagnostics.failures+1});},RESUME_TIMEOUT_MS);attempt=request;
   report('Resuming after user interaction',{attempts:diagnostics.attempts+1});
   const fail=()=>{if(attempt!==request||context!==owned)return;abandonResume();discard();report('Resume failed; tap to retry',{failures:diagnostics.failures+1});};
-  try{void owned.resume().then(()=>{if(attempt!==request||context!==owned)return;abandonResume();if(owned.state!=='running'){discard();report('Still interrupted; tap to retry',{failures:diagnostics.failures+1});return;}report('Audio recovered',{recoveries:diagnostics.recoveries+1});flush();},fail);}catch{fail();}
+  try{void owned.resume().then(()=>{if(attempt!==request||context!==owned)return;if(owned.state!=='running'){fail();return;}recovered();},fail);}catch{fail();}
  }catch{resetContext();report('Audio setup failed; tap to retry',{failures:diagnostics.failures+1});}
 }
-export function unlockSound(){unlocked=true;if(!enabled)return;ensureAudio();if(startup&&!welcomed){welcomed=true;playSound('startup');}}
+/** Only use browser activation events. In particular, touch pointerdown is too early. */
+export function activateAudio(event:Event){
+ if(!event.isTrusted||!foreground||!enabled)return;
+ const pointer=event as PointerEvent;
+ if(event.type==='pointerdown'||event.type==='pointerup'){
+   if(pointer.isPrimary===false||pointer.button!==0||(event.type==='pointerdown')!==(pointer.pointerType==='mouse'))return;
+ }else if(event.type==='keydown'){
+   const key=event as KeyboardEvent;
+   if(key.repeat||key.ctrlKey||key.metaKey||key.altKey||key.key==='Escape')return;
+ }else if(event.type!=='click')return;
+ const target=event.target;
+ // Previews own their gesture. A welcome cue must never steal the first preview.
+ if(typeof Element!=='undefined'&&target instanceof Element&&target.closest('[data-feedback-test],:disabled,[inert],[aria-disabled="true"]'))return;
+ unlockSound(event.type==='click'||event.type==='keydown'&&['Enter',' '].includes((event as KeyboardEvent).key));
+}
+export function unlockSound(welcome=true){if(!foreground)return;unlocked=true;if(!enabled)return;ensureAudio();if(welcome&&startup&&!welcomed){welcomed=true;playSound('startup');}}
 function allowed(kind:Sound){return enabled&&(soundCategory(kind)==='notification'?notifications:interactions);}
 function flush(){
  if(attempt)return;const next=pending;pending=null;
- if(next&&next.generation===generation&&(next.preview||allowed(next.kind))){if(Date.now()-next.created<=MAX_CUE_AGE_MS)synthesise(next);else report('Expired sound discarded');}
+ if(next&&next.generation===generation&&(next.preview||allowed(next.kind))){if(Date.now()-next.created<=MAX_CUE_AGE_MS)synthesise(next);else report('Expired sound discarded',{lastResult:'Expired before playback'});}
 }
-function enqueue(request:Request){if(!pending||request.preview||!pending.preview&&priority[request.kind]>priority[pending.kind])pending=request;if(queued)return;queued=true;
+function enqueue(request:Request){
+ if(!pending||Date.now()-pending.created>MAX_CUE_AGE_MS||request.preview||!pending.preview&&priority[request.kind]>priority[pending.kind]){
+  pending=request;
+  report('Waiting for audio',{lastCue:(request.preview?'Preview · ':'')+request.kind,lastResult:'Pending'});
+ }
+ if(queued)return;queued=true;
  queueMicrotask(()=>{queued=false;flush();});
 }
-export function playSound(kind:Sound){if(!allowed(kind)||!unlocked||volume===0)return;enqueue({kind,preview:false,level:volume,generation,created:Date.now()});}
+export function playSound(kind:Sound){if(!foreground||!allowed(kind)||!unlocked||volume===0)return;enqueue({kind,preview:false,level:volume,generation,created:Date.now()});}
 /** Explicit preview auditions muted/unapplied preferences without changing them. */
-export function previewSound(kind:Sound,level:number){if(!Number.isFinite(level)||level<=0)return;unlocked=true;ensureAudio();enqueue({kind,preview:true,level:Math.min(1,level),generation,created:Date.now()});}
+export function previewSound(kind:Sound,level:number){if(!foreground||!Number.isFinite(level)||level<=0)return;unlocked=true;ensureAudio();enqueue({kind,preview:true,level:Math.min(1,level),generation,created:Date.now()});}
 function synthesise({kind,level,preview}:Request){
- if(!context||!master||context.state!=='running'){report('Playback unavailable; waiting for next interaction');return;}
- const now=context.currentTime;if(now-last<.07||!preview&&active&&active.rank>priority[kind]&&active.end-now>.12)return;
+ if(!context||!master||context.state!=='running'){report('Playback unavailable; waiting for next interaction',{lastResult:'Context unavailable'});return;}
+ const now=context.currentTime;
+ if((now-last<.07&&(!preview||active?.preview))||(!preview&&active&&active.rank>priority[kind]&&active.end-now>.12)){
+   report('Coalesced rapid feedback',{lastResult:'Suppressed duplicate or lower priority'});return;
+ }
  let source:AudioBufferSourceNode|undefined,bus:GainNode|undefined;
  try{
   let buffer=buffers.get(kind);if(!buffer){const samples=renderCue(kind,context.sampleRate);buffer=context.createBuffer(1,samples.length,context.sampleRate);buffer.getChannelData(0).set(samples);buffers.set(kind,buffer);}
-  retire();last=now;source=context.createBufferSource();bus=context.createGain();source.buffer=buffer;bus.gain.value=level*cueLevel(kind);source.connect(bus);bus.connect(master);source.start(now);source.stop(now+buffer.duration+.01);
+  retire();last=now;scheduledAt=Date.now();source=context.createBufferSource();bus=context.createGain();source.buffer=buffer;bus.gain.value=level*cueLevel(kind);source.connect(bus);bus.connect(master);source.start(now);source.stop(now+buffer.duration+.01);
   const ownedSource=source,ownedBus=bus;
-  const timer=setTimeout(()=>{disconnect(ownedSource,ownedBus);if(active?.source===ownedSource)active=null;},buffer.duration*1000+60);active={source,bus,end:now+buffer.duration,rank:priority[kind],preview,kind,timer};
-  report(preview?'Preview played':'Sound played');
- }catch{if(source&&bus){try{source.stop();}catch{/* Not started. */}disconnect(source,bus);}last=-1;report('Playback failed; tap to retry',{failures:diagnostics.failures+1});}
+  // The audio clock can start later than the JS timer on a waking device.
+  const release=()=>{
+    clearTimeout(timer);ownedSource.onended=null;disconnect(ownedSource,ownedBus);
+    if(active?.source===ownedSource)active=null;
+  };
+  const timer=setTimeout(release,buffer.duration*1000+1500);
+  ownedSource.onended=release;
+  active={source,bus,end:now+buffer.duration,rank:priority[kind],preview,kind,timer};
+  report('Source scheduled',{lastResult:'Scheduled in Web Audio'});
+ }catch{if(source&&bus){try{source.stop();}catch{/* Not started. */}disconnect(source,bus);}last=-1;stalled=true;report('Playback failed; tap to retry',{lastResult:'Scheduling failed',failures:diagnostics.failures+1});}
+}
+export function setAudioForeground(visible:boolean){
+ if(visible===foreground)return;
+ foreground=visible;
+ if(!visible){
+   unlocked=false;resetContext();
+   report('Backgrounded; previous audio discarded',{lastResult:'Cleared on background'});
+ }else report('Foreground; waiting for a new gesture');
 }
 /** Returning to the page never autoplays or bypasses browser gesture requirements. */
 export function installAudioLifecycle(doc:Document=document,view:Window=window){
- const pause=()=>{unlocked=false;abandonResume();discard();report('Backgrounded; waiting for next interaction');};
- const visibility=()=>{if(doc.hidden)pause();else report('Page visible; tap to resume if needed');};
- const pageshow=()=>report('Page restored; tap to resume if needed');
+ const pause=()=>setAudioForeground(false);
+ const visibility=()=>setAudioForeground(!doc.hidden);
+ const pageshow=visibility;
+ visibility();
  doc.addEventListener('visibilitychange',visibility);view.addEventListener('pagehide',pause);view.addEventListener('pageshow',pageshow);
- return()=>{doc.removeEventListener('visibilitychange',visibility);view.removeEventListener('pagehide',pause);view.removeEventListener('pageshow',pageshow);resetContext();unlocked=false;};
+ return()=>{doc.removeEventListener('visibilitychange',visibility);view.removeEventListener('pagehide',pause);view.removeEventListener('pageshow',pageshow);resetContext();unlocked=false;foreground=true;};
 }
 /** Resolve semantic feedback without changing any playback gain or preferences. */
 export function interactionCue(control:Element,phase:'click'|'change'='click'):Sound|null {
@@ -109,6 +170,7 @@ const soundedEvents=new WeakSet<Event>();
 export function interactionSound(target:EventTarget|null,event?:Event,phase:'click'|'change'='click'){
  if(!(target instanceof Element)||event&&soundedEvents.has(event))return;
  const control=target.closest('button,a,summary,input,select');if(!control)return;
+ if(event)controlHaptic(control,event,phase);
  const cue=interactionCue(control,phase);if(!cue)return;
  if(event)soundedEvents.add(event);playSound(cue);
 }
