@@ -1,4 +1,5 @@
-import {android,getCurrentPosition} from '../platform';
+import {readPosition} from '../locationReading';
+import LocationHint from './LocationHint';
 import {useEffect,useRef,useState} from 'react';
 import {LocateFixed,MapPin,Search} from 'lucide-react';
 import {deviceArea} from '../preferences';
@@ -35,22 +36,20 @@ export default function JourneyPlace({departure=false,value,onChange}:{
     }catch{if(!ctrl.signal.aborted)setError('Place search unavailable. Try again shortly.');}
     finally{if(!ctrl.signal.aborted)setBusy('');}
   }
-  function locate(){
+  async function locate(){
     reset();
-    if(!android&&!navigator.geolocation){setError('Location unavailable. Enter a UK town or postcode.');return;}
     const ctrl=request.current=new AbortController();
     setBusy('Finding your position…');
-    getCurrentPosition(({coords})=>{
-      if(ctrl.signal.aborted)return;
-      const area=deviceArea(coords.latitude,coords.longitude,coords.accuracy);
-      if(!area||!Number.isFinite(coords.accuracy)||coords.accuracy>2000){
-        setBusy('');setError('No reliable UK position. Enter a town or postcode.');return;
-      }
+    try{
+      const fix=await readPosition(()=>!ctrl.signal.aborted);
+      if(!fix||ctrl.signal.aborted)return;
+      const {latitude,longitude,accuracy}=fix.coords;
+      const area=deviceArea(latitude,longitude,accuracy);
+      if(!area){setError('Outside UK coverage. Enter a UK town or postcode.');return;}
       choose(area);playSound('location');
-    },e=>{
-      if(ctrl.signal.aborted)return;
-      setBusy('');setError((e.code===1?'Location permission declined.':e.code===3?'Location timed out.':'Location unavailable.')+' Enter a UK town or postcode.');
-    },{enableHighAccuracy:true,maximumAge:0,timeout:10000});
+    }catch(e){
+      if(!ctrl.signal.aborted)setError(e instanceof Error?e.message:'Location unavailable. Enter a town or postcode.');
+    }finally{if(!ctrl.signal.aborted)setBusy('');}
   }
   return <div className="journey-place">
     <strong><MapPin size={16} aria-hidden="true"/>{label}</strong>
@@ -65,5 +64,6 @@ export default function JourneyPlace({departure=false,value,onChange}:{
       {error&&<small role="alert">{error}</small>}
       {matches.map((p,i)=><button className="secondary" key={i} onClick={()=>choose(p)}>{p.name}</button>)}
     </>}
+    {(value?.source==='device'||(departure&&error))&&<LocationHint/>}
   </div>;
 }

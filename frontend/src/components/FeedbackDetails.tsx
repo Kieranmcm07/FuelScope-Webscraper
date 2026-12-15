@@ -1,6 +1,7 @@
 import {useEffect,useState,useSyncExternalStore} from 'react';
 import {audioSnapshot,previewSound,subscribeAudio} from '../sounds';
 import {haptic,hapticSnapshot,subscribeHaptic,supportsHaptics} from '../haptics';
+import {subscribeLocation,locationReport} from '../locationReading';
 import {android} from '../platform';
 import type {UserSettings} from '../settings';
 import Disclosure from './Disclosure';
@@ -19,6 +20,7 @@ export function VibrationTest({settings}:{settings:UserSettings}){
 }
 
 function LocalReport({settings,volume}:{settings:UserSettings;volume:number}){
+  const gps=useSyncExternalStore(subscribeLocation,locationReport,locationReport);
   const audio=useSyncExternalStore(subscribeAudio,audioSnapshot,audioSnapshot);
   const pulse=usePulse();
   const [media,setMedia]=useState('Check device media volume');
@@ -33,8 +35,15 @@ function LocalReport({settings,volume}:{settings:UserSettings;volume:number}){
   },[audio.lastResult]);
   const on=(value:boolean)=>value?'On':'Off';
   // Fixed fields only. Never include raw plugin errors, browser metadata, URLs or user data.
+  const paint=performance.getEntriesByName('first-contentful-paint')[0];
   const fields={
     Platform:android?'Android APK':standalone?'Installed PWA':'Browser',
+    'Network signal':navigator.onLine?'Online (reachability unverified)':'Offline',
+    'Location access at last check':gps.access,
+    'Last location attempt':gps.result,
+    'Horizontal accuracy':gps.metres===null?'Unavailable':'±'+gps.metres+' m',
+    'Location request time':gps.elapsedMs===null?'Unavailable':gps.elapsedMs+' ms',
+    'Startup to first content':paint?Math.round(paint.startTime)+' ms':'Unavailable',
     'Web Audio':audio.state,
     'Audio gesture':audio.activated?'Received':'Waiting',
     'Saved sound':on(settings.sound)+' · '+Math.round(settings.volume*100)+'%',

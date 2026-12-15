@@ -1,4 +1,4 @@
-import {saveLocalBackup} from '../saveLocalBackup';
+import {lastBackup,saveLocalBackup} from '../saveLocalBackup';
 import {android} from '../platform';
 import Disclosure from './Disclosure';
 import {useEffect,useState} from 'react';
@@ -15,6 +15,7 @@ export default function PersonalDataPanel(){
  }
  async function load(file:File|undefined){setPreview(null);setConfirmed(false);setMessage('');if(!file)return;if(file.size>MAX_BACKUP_BYTES){setMessage('Choose a FuelScope JSON backup smaller than 4 MB.');return;}setBusy(true);try{setPreview(parseBackup(await file.text()));}catch(error){setMessage(error instanceof Error?error.message:'Could not read this file.');}finally{setBusy(false);}}
  return <section className="personal-panel"><p>Garage vehicles, refuel and savings records, budgets, quiz history, saved stations, local price alerts and preferences stay in this app or browser. Clearing site storage removes them. Download a backup to transfer them to another device.</p>
+ {android&&<p className="small">{lastBackup()} Debug and release installations have separate storage. Back up before updating and keep both apps until the transfer is verified.</p>}
  <p className="small">Backups contain personal information; keep them private. They exclude precise locations, diagnostics, credentials and email-management tokens. Server email subscriptions are not exported, restored or cancelled here. Vehicle photographs are not supported in this release.</p>
  <div className="personal-actions"><button className="secondary" disabled={busy} onClick={()=>android?void saveLocal():run(()=>{setDownload(URL.createObjectURL(new Blob([JSON.stringify(createBackup(),null,2)],{type:'application/json'})));setMessage('Backup ready. Save the file somewhere safe.');})}><Download size={17}/>Prepare backup</button>{download&&<a className="primary" href={download} download={`fuelscope-personal-${new Date().toISOString().slice(0,10)}.json`}>Download JSON backup</a>}</div>
  <label className="personal-label"><span><Upload size={16}/> Import backup (JSON, up to 4 MB)</span><input disabled={busy} type="file" accept={android?undefined:".json,application/json"} onChange={e=>{void load(e.target.files?.[0]);e.target.value='';}}/></label>

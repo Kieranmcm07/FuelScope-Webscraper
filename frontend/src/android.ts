@@ -7,9 +7,9 @@ import {Share} from '@capacitor/share';
 import {attachAndroid,backAction,externalUrl,openExternal,isPackagedAndroid,type AndroidBridge} from './platform';
 import {setAudioForeground} from './sounds';
 import {haptic,setHapticForeground} from './haptics';
-import {resumeRefresh} from './refresh';
+import {setRefreshForeground} from './refresh';
 
-const actions=registerPlugin<Pick<AndroidBridge,'save'|'open'|'mediaStatus'>&{
+const actions=registerPlugin<Pick<AndroidBridge,'save'|'open'|'mediaStatus'|'openLocationSettings'>&{
   touchPulse(data:{duration:number}):Promise<{result:Awaited<ReturnType<AndroidBridge['pulse']>>}>;
 }>('FuelScopeActions');
 
@@ -17,6 +17,8 @@ export function startAndroid(){
   if(!isPackagedAndroid(Capacitor.getPlatform(),location.origin))return;
   const stopUpdates=updateFeed.connect(registerPlugin<UpdatePlugin>('FuelScopeUpdates'));
   attachAndroid({
+    locationPermissions:()=>Geolocation.checkPermissions(),
+    openLocationSettings:()=>actions.openLocationSettings(),
     position:options=>Geolocation.getCurrentPosition(options),
     mediaStatus:()=>actions.mediaStatus(),
     pulse:async duration=>{
@@ -45,7 +47,7 @@ export function startAndroid(){
   const state=App.addListener('appStateChange',({isActive})=>{
     setAudioForeground(isActive);
     setHapticForeground(isActive);
-    if(isActive)resumeRefresh();
+    setRefreshForeground(isActive);
   });
   function external(event:MouseEvent){
     const anchor=event.target instanceof Element?event.target.closest<HTMLAnchorElement>('a[href]'):null;

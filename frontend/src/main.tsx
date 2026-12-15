@@ -1,5 +1,5 @@
 import React from 'react';
-import {recoverPersonalImport} from './personalBackup';
+import {recoverPersonalImport} from './personalRecovery';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import 'leaflet/dist/leaflet.css';

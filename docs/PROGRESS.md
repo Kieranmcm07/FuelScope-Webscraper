@@ -1,3 +1,35 @@
+# Stage 11.4 · Android 1.2.2 (5) · 15 December 2026
+
+**Built locally. Production signing, publication and physical acceptance remain with the owner.** The owner confirmed signing and installation of 1.2.1 (4). The external 11.3.2 signing repairs, including `--retry-sign`, are unchanged. See the [release checklist](ANDROID.md#stage-114-samsung-checks).
+
+- Map, Driving Mode and Journey Planner now share foreground location validation. Android checks fine/coarse permission separately from estimated accuracy, links to this installation's settings, and avoids requesting an upgrade when approximate access is granted. The browser retains its permission and geolocation path. Timeout, services off, denial and poor readings have distinct guidance.
+- The refresh clock stops while hidden, paused or offline. Marker projection waits for visibility. Failed raster tiles can retry on return. The latest successful live station response per fuel stays in memory for the exact search. A status probe cannot promote old station prices to a new collection time. No persistent GPS cache, ongoing location watch or new upstream requests.
+- Added local access, horizontal accuracy, reading duration, connection signal and first content paint to Feedback diagnostics. A successful Android JSON save records its date locally. Import preview, confirmation and synchronous recovery remain in place. Backup validation and export logic now load with their panels. Improved Driving Mode loading text, retained-price warnings and the phone settings touch target.
+
+## Local measurements
+
+Gzip level 6, decimal kB, comparing existing production outputs to the new builds. Chunk hashes and build metadata can affect small differences.
+
+| JavaScript | Before | After |
+| --- | ---: | ---: |
+| Website main | 171.56 | 170.78 |
+| Android main | 172.75 | 172.25 |
+| Web vector renderer | 302.28 | 302.29 |
+| Android vector renderer | 302.29 | 302.29 |
+| Map worker, both | 165.32 | 165.32 |
+| Chart library, both | 110.59 | 110.59 |
+| Journey Planner, web / Android | 10.32 / 10.33 | 10.27 / 10.28 |
+
+The existing on-demand vector renderer and charts remain separate. No new libraries. A Node 22 synthetic benchmark comparing 500 unchanged nested rows avoided the per-poll lookup map and replacement array. Median time per poll was 0.1242 → 0.1031 ms across 13 alternating batches of 150 polls after warm-up. A simulated 30 minutes hidden produced 30 → 0 refresh timer callbacks, with zero subscriber calls in either case. These are local work counts and timings. Battery life, WebView startup speed and long-run memory on hardware remain unmeasured.
+
+## Checks
+
+- 214 frontend tests passed. 25 backend Android-origin, deployment and maintenance compatibility tests passed with one Starlette test-client deprecation warning. Android JVM tests passed in both variants (10 each). TypeScript, both production asset builds, Capacitor sync, Gradle debug and update-enabled unsigned release, and whitespace checks passed. Existing Vite chunk-size and Gradle deprecation notices remain.
+- Android lint reported zero errors and 8 debug / 6 release warnings (dependency currency, resources, debug themed icons). npm audit returned zero findings. OSV found no matches among 60 public resolved Maven coordinates checked. These checks do not cover all possible security issues.
+- Android SDK checks confirmed separate IDs, code 5, valid debug signature and unsigned release with update permission. Both APKs matched the 45 checked HTML, JavaScript and CSS files in the Android build.
+- Headless Brave with demo data and mocked Capacitor APIs at 320×568, 360×780, 390×844, 412×915 and 844×390 covered light, dark and AMOLED layouts, backup UI, Back, Driving Mode, approximate-to-precise refresh, settings handoff and connectivity events. Also checked the map accuracy hint at 320 and 390. Web demo checks covered postcode, fuels, favourites, details, filters, comparison, history, six heatmap cycles, offline fallback and recovery. No physical Android, real permission, battery, sound, vibration or live update claims.
+- Additional cost £0. No backend or hosting changes. Deploy `frontend/dist` through the existing Pages workflow only to release shared website/PWA changes. Android needs owner signing and separately approved distribution. Stage 11.4 ends here.
+
 # Stage 11.3.1 · Release activation readiness · 15 December 2026
 
 **Prepared locally. Permanent signing, distribution and physical acceptance remain pending.** [Owner commands, backup precautions and Samsung test plan](ANDROID.md#preparing-an-update-enabled-release). No installation, publication, deployment, new dependency or cost. Oracle, CORS, collection and Cloudflare Pages remain unchanged.

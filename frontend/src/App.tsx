@@ -1,4 +1,6 @@
-import {android,getCurrentPosition,type Fix} from './platform';
+import {android} from './platform';
+import {readPosition} from './locationReading';
+import LocationHint from './components/LocationHint';
 import {readStationLink} from './stationInsights';
 import {priceWarning} from './types';
 import {UpdateBadge} from './components/UpdateIndicator';
@@ -15,7 +17,7 @@ import { ArrowDownUp, Bookmark, ChevronRight, Fuel as FuelIcon, LocateFixed, Map
 import {installTouchFeedback} from './touchFeedback';
 import {usePanelNavigation} from './usePanelNavigation';
 import Toast from './components/Toast';
-import {subscribeRefresh,reuseRecords,olderSnapshot,compatibleViewport} from './refresh';
+import {subscribeRefresh,sessionSnapshots,reuseRecords,olderSnapshot,compatibleViewport} from './refresh';
 import EmailAction from './components/EmailAction';
 const EmailAlerts=lazy(()=>import('./components/EmailAlerts'));
 import {acceptsResult,activateComparison,comparisonScope,commitComparison,transitionComparison,claimPriceEvent,newerSnapshot,type Comparison,type Activation} from './comparisons';
@@ -132,9 +134,9 @@ export default function App() {
   const [emailTarget,setEmailTarget]=useState<Station|null>(null);
   const openEmail=useCallback((target:Station)=>{setEmailTarget(target);setModal('email');},[setModal]);
   const [markerStation,setMarkerStation]=useState<Station|null>(null);
-  const geoDenied=useRef(false);
   const [response,setResponse]=useState<{key:string;result:Results}|null>(null);
   const requestSequence=useRef(0);
+  const [snapshots]=useState(()=>sessionSnapshots<Results>());
   const responseRef=useRef(response);responseRef.current=response;
   const deviceComparisons=useRef<Record<string,Comparison>>({});
   const comparisonSeen=useRef(new Map<string,number>());
@@ -156,7 +158,7 @@ export default function App() {
   const demo = status?.mode === 'demo';
   const requestKey=modal==='driving'?drivingQuery(stationRequest(location,{fuel,radius:drivingPreferences.radius,sort:drivingPreferences.sort==='distance'?'distance':'price'},savedFilter,viewport),response):stationRequest(location,{fuel,radius,sort},savedFilter,viewport);
   const activeRequest=useRef(requestKey);activeRequest.current=requestKey;
-  const rawData=response&&(compatibleViewport(response.key,requestKey)||modal==='driving'&&sameDrivingArea(response.key,requestKey))?response.result:null;
+  const rawData=response&&(response.key===requestKey||(!error&&online&&(compatibleViewport(response.key,requestKey)||modal==='driving'&&sameDrivingArea(response.key,requestKey))))?response.result:null;
   const filtersAvailable=(!!location||isSaved)&&!rawData?.listing_limited;
   const activeFilters=filterCount(stationFilters);
   // Keep time-sensitive opening checks current without rebuilding the filtered
@@ -183,12 +185,12 @@ export default function App() {
   useEffect(()=>{try{localStorage.setItem('fuelscope-alerts',JSON.stringify(alerts));}catch{/* In-memory alerts still work. */}},[alerts]);
 
   const alertKey=alerts.map(a=>`${a.id}:${a.threshold}:${a.paused}`).join('|'), savedKey=saved.join(',');
-  useEffect(()=>{if(modal!=='notifications')return;const ctrl=new AbortController();
+  useEffect(()=>{if(modal!=='notifications'||document.hidden||!navigator.onLine)return;const ctrl=new AbortController();
     if(!saved.length){setSavedOptions([]);return;}
     void Promise.allSettled((['E10','E5','B7_STANDARD'] as Fuel[]).map(f=>api<Results>('/stations?'+new URLSearchParams({fuel:f,ids:saved.join(',')}),ctrl.signal))).then(results=>{if(ctrl.signal.aborted)return;const all=new Map<string,Station>();for(const result of results)if(result.status==='fulfilled')for(const station of result.value.stations)all.set(station.id,station);setSavedOptions([...all.values()].sort((a,b)=>a.name.localeCompare(b.name)));});return()=>ctrl.abort();
   },[modal,savedKey,reload]);
   useEffect(()=>{
-    if(status?.mode!=='live'||(!alertKey&&!savedKey)||document.hidden)return;
+    if(status?.mode!=='live'||(!alertKey&&!savedKey)||document.hidden||!navigator.onLine)return;
     const controller=new AbortController();
     async function checkAlerts(){
       let source=alertRef.current;try{if(localStorage.getItem('fuelscope-alerts'))source=readAlerts();}catch{/* In-memory rules remain usable. */}
@@ -217,7 +219,7 @@ export default function App() {
   useEffect(()=>{if(status?.mode!=='live'||!status.last_success||!navigator.locks)return;const tag=status.stale?'delayed':'current',prev=serviceNotice.current;prev.count=prev.state===tag?prev.count+1:1;prev.state=tag;if(prev.count<2)return;
     void navigator.locks.request('fuelscope-notification-state',()=>{try{const old=localStorage.getItem('fuelscope-service-state-v2');if(old===tag)return;localStorage.setItem('fuelscope-service-state-v2',tag);if(tag==='delayed')notify('Price collection delayed','Previous valid prices remain available. See Data & sources for collection details.',false,'warning',{category:'service',action:'sources'});else if(old==='delayed'){notify('Collection recovered','A fresh FuelScope snapshot is available.',false,'success',{category:'service',action:'sources'});playSound('recovery');}}catch{/* Do not repeat service alerts without persistence. */}});
   },[status?.stale,reload,notify]);
-  useEffect(()=>{if(android||document.hidden)return;const ctrl=new AbortController();void fetch('/release.json',{signal:ctrl.signal,cache:'no-store'}).then(r=>r.ok?r.json():null).then(r=>{if(ctrl.signal.aborted)return;try{if(claimReleaseUpdate(r,release,localStorage)){notify('FuelScope update available','Refresh the page when convenient to load the latest interface.',false,'info',{category:'app',action:'reload'});playSound('update');}}catch{/* Optional update information. */}}).catch(()=>{});return()=>ctrl.abort();},[reload,notify]);
+  useEffect(()=>{if(android||document.hidden||!navigator.onLine)return;const ctrl=new AbortController();void fetch('/release.json',{signal:ctrl.signal,cache:'no-store'}).then(r=>r.ok?r.json():null).then(r=>{if(ctrl.signal.aborted)return;try{if(claimReleaseUpdate(r,release,localStorage)){notify('FuelScope update available','Refresh the page when convenient to load the latest interface.',false,'info',{category:'app',action:'reload'});playSound('update');}}catch{/* Optional update information. */}}).catch(()=>{});return()=>ctrl.abort();},[reload,notify]);
   function updateSettings(next:UserSettings){setSettings(next);setFillLitres(next.litres);if(!saveSettings(next))setStorageError('Settings will last for this session only because browser storage is unavailable.');}
   function addAlert(rule:PriceAlert){setAlerts(prev=>{const existing=prev.find(a=>a.id===rule.id);return [...prev.filter(a=>a.id!==rule.id),existing?.threshold===rule.threshold?{...existing,paused:rule.paused??existing.paused}:rule].slice(-30);});notify('Price alert set',`${rule.stationName}: below ${rule.threshold}p/l ${fuelName[rule.fuel]}. Checks while FuelScope is open.`,false,'success');playSound('confirmation');haptic();}
   useLayoutEffect(() => {
@@ -232,14 +234,26 @@ export default function App() {
     const activation=activateComparison(comparisonActivation.current,key+'|'+location?.source);
     comparisonActivation.current=activation;
     const quiet=!activation.accepted;
+    const retained=snapshots.lookup(fuel,key);
+    if(retained&&responseRef.current?.key!==key)setResponse(retained);
+    if(!navigator.onLine){
+      setError('Offline. Reconnect to refresh.');
+      setLoading(false);
+      return;
+    }
+    if(document.hidden)return;
     if(quiet)setLoading(true);
-    setError('');
+    if(!retained||responseRef.current?.key!==key)setError('');
     api<Results>(key, ctrl.signal).then(r => {
       if(ctrl.signal.aborted||sequence!==requestSequence.current||!acceptsResult(key,activeRequest.current,fuel,r))return;
-      setConnectionError('');
       const previous=responseRef.current&&compatibleViewport(responseRef.current.key,key)?responseRef.current.result:undefined;
-      if(olderSnapshot(previous?.status.last_success,r.status.last_success))return;
+      if(olderSnapshot(retained?.result.status.last_success??previous?.status.last_success,r.status.last_success)){
+        setError('A newer snapshot was already loaded.');
+        return;
+      }
+      setConnectionError('');setError('');
       const result={...r,stations:reuseRecords(previous?.stations,r.stations),clusters:r.clusters?reuseRecords(previous?.clusters,r.clusters):undefined};
+      if(r.status.last_success&&r.status.mode==='live')snapshots.remember(fuel,key,result);
       responseRef.current={key,result};setResponse(responseRef.current);setStatus(old=>olderSnapshot(old?.last_success,r.status.last_success)?old:r.status);
       if(location&&!isSaved&&modal!=='driving'&&navigator.locks)void navigator.locks.request('fuelscope-notification-state',()=>{
         if(ctrl.signal.aborted||activeRequest.current!==key||document.hidden)return;
@@ -323,36 +337,35 @@ export default function App() {
     cancelPlaceSearch();
     const request = ++geoRequest.current;geoBusy.current=request;
     setLocating(true); setSearchError('');
-    try{const permission=android?null:await navigator.permissions?.query({name:'geolocation'});if(permission){geoDenied.current=permission.state==='denied';}}catch{/* Older browsers use the session denial guard. */}
-    if(request!==geoRequest.current)return;
-    if(!android&&geoDenied.current){geoBusy.current=null;setLocating(false);setSearchError('Location is blocked. You can browse the UK or search manually. Change browser permissions to enable location.');return;}
-    if (!android&&!navigator.geolocation) { geoBusy.current=null;setLocating(false); setSearchError('Location is unavailable in this browser. Search a town or postcode.'); return; }
-    const cached=deviceFix.current;
-    if(modal==='driving'&&usableDeviceFix(cached)){setLocation(cached!.area);setDrivingFresh(false);setSearchError('Using a device fix from the last 30 seconds while checking your position.');}
-    const accept=(position:Fix,high:boolean)=>{
-      if(request!==geoRequest.current)return;
-      if(!high&&(!Number.isFinite(position.coords.accuracy)||position.coords.accuracy>2000)){getFix(true);return;}
-
-      if (request !== geoRequest.current) return;
-      const area = deviceArea(position.coords.latitude, position.coords.longitude, position.coords.accuracy);
-      geoBusy.current=null;setLocating(false);
-      if (!area) { setSearchError('The reported location is outside UK coverage. Choose a UK town or postcode.'); return; }
-      if(!Number.isFinite(position.coords.accuracy)||position.coords.accuracy>2000){setSearchError('Location accuracy is low. Search by town or postcode instead.');return;}
-      deviceFix.current={area,time:Date.now()};
-      geoBusy.current=null;
-      if(changedDeviceFix(usableDeviceFix(cached)?cached!.area:location,area)||!cached){chooseArea(area);}else{setDrivingFresh(true);setSearchError('');}
+    const current=()=>request===geoRequest.current;
+    let shown=location;
+    try{
+      const position=await readPosition(current,access=>{
+        const cached=deviceFix.current;
+        if(modal==='driving'&&(access==='Precise'||access==='Allowed')&&cached&&usableDeviceFix(cached)){
+          shown=cached.area;
+          setLocation(shown);setDrivingFresh(false);
+          setSearchError('Using a device fix from the last 30 seconds while checking your position.');
+        }
+      });
+      if(!current()||!position)return;
+      const {latitude,longitude,accuracy}=position.coords;
+      const area=deviceArea(latitude,longitude,accuracy);
+      if(!area){setSearchError('The reported location is outside UK coverage. Choose a UK town or postcode.');return;}
+      const previous=deviceFix.current;
+      deviceFix.current={area,time:position.timestamp};
+      if(!previous||changedDeviceFix(shown,area)||!usableDeviceFix(previous)||accuracy>(shown?.accuracy??0)*2){
+        geoBusy.current=null;setLocating(false);chooseArea(area);
+      }else{
+        // Keep the displayed fix and search centre together for immaterial movement.
+        setDrivingFresh(true);setSearchError('');
+      }
       playSound('location');
-    };
-    const failure=(failure:{code:number},high:boolean)=>{
-      if(request!==geoRequest.current)return;
-      if(!android&&failure.code!==1&&!high){getFix(true);return;}
-      if (request !== geoRequest.current) return;
-      geoBusy.current=null;setLocating(false);
-      if(failure.code===1)geoDenied.current=true;
-      setSearchError(failure.code === 1 ? 'Location permission was declined. Search a town or postcode instead.' : 'Your browser could not locate you reliably. Try a town or postcode.');
-    };
-    const getFix=(high:boolean)=>getCurrentPosition(p=>accept(p,high),e=>failure(e,high),{enableHighAccuracy:high,timeout:high?10000:5000,maximumAge:0});
-    getFix(false);
+    }catch(e){
+      if(current())setSearchError(e instanceof Error?e.message:'Location unavailable. Enter a town or postcode.');
+    }finally{
+      if(current()){geoBusy.current=null;setLocating(false);}
+    }
   }
   useEffect(()=>{if(modal!=='driving')return;setDrivingFresh(false);let active=true;queueMicrotask(()=>{if(active)void mapCallbacks.current.locate();});return()=>{active=false;geoRequest.current++;setLocating(false);searchController.current?.abort();setSearching(false);};},[modal]);
   function toggleSaved(id: string) {
@@ -387,8 +400,10 @@ export default function App() {
     [data?.stations,data?.cheapest?.price,featuredId,selected,saved,rowSelect,rowSave,rowEmail,demo]);
   const sheetTitle = isSaved ? `Saved stations${data ? ` (${data.count})` : ''}` : data ? `${data.count} ${location?'nearby stations':'stations in map view'}` : location?'Nearby stations':'Explore UK stations';
   const modalTitle = { welcome:'Welcome to FuelScope', details: 'Station details', history: 'Price history', calculator: 'Fuel calculator', sources: 'Data & sources', more: 'More', settings:'Settings',notifications:'Alerts Centre',about:'About FuelScope',journey:'Journey Planner',ukprices:'Fuel Market Centre',email:'Email price alerts',garage:'My Garage',tracker:'Fuel spending & savings',quiz:'Fuel Price Quiz',filters:'Station filters',compare:'Compare stations',driving:'Driving Mode' };
-  const unavailable = !status?.last_success && status && !demo;
-  const staleSnapshot=status?.stale || (!!status?.last_success && Date.now()-new Date(status.last_success).getTime()>15*60*1000 && !demo);
+  // A successful /status probe does not refresh the station prices on screen.
+  const shownStatus=data?.status??status;
+  const unavailable = !shownStatus?.last_success && shownStatus && !demo;
+  const staleSnapshot=shownStatus?.stale || (!!shownStatus?.last_success && Date.now()-new Date(shownStatus.last_success).getTime()>15*60*1000 && !demo);
 
   return <div className="app-shell" onPointerDownCapture={e=>{activateAudio(e.nativeEvent);beginRange(e.target);}} onPointerUpCapture={e=>activateAudio(e.nativeEvent)} onClickCapture={e=>activateAudio(e.nativeEvent)} onPointerUp={e=>finishRange(e.target)} onKeyDownCapture={e=>{activateAudio(e.nativeEvent);if(!e.repeat)beginRange(e.target);}} onKeyUp={e=>{finishRange(e.target);numberStepFeedback(e.target,e.key);}} onClick={e=>interactionSound(e.target,e.nativeEvent)} onChange={e=>interactionSound(e.target,e.nativeEvent,'change')}>
     <a className="skip-link" href="#station-results">Skip to station results</a>
@@ -407,17 +422,19 @@ export default function App() {
         {searchError && <div className="search-message"><Toast key={searchError} notice={{id:searchError,title:'Location search',message:searchError,created:'',read:true,kind:'warning'}} onDismiss={()=>setSearchError('')} inline compact/></div>}
       </section>
       <StationMap fuel={fuel} viewport={viewport} resultsReady={!!data&&!movingView} demo={!!demo} stations={data?.stations || noStations} location={location} radius={radius} selected={selected} onSelect={selectStation} tileUrl={status?.tile_url || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'} onLocate={mapLocate} locating={locating} clusters={!location&&!isSaved?data?.clusters:undefined} onViewport={setViewport} onResetUK={mapReset} mapStyle={mapStyle} cartoKey={cartoKey}/>
-      <BottomSheet searchRequest={searchRequest} warning={!online?'Offline / last loaded prices':unavailable?'Prices unavailable':staleSnapshot?'Collection delayed':undefined} revealKey={isSaved?'saved':location?`${location.latitude},${location.longitude}`:'search'} title={sheetTitle} lowest={data?.cheapest?.price} demo={!!demo}>
+      <BottomSheet searchRequest={searchRequest} warning={!online?(data?'Offline / last loaded prices':'Offline / no prices here'):error&&data?'Refresh failed / last prices':unavailable?'Prices unavailable':staleSnapshot?'Collection delayed':undefined} revealKey={isSaved?'saved':location?`${location.latitude},${location.longitude}`:'search'} title={sheetTitle} lowest={data?.cheapest?.price} demo={!!demo}>
         <div className="results-heading"><div><h1>{isSaved ? 'Saved stations' : location?'Nearby stations':'Explore UK stations'}{data && <span className="result-count">{data.count}</span>}</h1><p>{location ? <><MapPin size={12}/>{location.name}{location.source === 'device' && ` · ±${Math.round(location.accuracy || 0).toLocaleString()} m`}<button className="clear-area" onClick={() => chooseArea(null)} aria-label="Clear saved search area" title="Clear area"><X size={12}/></button></> : 'Browse the map or search a town or postcode'}</p></div><label className="sort-label"><ArrowDownUp size={15}/><select aria-label="Sort stations" value={location?sort:'price'} onChange={e => setSort(e.target.value as Filters['sort'])}><option value="price">Price</option><option value="distance" disabled={!location}>Distance</option></select></label></div>
         <div className="result-tools"><button className="text-button" onClick={()=>setModal('filters')}>Filters{activeFilters?` (${activeFilters})`:''}</button>{activeFilters>0&&<span>{filtersAvailable?`${data?.count??0} of ${rawData?.count??0} stations match`:'Apply after a location search'}</span>}<button className="text-button" onClick={()=>setModal('compare')}>Compare stations</button></div>
         <div className="list-notices" aria-live="polite">
           {demo && <div className="demo-notice"><strong>Demo · fictional prices</strong><span>Not for journey planning.</span></div>}
-          {!online && <div className="data-warning" role="alert">Offline. Previously loaded prices may have changed. Reconnect to refresh.</div>}
+          {!online && <div className="data-warning" role="alert">Offline. {data?'Showing previously loaded prices.':'No saved prices for this search.'} Reconnect to refresh.</div>}
+          {online&&data&&error&&<div className="data-warning" role="status">Refresh failed. Showing prices from {dateTime(data.status.last_success)}. <button onClick={()=>setReload(n=>n+1)}>Try again</button></div>}
           {(staleSnapshot || unavailable) && <div className="data-warning" role="alert">{unavailable ? 'Live prices are not available yet.' : 'Price collection is delayed. These are the last available prices.'} <button onClick={() => setModal('sources')}>Data status</button></div>}
           {storageError && <div className="data-warning">{storageError}<button onClick={() => setStorageError('')}>Dismiss</button></div>}
         </div>
         {data && data.count > 0 && <div className="price-summary"><span>Lowest <strong>{formatPrice(data.cheapest!.price)}p{data.cheapest?.price_warning?" ⚠":""}</strong></span><span>{activeFilters&&filtersAvailable?'Filtered average':'Average'} <strong>{data.average?.toFixed(1)}p</strong></span><span>{fuelName[fuel]}</span></div>}
         <div className="station-list" id="station-results" tabIndex={-1} ref={list} aria-busy={loading||movingView}>{movingView&&<div className="viewport-updating" role="status">Updating this map area...</div>}
+          {!isSaved&&(location?.source==='device'||searchError)&&<LocationHint/>}
           {!location&&!isSaved&&modal!=='ukprices'&&<UKPriceBoard onTrends={openMarket}/>}
           {data && location && !isSaved && <CheapestNearby filtered={activeFilters>0&&filtersAvailable} data={data} fuel={fuel} litres={fillLitres} onLitres={n=>{setFillLitres(n);if(n>=1&&n<=200){const next={...settings,litres:n};setSettings(next);saveSettings(next);}}} saved={saved} onSave={toggleSaved} onSelect={selectStation} onEmail={openEmail}/>}
           {!data && !error ? <div className="loading-list" role="status" aria-label="Loading stations">{[1,2,3,4].map(n => <div className="skeleton-row" key={n}><span/><div/><span/></div>)}</div>
@@ -427,7 +444,7 @@ export default function App() {
           {data?.listing_limited && <p className="comparison-notes">Showing the 80 lowest-priced results in this map view. Zoom in to explore all stations.</p>}
           {data && <div className="comparison-notes">{isSaved ? 'Saved stations across the UK. Radius is not applied.' : location?`Within ${radius} miles of your search area.`:'Results within the visible map area.'} {location?'Distances are straight-line.':'No location or distances assumed.'}<br/>{data.scope.excluded_closed} closed · {data.scope.excluded_without_price} without a usable {fuelName[fuel].toLowerCase()} price. <button onClick={() => setModal('sources')}>How we compare</button></div>}
         </div>
-        <footer className="results-footer"><button className="sync-indicator" onClick={() => setModal('sources')} title={dateTime(status?.last_success || null)}><span className={`sync-dot ${staleSnapshot || unavailable || connectionError || status?.error ? 'delayed' : ''}`}/>{collectionLabel(status,!online,!!connectionError)}{status?.last_success&&!demo&&<span> / {dateTime(status.last_success)}</span>}<ChevronRight size={13}/></button><div>Source: UK Government Fuel Finder · <a href={licenceUrl} target="_blank" rel="noreferrer">OGL v3.0</a></div></footer>
+        <footer className="results-footer"><button className="sync-indicator" onClick={() => setModal('sources')} title={dateTime(shownStatus?.last_success || null)}><span className={`sync-dot ${staleSnapshot || unavailable || error || connectionError || shownStatus?.error ? 'delayed' : ''}`}/>{error&&!data?'Prices unavailable':error&&online?'Refresh failed · retained prices':collectionLabel(shownStatus,!online,!!connectionError)}{data&&shownStatus?.last_success&&!demo&&<span> / {dateTime(shownStatus.last_success)}</span>}<ChevronRight size={13}/></button><div>Source: UK Government Fuel Finder · <a href={licenceUrl} target="_blank" rel="noreferrer">OGL v3.0</a></div></footer>
       </BottomSheet>
     </main>
     <EmailAction/><nav className="mobile-nav" aria-label="Mobile navigation"><button className={view === 'search' && !modal ? 'active' : ''} aria-current={view==='search'&&!modal?'page':undefined} onClick={() => navigate('search')}><Search size={22}/>Find fuel</button><button className={modal==='driving'?'active':''} aria-current={modal==='driving'?'page':undefined} onClick={()=>{setView('search');setModal('driving');}}><CarFront size={22}/>Driving</button><button className={isSaved && !modal ? 'active' : ''} aria-current={isSaved&&!modal?'page':undefined} onClick={() => navigate('saved')}><Bookmark size={22}/>Saved</button><button className={modal&&modal!=='driving'?'active':''} aria-current={modal&&modal!=='driving'?'page':undefined} onClick={() => setModal('more')}><MoreHorizontal size={22}/>More{import.meta.env.MODE==='android'&&<UpdateBadge/>}</button></nav>

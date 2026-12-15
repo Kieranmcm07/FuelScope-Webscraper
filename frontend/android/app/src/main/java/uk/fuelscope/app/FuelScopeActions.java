@@ -35,6 +35,19 @@ public class FuelScopeActions extends Plugin {
     @Override
     protected void handleOnResume() { paused = false; }
 
+    // Open only this installation's App info page. No permission is requested here.
+    @PluginMethod
+    public void openLocationSettings(PluginCall call) {
+        try {
+            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", getContext().getPackageName(), null));
+            getActivity().startActivity(intent);
+            call.resolve();
+        } catch (RuntimeException unavailable) {
+            call.reject("App settings unavailable");
+        }
+    }
+
     // Read on demand only. No hardware identifiers or volume changes.
     @PluginMethod
     public void mediaStatus(PluginCall call) {

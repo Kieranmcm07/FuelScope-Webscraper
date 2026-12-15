@@ -59,3 +59,5 @@
 .local-alerts small {display:block;color:var(--muted);line-height:1.5}
 
 .leaflet-container .price-pin.unusual-pin::after {content:'!';position:absolute;inset:-4px auto auto -3px;width:16px;height:16px;line-height:16px;border-radius:50%;text-align:center;font-size:13px;font-weight:800;color:#291800;background:#ffd56c;pointer-events:none}
+.location-hint { line-height: 1.45; overflow-wrap: anywhere; }
+.location-hint .text-button { min-height: 44px; max-width: 100%; text-align: start; white-space: normal; }

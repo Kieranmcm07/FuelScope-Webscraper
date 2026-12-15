@@ -1,8 +1,10 @@
 // Set once before React mounts in the packaged build. Browser modules never import native plugins.
-export type Fix = {coords: Pick<GeolocationCoordinates,'latitude'|'longitude'|'accuracy'>};
+export type Fix = {timestamp:number;coords: Pick<GeolocationCoordinates,'latitude'|'longitude'|'accuracy'>};
 export type ExportKind = 'csv'|'json'|'png';
 export interface AndroidBridge {
   open(data:{url:string}):Promise<void>;
+  locationPermissions():Promise<{location:string;coarseLocation:string}>;
+  openLocationSettings():Promise<void>;
   position(options:PositionOptions):Promise<Fix>;
   pulse(duration:number):Promise<'requested'|'capacitor'|'unavailable'|'disabled'|'inactive'>;
   mediaStatus():Promise<{muted?:boolean;level?:number;max?:number}>;
@@ -34,11 +36,14 @@ export function backAction(nested:boolean,fullscreen:boolean,panels:number,canGo
   if(fullscreen)return 'fullscreen';
   return canGoBack?'back':'minimize';
 }
-export function getCurrentPosition(success:(p:Fix)=>void,failure:(e:{code:number})=>void,options:PositionOptions){
+export function servicesDisabled(code:unknown){
+  return code==='OS-PLUG-GLOC-0007'||code==='OS-PLUG-GLOC-0009'||code==='OS-PLUG-GLOC-0017';
+}
+export function getCurrentPosition(success:(p:Fix)=>void,failure:(e:{code:number;servicesOff?:boolean})=>void,options:PositionOptions){
   if(!android)return navigator.geolocation.getCurrentPosition(success,failure,options);
   void android.position(options).then(success,e=>{
     const code=e?.code;
-    failure({code:code==='OS-PLUG-GLOC-0003'||code==='OS-PLUG-GLOC-0009'?1:code==='OS-PLUG-GLOC-0010'?3:2});
+    failure({servicesOff:servicesDisabled(code),code:code==='OS-PLUG-GLOC-0003'||code==='OS-PLUG-GLOC-0009'?1:code==='OS-PLUG-GLOC-0010'?3:2});
   });
 }
 export function installation(platform:string,standalone:boolean){

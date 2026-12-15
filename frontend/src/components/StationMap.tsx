@@ -40,6 +40,7 @@ function StationMap({ fuel, viewport, resultsReady=false, demo=false, stations, 
   const markers=useRef(new Map<string,{marker:L.Marker;group:MapCluster;signature:string;selected:boolean;lowest:boolean}>());
   const zoomControl=useRef<ReturnType<typeof installMapZoom>|null>(null);
   const focusedSearch=useRef(''),manualCamera=useRef(false);
+  const pendingDraw=useRef(false);
   const draw = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -50,11 +51,13 @@ function StationMap({ fuel, viewport, resultsReady=false, demo=false, stations, 
     markers.current.clear();markerLayer.current = L.layerGroup().addTo(instance); map.current = instance; setReady(true);
     const soundClick=(event:MouseEvent)=>interactionSound(event.target,event);container.current.addEventListener('click',soundClick,true);
     const resize = new ResizeObserver(() => instance.invalidateSize({ pan: false })); resize.observe(container.current);
+    const visible=()=>{if(!document.hidden&&pendingDraw.current)draw.current();};
+    document.addEventListener('visibilitychange',visible);
     let drawTimer:ReturnType<typeof setTimeout>;const redraw=()=>{clearTimeout(drawTimer);drawTimer=setTimeout(()=>draw.current(),100);};instance.on('zoomend moveend',redraw);
     let timer:ReturnType<typeof setTimeout>;
     const report=()=>{clearTimeout(timer);timer=setTimeout(()=>{const b=instance.getBounds();viewportChange.current({south:Math.max(48,b.getSouth()),west:Math.max(-13,b.getWest()),north:Math.min(63,b.getNorth()),east:Math.min(6,b.getEast()),zoom:Math.floor(instance.getZoom())});},180);};
     instance.on('moveend',report);instance.on('dragstart',()=>{manualCamera.current=true;});report();
-    return () => { clearTimeout(timer);clearTimeout(drawTimer);zoomControl.current?.dispose();markers.current.clear();container.current?.removeEventListener('click',soundClick,true);resize.disconnect(); instance.remove(); map.current = null; };
+    return () => { document.removeEventListener('visibilitychange',visible);clearTimeout(timer);clearTimeout(drawTimer);zoomControl.current?.dispose();markers.current.clear();container.current?.removeEventListener('click',soundClick,true);resize.disconnect(); instance.remove(); map.current = null; };
   }, []);
   useEffect(() => {
     if (!ready||!map.current) return;
@@ -94,6 +97,8 @@ function StationMap({ fuel, viewport, resultsReady=false, demo=false, stations, 
   draw.current = () => {
     const instance = map.current, layer = markerLayer.current;
     if (!instance || !layer || heat) return;
+    pendingDraw.current=document.hidden;
+    if(pendingDraw.current)return;
     const { stations:items,selected:active,clusters:serverClusters,compact:small,local }=current.current;
     const visibleBounds=instance.getBounds().pad(.15);
     const projected=serverClusters?[]:items.filter(station=>visibleBounds.contains([station.latitude,station.longitude])).map(station=>{const p=instance.project([station.latitude,station.longitude],instance.getZoom());return {id:station.id,station,x:p.x,y:p.y};});

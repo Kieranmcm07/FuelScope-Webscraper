@@ -16,6 +16,6 @@ test('device cache is short lived, accurate, memory only and ignores immaterial 
 });
 test('driving interactions use shared sound and disclosure, direct navigation and bounded GPS',()=>{
  const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8'),panel=readFileSync(new URL('../src/components/DrivingMode.tsx',import.meta.url),'utf8');
- assert.doesNotMatch(panel,/data-sound="none"/);assert.match(app,/manualLocation={<Disclosure/);assert.match(app,/className="driving-location-form"/);assert.match(app,/timeout:high\?10000:5000/);assert.match(app,/geoBusy.current===geoRequest.current/);assert.match(app,/active=false;geoRequest.current\+\+/);
+ assert.doesNotMatch(panel,/data-sound="none"/);assert.match(app,/manualLocation={<Disclosure/);assert.match(app,/className="driving-location-form"/);assert.match(readFileSync(new URL('../src/locationReading.ts',import.meta.url),'utf8'),/timeout:high\?10000:5000/);assert.match(app,/geoBusy.current===geoRequest.current/);assert.match(app,/active=false;geoRequest.current\+\+/);
  for(const name of ['mobile-nav','desktop-nav'])assert.match(app.slice(app.indexOf(`className="${name}"`),app.indexOf('</nav>',app.indexOf(`className="${name}"`))),/CarFront.*Driving/);
 });

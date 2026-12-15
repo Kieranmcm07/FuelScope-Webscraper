@@ -1,6 +1,6 @@
 import {useState,useSyncExternalStore} from 'react';
 import {updateFeed,type UpdateAction} from '../updateStatus';
-import {saveLocalBackup} from '../saveLocalBackup';
+import {lastBackup,saveLocalBackup} from '../saveLocalBackup';
 import Disclosure from './Disclosure';
 
 export default function SoftwareUpdates(){
@@ -26,6 +26,7 @@ export default function SoftwareUpdates(){
     {state&&<>
       <p><strong>Installed {state.name}</strong> · build {state.code} · {state.channel}</p>
       <p><strong>Back up before updating.</strong> Uninstalling or clearing app storage can erase your Garage, spending and favourites. Save the JSON file in a private local folder outside the app.</p>
+      <p className="small">{lastBackup()}</p>
       <div className="personal-actions"><button className="secondary" disabled={saving||locked} onClick={backup}>Prepare backup</button></div>
       <small role="status">{saved}</small>
       <p>Restore via Settings → Personal data → Import backup. Review the preview before confirming.</p>
