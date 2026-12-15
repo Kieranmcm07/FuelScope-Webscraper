@@ -21,7 +21,7 @@ export default function MyGarage({onCalculator,onFuel,onRefuel,data,fuel}:{onCal
     if(persist(next)){setEdit(null);haptic();}
   }
   const price=(v:GarageVehicle)=>data?.status.mode==='live'&&data.status.last_success&&v.fuel===fuel?data.average:null;
-  return <section className="personal-panel">{confirmation.dialog}<p>Your vehicles stay in this browser. The selected vehicle supplies calculator defaults. No account or registration lookup.</p>
+  return <section className="personal-panel">{confirmation.dialog}<p>Your vehicles stay on this device. The selected vehicle supplies calculator defaults. No account or registration lookup.</p>
     <>{records.some(r=>!r.vehicleId)&&<p className="small">Existing refuels without a vehicle remain unassigned. Edit them in Fuel spending & savings to associate them with a vehicle.</p>}</>
     <div className="garage-cards">{garage.vehicles.map(v=>{const estimate=vehicleEstimates(v.tank,v.tank,v.mpg,0,price(v));return <article className={`garage-card ${v.id===garage.selectedId?'selected':''}`} key={v.id}>
       <div className="garage-profile"><CarFront size={48} style={{color:v.colour||'var(--blue)'}} aria-hidden="true"/><div><h2>{v.nickname}</h2><p>{[v.makeModel,v.year].filter(Boolean).join(' · ')||'Vehicle profile'}</p><small>{fuelName[v.fuel]} · {v.id===garage.selectedId?'Selected default':'Saved vehicle'}</small></div></div>

@@ -31,6 +31,6 @@ export default function SettingsPanel({settings,onChange}:{settings:UserSettings
     {touch&&<fieldset id="settings-haptics"><legend>Touch feedback</legend><label className="toggle-setting"><span>Gentle haptics<small>Short vibration when saving a station or vehicle, recording a refuel or completing a quiz. Supported devices only; off by default.</small></span><input type="checkbox" checked={settings.haptics} onChange={e=>onChange({...settings,haptics:e.target.checked})}/></label></fieldset>}
     <fieldset id="settings-fill"><legend>Fill-up estimates</legend><label className="fill-setting">Default fill amount <input type="number" min="1" max="200" value={settings.litres} onChange={e=>{const n=Number(e.target.value);if(n>=1&&n<=200)onChange({...settings,litres:n});}}/> litres</label><p>Used for Cheapest Nearby estimates. Travel costs are excluded.</p></fieldset>
     <fieldset id="settings-personal"><legend>Personal data</legend><PersonalDataPanel/></fieldset>
-    <p className="small">Preferences stay in this browser. Your operating system’s reduced-motion setting is respected.</p>
+    <p className="small">Preferences stay on this device. Your operating system’s reduced-motion setting is respected.</p>
   </div>;
 }

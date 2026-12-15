@@ -1,0 +1,6 @@
+<resources>
+    <color name="ic_launcher_background">#091C36</color>
+    <color name="colorPrimary">#2356CB</color>
+    <color name="colorPrimaryDark">#091C36</color>
+    <color name="colorAccent">#3B9FFF</color>
+</resources>

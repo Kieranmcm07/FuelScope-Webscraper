@@ -1,0 +1,18 @@
+{
+  "appId": "uk.fuelscope.app",
+  "appName": "FuelScope",
+  "loggingBehavior": "none",
+  "webDir": "dist-android",
+  "server": {
+    "hostname": "android.fuelscope.localhost",
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#091c36"
+  },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "native", "style": "DARK" }
+  }
+}

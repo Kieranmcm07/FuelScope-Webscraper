@@ -1,3 +1,4 @@
+import {android,openExternal} from '../platform';
 import {lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react';
 import {ArrowRight,ArrowLeftRight,Route} from 'lucide-react';
 import {formatPrice,fuelName,money,licenceUrl,discrepancyUrl,stalePrice,type Fuel,type Location,type Status} from '../types';
@@ -130,7 +131,7 @@ export default function JourneyPlanner({fuel,litres,saved,onSave,online,status,m
       <p>One continuous .gpx track segment or route, UTF-8, up to 2 MiB and 10,000 points. Import replaces both places and mileage.</p>
       <small>Processed on this device only. Clear or close the planner to discard the track. Only a UK station list is downloaded. Use 2–10,000 points, 0.01–5,000 miles and gaps under 50 miles.</small>
       <label className="personal-label">Choose GPX file
-        <input type="file" accept=".gpx" disabled={reading} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void loadFile(file);}}/>
+        <input type="file" accept={android?undefined:".gpx"} disabled={reading} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void loadFile(file);}}/>
       </label>
       {reading&&<small role="status">Checking route…</small>}
       {fileMessage&&<p role="alert">{fileMessage}</p>}
@@ -261,7 +262,7 @@ export default function JourneyPlanner({fuel,litres,saved,onSave,online,status,m
         </select></label>}
       {route&&origin.latitude===finish.latitude&&origin.longitude===finish.longitude&&!stop?
         <p>Start and finish coincide. Select an intermediate stop to open a loop in Maps.</p>:
-      <button className="primary" onClick={()=>window.open(mapsJourney(origin,finish,roundTrip,stop??undefined),'_blank','noopener,noreferrer')}><Route size={18}/>Open journey in Google Maps</button>}
+      <button className="primary" onClick={()=>openExternal(mapsJourney(origin,finish,roundTrip,stop??undefined))}><Route size={18}/>Open journey in Google Maps</button>}
       <small>Opening Maps shares both locations and any chosen stop with Google. FuelScope cannot control the route or guarantee waypoints on your device. Verify the route, stop, mileage{roundTrip?' and return leg':''} before starting.</small>
     </div>}
     <Disclosure title="About these estimates"><p>Uses 4.54609 litres per UK gallon. Your refill amount compares purchases only. FuelScope does not calculate a road route or predict fuel availability. Estimates use your mileage and economy. Changing these inputs does not update My Garage.</p></Disclosure>

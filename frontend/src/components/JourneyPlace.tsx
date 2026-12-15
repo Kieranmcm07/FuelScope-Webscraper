@@ -1,3 +1,4 @@
+import {android,getCurrentPosition} from '../platform';
 import {useEffect,useRef,useState} from 'react';
 import {LocateFixed,MapPin,Search} from 'lucide-react';
 import {deviceArea} from '../preferences';
@@ -36,10 +37,10 @@ export default function JourneyPlace({departure=false,value,onChange}:{
   }
   function locate(){
     reset();
-    if(!navigator.geolocation){setError('Location unavailable. Enter a UK town or postcode.');return;}
+    if(!android&&!navigator.geolocation){setError('Location unavailable. Enter a UK town or postcode.');return;}
     const ctrl=request.current=new AbortController();
     setBusy('Finding your position…');
-    navigator.geolocation.getCurrentPosition(({coords})=>{
+    getCurrentPosition(({coords})=>{
       if(ctrl.signal.aborted)return;
       const area=deviceArea(coords.latitude,coords.longitude,coords.accuracy);
       if(!area||!Number.isFinite(coords.accuracy)||coords.accuracy>2000){

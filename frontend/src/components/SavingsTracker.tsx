@@ -1,3 +1,4 @@
+import {android} from '../platform';
 ﻿import {useConfirm} from './useConfirm';
 import {lazy,Suspense,useEffect,useMemo,useState} from 'react';
 import Disclosure from './Disclosure';
@@ -6,7 +7,7 @@ import {dateTime,fuelName,money} from '../types';
 import {milestones,personalKeys,putRefuel,readRefuels,readGarage,readLocal,refuelSaving,savingsSummary,ukDay,writeLocal,type Refuel} from '../personalData';
 import {budgetStatus,paidPence,periodRange,recordedEconomy,spendingSummary,validDay} from '../fuelSpending';
 import FuelRecordForm from './FuelRecordForm';
-import {calendarInsights,downloadRefuels} from '../spendingInsights';
+import {calendarInsights,downloadRefuels,refuelCsv} from '../spendingInsights';
 import './insights.css';
 
 const SpendingChart=lazy(()=>import('./SpendingChart'));
@@ -45,7 +46,10 @@ export default function SavingsTracker({onCalculator,initialVehicleId}:{onCalcul
  {!rangeValid?<p role="alert">Choose a valid date range ending today or earlier.</p>:<>
    <div className="insights-heading">
      <h2>Selected period</h2>
-     <button className="secondary" disabled={!stats.count} onClick={()=>downloadRefuels(stats.records)}>Export CSV ({stats.count})</button>
+     <button className="secondary" disabled={!stats.count} onClick={()=>{
+       if(!android)return downloadRefuels(stats.records);
+       void android.save({kind:'csv',content:refuelCsv(stats.records)}).then(result=>setMessage(result.saved?'CSV saved.':'Save cancelled.'),()=>setMessage('Unable to save CSV. Please try again.'));
+     }}>Export CSV ({stats.count})</button>
    </div>
    {stats.count===0?<p role="status">No refuels for this selection. Try another period or vehicle, or record a visit above.</p>:<>
      <dl className="personal-metrics insights-grid" aria-live="polite">

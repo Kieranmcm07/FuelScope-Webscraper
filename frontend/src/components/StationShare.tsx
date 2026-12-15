@@ -1,3 +1,4 @@
+import {android,websiteOrigin} from '../platform';
 import {useState} from 'react';
 import {Share2} from 'lucide-react';
 import {formatPrice,fuelName,priceWarning,type Station} from '../types';
@@ -18,12 +19,14 @@ function downloadCard(lines:string[]){
     ctx.fillText(line,48,[76,166,226,346,420,482,550][i],984);
   });
   const a=document.createElement('a');
-  a.download='FuelScope-station.png';a.href=canvas.toDataURL('image/png');a.click();
+  const url=canvas.toDataURL('image/png');
+  if(android)return android.save({kind:'png',content:url.split(',')[1]});
+  a.download='FuelScope-station.png';a.href=url;a.click();
 }
 
 export default function StationShare({station:s,collected}:{station:Station;collected?:string|null}){
   const [message,setMessage]=useState('');
-  const link=stationLink(window.location.origin,s.id,s.fuel);
+  const link=stationLink(websiteOrigin(),s.id,s.fuel);
   const lines=['FuelScope   /   Reported price',s.name,s.brand+' · '+s.postcode,
     fuelName[s.fuel]+'   '+formatPrice(s.price)+'p/l',
     'Collected '+(collected?new Date(collected).toLocaleString('en-GB',{timeZone:'Europe/London'}):'unknown')+' UK time',
@@ -33,8 +36,11 @@ export default function StationShare({station:s,collected}:{station:Station;coll
     setMessage('');
     try{
       if(action==='copy'){await navigator.clipboard.writeText(link);setMessage('Link copied.');}
-      else if(action==='share')await navigator.share({title:'FuelScope',url:link,text:collected?lines.join('\n'):s.name});
-      else downloadCard(lines);
+      else if(action==='share'){
+        const data={title:'FuelScope',url:link,text:collected?lines.join('\n'):s.name};
+        await (android?android.share(data):navigator.share(data));
+      }
+      else await downloadCard(lines);
     }catch(e){
       if(!(e instanceof DOMException&&e.name==='AbortError'))setMessage('Unable to share automatically. Copy the link below.');
     }
@@ -44,7 +50,7 @@ export default function StationShare({station:s,collected}:{station:Station;coll
       {collected&&<p>{lines[3]} · {lines[4]}. {s.price_warning?priceWarning:lines[5]}</p>}
       <div className="personal-actions">
         <button className="secondary" onClick={()=>act('copy')}>Copy link</button>
-        {typeof navigator.share==='function'&&<button className="primary" onClick={()=>act('share')}>Share</button>}
+        {(android||typeof navigator.share==='function')&&<button className="primary" onClick={()=>act('share')}>Share</button>}
         {collected&&<button className="secondary" onClick={()=>act('card')}>Save price card</button>}
       </div>
       <span role="status">{message}</span>

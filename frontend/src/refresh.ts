@@ -3,10 +3,12 @@ export type RefreshEnvironment={window:Pick<Window,'addEventListener'|'removeEve
 export function createRefreshClock(env:RefreshEnvironment){
  const listeners=new Set<()=>void>();let timer:ReturnType<typeof setInterval>|undefined,last=-Infinity;
  const tick=()=>{if(env.document.hidden||!env.online()||env.now()-last<250)return;last=env.now();for(const listener of listeners)listener();};
- return (listener:()=>void)=>{listeners.add(listener);if(listeners.size===1){timer=env.setInterval(tick,60000);env.document.addEventListener('visibilitychange',tick);env.window.addEventListener('online',tick);}
+ const subscribeClock=(listener:()=>void)=>{listeners.add(listener);if(listeners.size===1){timer=env.setInterval(tick,60000);env.document.addEventListener('visibilitychange',tick);env.window.addEventListener('online',tick);}
   return()=>{listeners.delete(listener);if(!listeners.size){env.clearInterval(timer);timer=undefined;env.document.removeEventListener('visibilitychange',tick);env.window.removeEventListener('online',tick);last=-Infinity;}};
  };
+ return Object.assign(subscribeClock,{tick});
 }
+export function resumeRefresh(){subscribe?.tick();}
 let subscribe:ReturnType<typeof createRefreshClock>|undefined;
 export function subscribeRefresh(listener: () => void) {
   subscribe ??= createRefreshClock({

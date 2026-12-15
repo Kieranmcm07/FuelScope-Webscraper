@@ -60,3 +60,11 @@ token.json
 auth.json
 id_ecdsa*
 id_dsa*
+
+# Local Android builds and signing material
+frontend/dist-android/
+*.aab
+*.apk
+*.jks
+*.keystore
+key.properties

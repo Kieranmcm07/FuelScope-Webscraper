@@ -18,9 +18,16 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { fai
 }
 let recoveryFailed=false;
 try{recoverPersonalImport();}catch{recoveryFailed=true;}
-ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode>{recoveryFailed?<main className="fatal"><h1>Personal data recovery needs attention</h1><p>A previous import could not be restored. Free some browser storage, then retry. Do not clear FuelScope site data before saving a copy.</p><button onClick={()=>window.location.reload()}>Retry recovery</button></main>:<ErrorBoundary><App /></ErrorBoundary>}</React.StrictMode>);
+function render(){
+  ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode>{recoveryFailed?<main className="fatal"><h1>Personal data recovery needs attention</h1><p>A previous import could not be restored. Free some browser storage, then retry. Do not clear FuelScope site data before saving a copy.</p><button onClick={()=>window.location.reload()}>Retry recovery</button></main>:<ErrorBoundary><App /></ErrorBoundary>}</React.StrictMode>);
+}
+if(import.meta.env.MODE==='android'){
+  void import('./android').then(module=>module.startAndroid()).catch(()=>{
+    // Keep manual entry and local records available if the native bridge is unavailable.
+  }).finally(render);
+}else render();
 
 // Production-only, network-first navigation. The worker never caches fuel API data.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+if (import.meta.env.MODE!=='android' && import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => { void navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(() => {}); });
 }

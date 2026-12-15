@@ -1,0 +1,15 @@
+<!-- Vector version of public/favicon.svg, inset for the adaptive icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="84" android:viewportHeight="84">
+    <group android:translateX="10" android:translateY="10">
+        <path android:pathData="M32 7C20 7 11 16 11 28C11 41 32 57 32 57S53 41 53 28C53 16 44 7 32 7Z">
+            <aapt:attr xmlns:aapt="http://schemas.android.com/aapt" name="android:fillColor">
+                <gradient android:startY="7" android:endY="57" android:startColor="#3b9fff" android:endColor="#2356cb" />
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#ffffff" android:pathData="M24 17H37V39H24ZM22 39H40V42H22Z"/>
+        <path android:fillColor="#0d1b2e" android:pathData="M27 20H34V26H27Z"/>
+        <path android:strokeColor="#ffffff" android:strokeWidth="2.5" android:strokeLineCap="round"
+            android:strokeLineJoin="round" android:pathData="M38 20L43 25V35C43 40 39 40 39 35V31H37"/>
+    </group>
+</vector>

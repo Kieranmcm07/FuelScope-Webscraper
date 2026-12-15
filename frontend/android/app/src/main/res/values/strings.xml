@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">FuelScope</string>
+    <string name="title_activity_main">FuelScope</string>
+    <string name="package_name">uk.fuelscope.app</string>
+    <string name="custom_url_scheme">uk.fuelscope.app</string>
+</resources>

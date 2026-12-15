@@ -1,3 +1,4 @@
+import {android,getCurrentPosition,type Fix} from './platform';
 import {readStationLink} from './stationInsights';
 import {priceWarning} from './types';
 import MoreMenu from './components/MoreMenu';
@@ -215,7 +216,7 @@ export default function App() {
   useEffect(()=>{if(status?.mode!=='live'||!status.last_success||!navigator.locks)return;const tag=status.stale?'delayed':'current',prev=serviceNotice.current;prev.count=prev.state===tag?prev.count+1:1;prev.state=tag;if(prev.count<2)return;
     void navigator.locks.request('fuelscope-notification-state',()=>{try{const old=localStorage.getItem('fuelscope-service-state-v2');if(old===tag)return;localStorage.setItem('fuelscope-service-state-v2',tag);if(tag==='delayed')notify('Price collection delayed','Previous valid prices remain available. See Data & sources for collection details.',false,'warning',{category:'service',action:'sources'});else if(old==='delayed'){notify('Collection recovered','A fresh FuelScope snapshot is available.',false,'success',{category:'service',action:'sources'});playSound('recovery');}}catch{/* Do not repeat service alerts without persistence. */}});
   },[status?.stale,reload,notify]);
-  useEffect(()=>{if(document.hidden)return;const ctrl=new AbortController();void fetch('/release.json',{signal:ctrl.signal,cache:'no-store'}).then(r=>r.ok?r.json():null).then(r=>{if(ctrl.signal.aborted)return;try{if(claimReleaseUpdate(r,release,localStorage)){notify('FuelScope update available','Refresh the page when convenient to load the latest interface.',false,'info',{category:'app',action:'reload'});playSound('update');}}catch{/* Optional update information. */}}).catch(()=>{});return()=>ctrl.abort();},[reload,notify]);
+  useEffect(()=>{if(android||document.hidden)return;const ctrl=new AbortController();void fetch('/release.json',{signal:ctrl.signal,cache:'no-store'}).then(r=>r.ok?r.json():null).then(r=>{if(ctrl.signal.aborted)return;try{if(claimReleaseUpdate(r,release,localStorage)){notify('FuelScope update available','Refresh the page when convenient to load the latest interface.',false,'info',{category:'app',action:'reload'});playSound('update');}}catch{/* Optional update information. */}}).catch(()=>{});return()=>ctrl.abort();},[reload,notify]);
   function updateSettings(next:UserSettings){setSettings(next);setFillLitres(next.litres);if(!saveSettings(next))setStorageError('Settings will last for this session only because browser storage is unavailable.');}
   function addAlert(rule:PriceAlert){setAlerts(prev=>{const existing=prev.find(a=>a.id===rule.id);return [...prev.filter(a=>a.id!==rule.id),existing?.threshold===rule.threshold?{...existing,paused:rule.paused??existing.paused}:rule].slice(-30);});notify('Price alert set',`${rule.stationName}: below ${rule.threshold}p/l ${fuelName[rule.fuel]}. Checks while FuelScope is open.`,false,'success');playSound('confirmation');}
   useLayoutEffect(() => {
@@ -321,13 +322,13 @@ export default function App() {
     cancelPlaceSearch();
     const request = ++geoRequest.current;geoBusy.current=request;
     setLocating(true); setSearchError('');
-    try{const permission=await navigator.permissions?.query({name:'geolocation'});if(permission){geoDenied.current=permission.state==='denied';}}catch{/* Older browsers use the session denial guard. */}
+    try{const permission=android?null:await navigator.permissions?.query({name:'geolocation'});if(permission){geoDenied.current=permission.state==='denied';}}catch{/* Older browsers use the session denial guard. */}
     if(request!==geoRequest.current)return;
-    if(geoDenied.current){geoBusy.current=null;setLocating(false);setSearchError('Location is blocked. You can browse the UK or search manually. Change browser permissions to enable location.');return;}
-    if (!navigator.geolocation) { geoBusy.current=null;setLocating(false); setSearchError('Location is unavailable in this browser. Search a town or postcode.'); return; }
+    if(!android&&geoDenied.current){geoBusy.current=null;setLocating(false);setSearchError('Location is blocked. You can browse the UK or search manually. Change browser permissions to enable location.');return;}
+    if (!android&&!navigator.geolocation) { geoBusy.current=null;setLocating(false); setSearchError('Location is unavailable in this browser. Search a town or postcode.'); return; }
     const cached=deviceFix.current;
     if(modal==='driving'&&usableDeviceFix(cached)){setLocation(cached!.area);setDrivingFresh(false);setSearchError('Using a device fix from the last 30 seconds while checking your position.');}
-    const accept=(position:GeolocationPosition,high:boolean)=>{
+    const accept=(position:Fix,high:boolean)=>{
       if(request!==geoRequest.current)return;
       if(!high&&(!Number.isFinite(position.coords.accuracy)||position.coords.accuracy>2000)){getFix(true);return;}
 
@@ -341,15 +342,15 @@ export default function App() {
       if(changedDeviceFix(usableDeviceFix(cached)?cached!.area:location,area)||!cached){chooseArea(area);}else{setDrivingFresh(true);setSearchError('');}
       playSound('location');
     };
-    const failure=(failure:GeolocationPositionError,high:boolean)=>{
+    const failure=(failure:{code:number},high:boolean)=>{
       if(request!==geoRequest.current)return;
-      if(failure.code!==1&&!high){getFix(true);return;}
+      if(!android&&failure.code!==1&&!high){getFix(true);return;}
       if (request !== geoRequest.current) return;
       geoBusy.current=null;setLocating(false);
       if(failure.code===1)geoDenied.current=true;
       setSearchError(failure.code === 1 ? 'Location permission was declined. Search a town or postcode instead.' : 'Your browser could not locate you reliably. Try a town or postcode.');
     };
-    const getFix=(high:boolean)=>navigator.geolocation.getCurrentPosition(p=>accept(p,high),e=>failure(e,high),{enableHighAccuracy:high,timeout:high?10000:5000,maximumAge:0});
+    const getFix=(high:boolean)=>getCurrentPosition(p=>accept(p,high),e=>failure(e,high),{enableHighAccuracy:high,timeout:high?10000:5000,maximumAge:0});
     getFix(false);
   }
   useEffect(()=>{if(modal!=='driving')return;setDrivingFresh(false);let active=true;queueMicrotask(()=>{if(active)void mapCallbacks.current.locate();});return()=>{active=false;geoRequest.current++;setLocating(false);searchController.current?.abort();setSearching(false);};},[modal]);
