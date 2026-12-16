@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {appearanceOptions,readSettings,saveSettings,effectiveAppearance} from '../src/settings.ts';
-import {installAmbientVisibility,toolbarVisualFits} from '../src/ambientMotion.ts';
+import {installAmbientVisibility} from '../src/ambientMotion.ts';
 
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 test('all eight palettes persist; bootstrap agrees with migration before first paint',()=>{
@@ -28,15 +28,20 @@ test('ambient visibility uses one listener, resumes correctly and cleans up',()=
  stop();assert.equal(listeners.size,0);assert.equal(doc.documentElement.dataset.pageVisible,undefined);
 });
 
-test('decoration never competes with narrow controls; mobile widths and crowded desktop stay clear',()=>{
- for(const width of [320,360,390,412,768,1024,1200])assert.equal(toolbarVisualFits(width,500),false);
- assert.equal(toolbarVisualFits(1280,219),false);assert.equal(toolbarVisualFits(1920,400),true);
- const component=read('../src/components/ToolbarDrive.tsx'),css=read('../src/advanced.css');
- assert.match(component,/aria-hidden="true"/);assert.match(component,/focusable="false"/);
- assert.match(component,/observer.disconnect\(\)/);assert.match(component,/cancelAnimationFrame\(frame\)/);
- assert.match(css,/\.toolbar-drive\{[^}]*pointer-events:none;overflow:hidden/);
- assert.match(css,/@media\(max-width:1200px\)\{\.toolbar-drive.drive-visible\{display:none\}/);
- assert.doesNotMatch(component,/<image|https?:|\.gif/);
+test('header light is decorative, responsive and tied to the eight existing themes',()=>{
+ const css=read('../src/header.css');
+ const nav=read('../src/components/PrimaryNav.tsx');
+ for(const mode of ['light','dark','amoled','forest','arctic','sunset','aurora','velocity']){
+  assert.match(css,new RegExp('data-mode='+mode+'[^}]+--header-light:'));
+ }
+ assert.match(css,/pointer-events: none/);
+ assert.match(css,/mask-composite: intersect/);
+ assert.match(css,/max-width: 480px[^}]+display: none/);
+ assert.match(css,/data-page-visible=false[^}]+animation-play-state: paused/);
+ assert.match(css,/prefers-reduced-motion: no-preference/);
+ assert.match(css,/prefers-reduced-motion: reduce/);
+ assert.match(css,/width: 30px/);
+ assert.match(nav,/observer.disconnect/);
 });
 
 test('motion settings disable ambient effects and selection reveal is not hover-only',()=>{
@@ -44,7 +49,7 @@ test('motion settings disable ambient effects and selection reveal is not hover-
  assert.match(css,/label.chosen \.theme-preview:after\{animation:theme-choice-reveal/);
  assert.match(css,/data-page-visible=false[^\n]+animation-play-state:paused!important/);
  assert.match(css,/data-animations=off[^\n]+animation:none!important/);
- assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.energy-track/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.overlay-heading:before/);
  assert.match(css,/label:has\(input:focus-visible\)/);
  assert.doesNotMatch(css,/@keyframes ambient-[^{]+\{[^\n]*(?:filter:|box-shadow:|width:)/);
  const creator=read('../src/components/CreatorLink.tsx');

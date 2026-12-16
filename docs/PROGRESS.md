@@ -1,3 +1,13 @@
+# FuelScope 1.3.1 (Android code 7)
+
+The active nav tab now uses a sliding underline with short colour and press transitions. The desktop header uses eight theme-specific lighting layers. Mobile navigation retains its layout. Narrow screens hide the decoration, tablets show it without motion, and desktop movement pauses in a hidden tab. Both reduced motion and FuelScope's animation preference apply.
+
+All 216 frontend tests, TypeScript and the website and Android production asset builds passed. Headless Brave checked the eight themes at 320, 768 and 1366 px, and all four navigation destinations with touch emulation at 390 px. Keyboard focus, the moving underline and both motion settings passed. Physical devices and packaged APKs were outside this check.
+
+[Desktop before](screenshots/header-before-1920.png) · [Desktop after](screenshots/header-after-1920.png) · [Mobile before](screenshots/header-before-390.png) · [Mobile after](screenshots/header-after-390.png)
+
+---
+
 # Stage 11.5 · FuelScope 1.3.0 (6) · 16 December 2026
 
 **Maintenance checkpoint.** Local builds only. No production signing, publishing, installation or deployment. [Release notes and menu comparison](RELEASE_1.3.0.md) · [Owner signing and Samsung checks](ANDROID.md#130-handover) · [Maintenance](MAINTENANCE.md).

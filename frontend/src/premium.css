@@ -1,7 +1,6 @@
 /* Shared component refinements. Palettes live in themes.css. */
 .app-shell,.station-pane{background:var(--surface)}
-.app-header,.search-controls,.overlay-heading{background:var(--surface-wash),var(--surface)}.brand-icon{background:var(--action)}.desktop-nav button,.mobile-nav button{position:relative;transition:color var(--motion),background-color var(--motion)}
-.desktop-nav button.active:after,.mobile-nav button.active:after{content:'';position:absolute;bottom:4px;left:35%;right:35%;height:2px;border-radius:2px;background:var(--blue);animation:nav-indicator 200ms var(--ease)}
+.app-header,.search-controls,.overlay-heading{background:var(--surface-wash),var(--surface)}.brand-icon{background:var(--action)}
 .search-form{transition:border-color var(--motion),box-shadow var(--motion)}
 .search-form:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 14%,transparent)}
 .search-form input:focus-visible{outline:none!important;box-shadow:none!important}
@@ -37,7 +36,7 @@ input,select{accent-color:var(--blue)}.filter-select select{border-color:var(--l
 .skeleton-row>span,.skeleton-row>div{background:linear-gradient(100deg,var(--subtle) 20%,var(--line) 45%,var(--subtle) 70%);background-size:220% 100%;animation:skeleton-sweep 1.8s ease-in-out infinite}
 .notification-count{animation:badge-in 240ms var(--ease)}
 @keyframes flow{to{stroke-dashoffset:-48}}@keyframes meter{to{stroke-dashoffset:-28}}@keyframes reflection{0%,15%{transform:translateX(-140px);opacity:0}35%,65%{opacity:.09}85%,100%{transform:translateX(310px);opacity:0}}
-@keyframes nav-indicator{from{scale:.2 1;opacity:.1}to{scale:1;opacity:1}}@keyframes fuel-select{from{box-shadow:inset 0 -2px transparent}to{box-shadow:inset 0 -2px var(--blue)}}
+@keyframes fuel-select{from{box-shadow:inset 0 -2px transparent}to{box-shadow:inset 0 -2px var(--blue)}}
 @keyframes marker-select{40%{scale:1.04}100%{scale:1}}@keyframes badge-in{from{scale:.6;opacity:.4}to{scale:1;opacity:1}}
 @keyframes panel-out{to{opacity:0;transform:translateY(7px) scale(.99)}}@keyframes backdrop-in{from{opacity:0}to{opacity:1}}@keyframes backdrop-out{to{opacity:0}}
 @keyframes board-ignite{0%{opacity:.58}15%{opacity:.85}23%{opacity:.7}50%,100%{opacity:1}}@keyframes led-settle{0%{filter:brightness(1.45);opacity:.75}45%,100%{filter:brightness(1);opacity:1}}
@@ -64,7 +63,7 @@ input,select{accent-color:var(--blue)}.filter-select select{border-color:var(--l
 /* Automotive layout: quiet surfaces, readable prices, consistent touch targets. */
 :root{font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-feature-settings:"cv02","cv03","cv04"}
 .app-header{height:58px;padding:0 22px;box-shadow:none}.brand{font-size:20px;letter-spacing:-.65px}.brand-icon{border-radius:8px;width:32px;height:32px;box-shadow:none}
-.desktop-nav{gap:3px}.desktop-nav button{border-radius:7px;padding:10px 15px;font-size:13px}.desktop-nav button.active:after,.mobile-nav button.active:after{display:none}.header-tools{gap:2px}.free-note{font-size:11px}
+.desktop-nav{gap:3px}.desktop-nav button{border-radius:7px;padding:10px 15px;font-size:13px}.header-tools{gap:2px}.free-note{font-size:11px}
 .search-workspace{grid-template-columns:430px minmax(0,1fr);grid-template-rows:72px minmax(0,1fr)}.search-controls{gap:20px;padding:10px 20px}.search-line{max-width:610px}.search-form{height:46px;border-radius:8px;background:var(--subtle);box-shadow:none}.search-form input{font-size:14px}.filter-line{gap:10px}.fuel-switch{padding:3px;border-radius:8px;gap:2px}.fuel-switch button{border-radius:5px;min-height:38px;padding:0 13px}.fuel-switch button.active{background:var(--elevated);color:var(--blue);box-shadow:0 1px 3px #0002}.fuel-switch button.active:after{content:"";position:absolute;left:13px;right:13px;bottom:3px;height:2px;background:var(--blue);border-radius:1px}
 button,.primary,.secondary{transition:background-color 140ms ease,color 140ms ease,transform 110ms ease}.primary,.secondary{border-radius:7px;box-shadow:none}.primary:not(:disabled):hover{box-shadow:none}.icon-button{border-radius:7px}.secondary{color:var(--text)}input,select{border-radius:7px;outline-offset:2px}.filter-select select{border:1px solid var(--line);background:var(--surface)}
 .sheet-body{display:flex;flex:1;flex-direction:column;min-height:0}.station-pane{transition:background-color 140ms ease}.results-heading{padding:17px 18px 13px}.results-heading h1{font-size:16px;letter-spacing:-.3px}.results-heading p{line-height:1.5}.price-summary{gap:13px;padding:10px 18px;background:var(--subtle);border-top:0}.price-summary>span:last-child{font-size:10px}.results-footer{padding:8px 18px}.station-list{scroll-behavior:auto;contain:layout style;scrollbar-gutter:stable}

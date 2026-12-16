@@ -11,7 +11,7 @@ export function installTouchFeedback(root:HTMLElement,reduced:()=>boolean=()=>do
  const down=(event:PointerEvent)=>{
   clear('new pointer');
   const target=(event.target as Element)?.closest<HTMLElement>(actionable);
-  if(!target)return;
+  if(!target||target.closest('.primary-nav'))return;
   // Leave native editing, caret placement, sliders and pickers stationary.
   if(['SELECT','OPTION'].includes((event.target as Element)?.tagName)||target.tagName==='LABEL'&&target.querySelector('select'))return;
   motionLog('handler-down',`button=${event.button}`,event.pointerType);if(!['touch','pen'].includes(event.pointerType)||reduced()||event.button!==0){motionLog('suppressed',`pointer=${event.pointerType}; reduced=${reduced()}; button=${event.button}`);return;}
@@ -40,7 +40,7 @@ export function installTouchFeedback(root:HTMLElement,reduced:()=>boolean=()=>do
    if(reduced()){clear();return;}
    // showModal runs after React's commit; do not animate navigation behind it.
    if(root.querySelector('.overlay:not(.overlay-closing):not([open])'))return;
-   const next=Array.from(root.querySelectorAll<HTMLElement>('.overlay[open]:not(.overlay-closing) .overlay-heading button, .mobile-nav button.active, .desktop-nav button.active'))
+   const next=Array.from(root.querySelectorAll<HTMLElement>('.overlay[open]:not(.overlay-closing) .overlay-heading button'))
     .find(el=>!el.matches(':disabled,[aria-disabled=true]')&&!el.closest('[inert]')&&el.getClientRects().length>0);
    if(!next)return;
    replacement?.disconnect();replacement=undefined;stopAnimations();target.classList.remove('touch-pressed');

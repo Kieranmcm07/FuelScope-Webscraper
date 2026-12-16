@@ -64,43 +64,30 @@
 @keyframes scope-email-in{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}@keyframes scope-email-out{to{opacity:0;translate:0 6px}}
 
 /* Small, isolated light layers. No animated blur, shadow or full-screen canvas. */
-.app-header,.overlay-heading{position:relative;isolation:isolate}
-.app-header:before,.overlay-heading:before{content:"";position:absolute;inset:0 5%;z-index:-1;pointer-events:none;background:var(--ambient-gradient);opacity:var(--ambient-strength);transform:scaleX(.88)}
+.overlay-heading{position:relative;isolation:isolate}
+.overlay-heading:before{content:"";position:absolute;inset:0 5%;z-index:-1;pointer-events:none;background:var(--ambient-gradient);opacity:var(--ambient-strength);transform:scaleX(.88)}
 .overlay-heading{position:relative}
 .theme-preview{position:relative;isolation:isolate;max-width:100%;min-width:0}
 .theme-preview:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 15%,color-mix(in srgb,var(--blue),transparent 65%) 48%,transparent 80%);opacity:0}
 .appearance-options label{min-width:0;position:relative;transition:background-color 240ms,border-color 240ms,color 240ms}
 .appearance-options label:has(input:focus-visible){outline:2px solid var(--blue);outline-offset:3px}
 .appearance-options .chosen .theme-preview{border-color:var(--blue)}
-.energy-track{opacity:.72;transform:translateX(4px)}
-.energy-core{transform-origin:136px 28px}
 @media(prefers-reduced-motion:no-preference){
- :root:not([data-animations=off]) .app-header:before,:root:not([data-animations=off]) .overlay-heading:before{animation:ambient-flow var(--ambient-period) ease-in-out infinite alternate}
- :root[data-mode=forest]:not([data-animations=off]) .app-header:before,:root[data-mode=arctic]:not([data-animations=off]) .app-header:before,:root[data-mode=light]:not([data-animations=off]) .app-header:before{animation-name:ambient-reflection}
- :root[data-mode=sunset]:not([data-animations=off]) .app-header:before,:root[data-mode=amoled]:not([data-animations=off]) .app-header:before{animation-name:ambient-breath}
- :root[data-mode=velocity]:not([data-animations=off]) .app-header:before{animation-name:ambient-trail}
+ :root:not([data-animations=off]) .overlay-heading:before{animation:ambient-flow var(--ambient-period) ease-in-out infinite alternate}
  .appearance-options label.chosen .theme-preview:after{animation:theme-choice-reveal 420ms var(--ease-out) both}
- .toolbar-drive .energy-track{animation:energy-travel var(--ambient-period) ease-in-out infinite alternate;animation-play-state:paused}
- .toolbar-drive .energy-core{animation:energy-settle 6s ease-in-out infinite alternate;animation-play-state:paused}
- .toolbar-drive.drive-visible :is(.energy-track,.energy-core){animation-play-state:running}
  .station-pane.dragging{transition:none}
  @media(hover:hover) and (pointer:fine){
   .appearance-options label:hover .theme-preview>svg{transform:translateY(-1px);transition:transform 180ms var(--ease-out)}
   .appearance-options label .theme-preview>svg{transition:transform 180ms var(--ease-out)}
-  .fuel-switch button:active:not(:disabled),.desktop-nav button:active:not(:disabled),.mobile-nav button:active:not(:disabled){transform:scale(.95)}
+  .fuel-switch button:active:not(:disabled){transform:scale(.95)}
   .more-menu button:active:not(:disabled) svg{scale:.9}
  }
 }
 @keyframes ambient-flow{from{transform:translateX(-3%) scaleX(.88)}to{transform:translateX(3%) scaleX(.96)}}
-@keyframes ambient-reflection{from{transform:translateX(-4%) scaleX(.65);opacity:calc(var(--ambient-strength)*.6)}to{transform:translateX(4%) scaleX(.88);opacity:var(--ambient-strength)}}
-@keyframes ambient-breath{from{transform:scaleX(.78);opacity:calc(var(--ambient-strength)*.45)}to{transform:scaleX(.98);opacity:var(--ambient-strength)}}
-@keyframes ambient-trail{from{transform:translateX(-4%) scaleX(.6)}to{transform:translateX(4%) scaleX(.92)}}
 @keyframes theme-choice-reveal{0%{opacity:0;transform:translateX(-70%)}35%{opacity:1}100%{opacity:0;transform:translateX(70%)}}
-@keyframes energy-travel{from{transform:translateX(-10px);opacity:.5}to{transform:translateX(14px);opacity:.85}}
-@keyframes energy-settle{from{transform:translateY(1px)}to{transform:translateY(-1px)}}
-:root[data-page-visible=false] :is(.energy-track,.energy-core),:root[data-page-visible=false] .app-header:before,:root[data-page-visible=false] .overlay-heading:before{animation-play-state:paused!important}
-:root[data-animations=off] :is(.energy-track,.energy-core),:root[data-animations=off] .app-header:before,:root[data-animations=off] .overlay-heading:before,:root[data-animations=off] .theme-preview:after{animation:none!important}
-@media(prefers-reduced-motion:reduce){.energy-track,.energy-core,.app-header:before,.overlay-heading:before,.theme-preview:after{animation:none!important}.appearance-options label{transition:none}}
+:root[data-page-visible=false] .overlay-heading:before{animation-play-state:paused!important}
+:root[data-animations=off] .overlay-heading:before,:root[data-animations=off] .theme-preview:after{animation:none!important}
+@media(prefers-reduced-motion:reduce){.overlay-heading:before,.theme-preview:after{animation:none!important}.appearance-options label{transition:none}}
 /* Shared expandable headers: full hitbox, one chevron and bounded highlights. */
 .disclosure>.disclosure-heading{border-radius:12px;position:relative;isolation:isolate;min-width:0;gap:10px}
 .disclosure>.disclosure-heading>*{pointer-events:none}

@@ -1,0 +1,103 @@
+/* One underline follows the active control without changing button geometry. */
+.primary-nav {
+  position: relative;
+  --nav-motion: 220ms var(--ease-out);
+}
+.primary-nav::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 30px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--blue);
+  pointer-events: none;
+  transform: translateX(var(--underline-x, 0px));
+  visibility: hidden;
+  transition: transform var(--nav-motion);
+}
+.primary-nav[style*="--underline-x"]::after { visibility: visible; }
+.mobile-nav::after { bottom: calc(2px + env(safe-area-inset-bottom)); }
+.primary-nav button {
+  position: relative;
+  transition: color var(--nav-motion), transform var(--nav-motion);
+}
+.primary-nav button.active { color: var(--blue); background: transparent; }
+.primary-nav button > svg { transition: inherit; }
+.primary-nav button :is(svg, svg *) { animation: none !important; }
+.primary-nav button:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.primary-nav button:active { color: var(--blue); transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) {
+  .primary-nav button:hover { color: var(--blue); }
+}
+
+/* Transparent gradients sit behind the controls and taper inside the header.
+   A small horizontal drift leaves their top and bottom edges stationary. */
+.app-header { position: relative; isolation: isolate; }
+.app-header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 0 2.5%;
+  background: var(--header-light);
+  mask-image: linear-gradient(90deg, transparent 2%, #000 35%, #000 74%, transparent 100%),
+              linear-gradient(180deg, transparent, #000 25%, #000 75%, transparent);
+  mask-composite: intersect;
+}
+:root[data-mode=light] {
+  --header-light: radial-gradient(ellipse at 70% 24%, #b1c7ec4d, transparent 55%),
+                  radial-gradient(ellipse at 96% 100%, #c5d5ed66, transparent 46%);
+}
+:root[data-mode=dark] {
+  --header-light: radial-gradient(ellipse at 78% 12%, #367bc745, transparent 56%),
+                  radial-gradient(ellipse at 97% 86%, #495f9c4d, transparent 43%);
+}
+:root[data-mode=amoled] {
+  --header-light: radial-gradient(ellipse at 86% 6%, #d0dced16, transparent 28%);
+}
+:root[data-mode=forest] {
+  --header-light: radial-gradient(ellipse at 78% 144%, transparent 49%, #63af7d43 52%, #286a4520 62%, transparent 66%),
+                  radial-gradient(ellipse at 85% 15%, #56816332, transparent 50%);
+}
+:root[data-mode=arctic] {
+  --header-light: radial-gradient(ellipse at 82% -64%, transparent 48%, #8ad4ec70 53%, #d6f6ff22 60%, transparent 65%),
+                  radial-gradient(ellipse at 95% 92%, #79c8e042, transparent 48%);
+}
+:root[data-mode=sunset] {
+  --header-light: radial-gradient(circle at 86% 58%, #ffc68c44, transparent 3px),
+                  radial-gradient(circle at 91% 38%, #ffc68c42, transparent 2px),
+                  radial-gradient(ellipse at 84% 108%, #ce704c56, transparent 49%),
+                  radial-gradient(ellipse at 70% 6%, #8f4c792e, transparent 44%);
+}
+:root[data-mode=aurora] {
+  --header-light: radial-gradient(ellipse at 92% -80%, transparent 52%, #42d6aa60 57%, #42d6aa15 62%, transparent 66%),
+                  radial-gradient(ellipse at 65% 176%, transparent 49%, #a58aff58 54%, #a58aff12 60%, transparent 67%),
+                  radial-gradient(ellipse at 78% 25%, #31ae9639, transparent 60%);
+}
+:root[data-mode=velocity] {
+  --header-light: linear-gradient(168deg, transparent 43%, #b076fa33 50%, transparent 56%, #ec87cf33 62%, transparent 66%),
+                  radial-gradient(ellipse at 90% 100%, #8745c64f, transparent 55%);
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) {
+  :root:not([data-animations=off]) .app-header::before {
+    animation: header-drift var(--ambient-period) ease-in-out infinite alternate;
+  }
+  :root[data-page-visible=false] .app-header::before { animation-play-state: paused; }
+}
+@keyframes header-drift {
+  from { transform: translateX(-1.5%); opacity: .78; }
+  to { transform: translateX(1.5%); opacity: 1; }
+}
+@media (max-width: 1023px) {
+  .app-header::before { opacity: .55; }
+}
+@media (max-width: 480px) {
+  .app-header::before { display: none; }
+}
+:root[data-animations=off] .primary-nav button:active { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .primary-nav::after, .primary-nav button, .primary-nav button > svg { transition: none; }
+  .primary-nav button:active { transform: none; }
+}
