@@ -1,6 +1,12 @@
 # FuelScope policy review and release notes
 
-Reviewed 29 November 2026. These are implementation and verification notes, not a guarantee of legal compliance.
+## 1.3.0 audio and privacy update · 16 December 2026
+
+The [sound register](../frontend/src/audio/AUDIO_CREDITS.md) identifies all 13 CC0 clips, creators, pack names, source pages and edits. Retain this record in the source. Recheck the exact source and licence before replacing a clip. No sound library, tracking script or third-party audio host is contacted during playback. The website can request one hashed file from its own origin. Android includes it in the application. Playing a preview does not turn on automatic sounds or upload any diagnostics.
+
+## Original policy review · 29 November 2026
+
+These are implementation and verification notes, not a guarantee of legal compliance.
 
 ## Evidence checked
 

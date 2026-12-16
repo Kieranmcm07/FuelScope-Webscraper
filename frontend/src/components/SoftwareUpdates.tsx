@@ -25,11 +25,11 @@ export default function SoftwareUpdates(){
     {error&&<p role="alert">{error}</p>}
     {state&&<>
       <p><strong>Installed {state.name}</strong> · build {state.code} · {state.channel}</p>
-      <p><strong>Back up before updating.</strong> Uninstalling or clearing app storage can erase your Garage, spending and favourites. Save the JSON file in a private local folder outside the app.</p>
+      <p><strong>Back up before updating.</strong> Uninstalling or clearing storage can erase your records. Keep a private JSON copy outside the app.</p>
       <p className="small">{lastBackup()}</p>
       <div className="personal-actions"><button className="secondary" disabled={saving||locked} onClick={backup}>Prepare backup</button></div>
       <small role="status">{saved}</small>
-      <p>Restore via Settings → Personal data → Import backup. Review the preview before confirming.</p>
+      <p>Restore in Settings → Personal data. Review the import before confirming.</p>
       {!state.enabled?<p>{state.channel==='debug'
         ?'Debug builds update manually. The release installs alongside this app. Keep this copy until you have restored and checked your records.'
         :state.message||'Online distribution is disabled for this build.'}</p>:<>

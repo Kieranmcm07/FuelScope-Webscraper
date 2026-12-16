@@ -7,7 +7,7 @@
 
 <p align="center">
   <img alt="UK fuel prices" src="https://img.shields.io/badge/Coverage-United%20Kingdom-2563eb">
-  <img alt="Android 1.2.2" src="https://img.shields.io/badge/Android-v1.2.2-3DDC84?logo=android&logoColor=white">
+  <img alt="Android 1.3.0" src="https://img.shields.io/badge/Android-v1.3.0-3DDC84?logo=android&logoColor=white">
   <img alt="Progressive web app" src="https://img.shields.io/badge/PWA-Available-5A0FC8">
   <img alt="Free and ad-free" src="https://img.shields.io/badge/Free-Ad--free-16803c">
   <img alt="Cloudflare Pages" src="https://img.shields.io/badge/Hosted%20on-Cloudflare%20Pages-F38020?logo=cloudflare&logoColor=white">
@@ -41,11 +41,11 @@ No installation is needed. Browse the UK map, search for a town or postcode, or 
 
 ### Android app
 
-Download only the verified production APK from this repository's Releases page. Version 1.2.2 is built for Android 7.0 (API 24) or newer; installation depends on device compatibility and security policy. The first public release is subject to owner approval and device testing.
+If a verified production APK has been published, download it only from this repository's Releases page. Version 1.3.0 is built for Android 7.0 (API 24) or newer; installation depends on device compatibility and security policy. The 1.3.0 build still requires owner signing, verification and release approval.
 
 - The production application ID is `uk.fuelscope.app`.
 - The debug application is separate and is not intended for distribution.
-- Update-enabled releases check for signed updates through **More → About FuelScope → Software updates**.
+- Update-enabled releases check for signed updates through **More → Help & About → Software updates**.
 - Automatic checks can be enabled; downloads and installation require user approval. Android may display security warnings or block installation. Keep Play Protect and other device protections enabled.
 
 **Updating? Do not uninstall FuelScope or clear its storage.** Back up your personal data first and update the existing production installation. If you are migrating from the debug app or web app, export and restore a JSON backup instead.
@@ -53,6 +53,10 @@ Download only the verified production APK from this repository's Releases page. 
 See [Android installation and release instructions](docs/ANDROID.md) for more information.
 
 ## What it does
+
+Version 1.3.0 is the final planned feature release. I’m keeping FuelScope free and focusing on fixes, security updates and small usability improvements. See the [release notes](docs/RELEASE_1.3.0.md) and [maintenance guide](docs/MAINTENANCE.md).
+
+The shorter **More** menu keeps the driving tools together. Open **My Garage** for spending and Personal Insights, **Fuel Market Centre** for price history and comparisons, or **Help & About** for Quick start, the quiz and data sources. Filters stay beside the search results.
 
 ### Fuel prices and maps
 
@@ -184,7 +188,7 @@ npm test
 npm run build
 ```
 
-The 1.2.2 development checkpoint passed 214 frontend tests, 25 selected backend compatibility tests and 20 Android JVM tests across both variants. Production builds and dependency audits also passed. These checks do not replace real-device testing or establish that there are no security issues.
+The 1.3.0 development checkpoint passed 216 frontend tests, 104 backend tests and 22 Android JVM test executions across both variants. Production builds and dependency audits also passed. These checks do not replace real-device testing or establish that there are no security issues.
 
 See [development progress](docs/PROGRESS.md) for detailed results, limitations and remaining checks.
 
@@ -199,6 +203,7 @@ For incorrect retailer fuel data, use the official **Report a Discrepancy** link
 - Fuel data: UK Government Fuel Finder, Department for Energy Security and Net Zero. Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). See [Fuel Finder developer guidance](https://www.developer.fuel-finder.service.gov.uk/fuel-finder/dev-guideline) and applicable Aggregator Fair Use terms.
 - Maps: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), with OpenFreeMap and OpenMapTiles attribution as applicable. Normal tile usage policies apply; no bulk offline tile downloads.
 - Geocoding: [Postcodes.io licences and attribution](https://postcodes.io/docs/licences/). Review the separate licensing requirements for commercial use of Northern Ireland postcode data.
+- Sound effects: [CC0 clips and original creators](frontend/src/audio/AUDIO_CREDITS.md). Try them in **More → Settings → Sounds → Preview sounds**.
 - Retailer artwork: [asset credits](frontend/public/assets/brands/credits.json). Brand names and logos belong to their respective owners.
 - Route coverage geography: ONS UK ITL1 boundaries, licensed under OGL v3.0. Contains OS data © Crown copyright and database right 2021. See [route documentation](docs/ROUTE_INTELLIGENCE.md).
 

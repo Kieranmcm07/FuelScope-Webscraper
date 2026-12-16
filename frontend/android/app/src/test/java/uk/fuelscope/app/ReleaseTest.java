@@ -37,6 +37,19 @@ public class ReleaseTest {
         assertFalse(Release.channelAllowed(false,false,Release.ID));
         assertTrue(Release.channelAllowed(true,false,Release.ID));
     }
+    @Test public void releaseFiveCanAcceptSixOnlyWithTheSameIdentity() throws Exception {
+        Release next=new Release("1.3.0",6,data.length,release.sha,24,"2026-12-16","Local fixture");
+        Release verified=Release.verify(sign(next.body()),issuer.getPublic());
+        assertTrue(verified.newer(5));
+        assertFalse(verified.newer(6));
+        assertEquals(Release.ROOT+"download/android-v6/FuelScope-6.apk",verified.url());
+        verified.verifyPackage("uk.fuelscope.app",5,6,"1.3.0",false,24,data,data);
+        assertThrows(IllegalArgumentException.class,()->verified.verifyPackage(
+            "uk.fuelscope.app",5,6,"1.3.0",false,24,data,new byte[]{42}));
+        assertThrows(IllegalArgumentException.class,()->verified.verifyPackage(
+            "uk.fuelscope.app.debug",5,6,"1.3.0-debug",true,24,data,data));
+    }
+
     @Test public void consecutiveReleasesAndReplayedMetadata() throws Exception {
         Release next=new Release("1.2.2",5,data.length,release.sha,24,"2026-12-15","Local fixture");
         Release first=Release.verify(sign(release.body()),issuer.getPublic());

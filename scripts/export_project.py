@@ -7,7 +7,7 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-PRIVATE_PARTS = {'.git', '.tools', '.venv', 'node_modules', 'dist', 'dist-android', '.gradle', '.fuelscope', 'data', 'backups', '__pycache__', '.aws', '.secrets', '.ssh', '.tmp', '.pytest_cache', '.cache', '.vscode', '.idea', 'coverage', 'build', 'venv', 'logs', 'tmp', 'private', '.npm'}
+PRIVATE_PARTS = {'.git', '.tools', '.venv', 'node_modules', 'dist', 'dist-android', '.gradle', '.fuelscope', 'data', 'backups', '__pycache__', '.aws', '.secrets', '.ssh', '.tmp', '.pytest_cache', '.cache', '.vscode', '.idea', 'coverage', 'build', 'venv', 'logs', 'tmp', 'private', '.npm', 'signing', 'keystores', '.android', '.cxx', '.kotlin', '.mypy_cache', '.ruff_cache', 'temp', '.history', '.ds_store'}
 
 
 def safe_path(name):
@@ -26,7 +26,9 @@ def safe_path(name):
         return False
     return not (path.is_absolute() or '..' in path.parts or any(p.lower() in PRIVATE_PARTS for p in path.parts)
                 or (lower.startswith('.env') and lower != '.env.example')
-                or re.search(r'\.(?:db|sqlite3?|log|pem|key|p12|pfx|jks|jceks|keystore|pkcs12|apk|aab|idsig|zip|tgz|tar|7z|rar|ppk|der|crt|bak|dump|sql|csv|tsv|gpx|kml|pyc|tsbuildinfo|har|jsonl|db3)(?:[-.]|$)', lower)
+                or lower.endswith(('~', '.swp', '.tmp', '.temp', '.orig', '.rej'))
+                or re.search(r'(?:^|[._-])(?:signing|keystore|store|release|key)[._-]?(?:pass(?:word)?|pwd|secret)(?:[._-]|$)', lower)
+                or re.search(r'\.(?:cer|p8|p7b|p7c|bks|pass|kdbx|db|sqlite3?|log|pem|key|p12|pfx|jks|jceks|keystore|pkcs12|apk|aab|idsig|zip|tgz|tar|7z|rar|ppk|der|crt|bak|dump|sql|csv|tsv|gpx|kml|pyc|tsbuildinfo|har|jsonl|db3)(?:[-.]|$)', lower)
                 or re.search(r'^(?:key|keystore|signing|release-signing|local|gradle\.local)\.properties(?:\.|$)', lower)
                 or lower.startswith(('token.', 'auth.', 'password', 'fuelscope-personal-', 'credentials', 'service-account', 'secrets', 'oauth-response', 'token-response', 'id_rsa', 'id_ed25519')))
 
@@ -34,7 +36,7 @@ def safe_path(name):
 def export(destination):
     names = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode().split('\0')
     selected = [ROOT / n for n in names if n and safe_path(n)]
-    if any(p.is_symlink() or any((ROOT/d).is_symlink() for d in p.relative_to(ROOT).parents) or not p.is_file() or not p.resolve().is_relative_to(ROOT.resolve()) for p in selected):
+    if any(p.is_symlink() or any((ROOT/d).is_symlink() or getattr(ROOT/d,'is_junction',lambda:False)() for d in p.relative_to(ROOT).parents) or not p.is_file() or not p.resolve().is_relative_to(ROOT.resolve()) for p in selected):
         raise RuntimeError('Export refused: missing files, symlinks or paths outside the project.')
     # Refuse obvious accidentally populated configuration, even if tracked.
     from security_check import suspicious, known_local_secrets

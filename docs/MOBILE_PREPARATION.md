@@ -1,5 +1,7 @@
 # Mobile preparation for Stage Eleven
 
+> Historical notes. For the 1.3.0 controls use **More → Settings → Sounds → Advanced · Feedback diagnostics**. The old animation panel has been retired. See [current Android and PWA guidance](ANDROID.md).
+
 Historical Stage Ten planning notes. The current Android project, build instructions and PWA distribution policy are in the [Stage 11.1 guide](ANDROID.md).
 
 1. Start with a physical-device baseline for the installed PWA. Compare its real limitations against a small cross-platform shell using the current responsive React UI and a native UI using the existing JSON API. A thin shell can reuse Leaflet, MapLibre, themes, disclosures and Recharts with less duplication, but needs WebView gesture, permissions, external navigation, CSP and store-policy testing. Native screens offer deeper accessibility and lifecycle control with separate implementations and testing costs. A cross-platform native UI could reuse TypeScript calculations but needs replacements for DOM, worker and mapping components.

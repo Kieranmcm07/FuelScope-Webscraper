@@ -1,12 +1,20 @@
+import {loadPalette} from '../src/soundPalette.ts';
+import {readFileSync as readAudio} from 'node:fs';
+await loadPalette(async()=>Uint8Array.from(readAudio(new URL('../src/audio/controls.wav',import.meta.url))).buffer);
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import {configureSound,unlockSound,playSound,previewSound,soundGroups,soundCategory,cueLevel} from '../src/sounds.ts';
-import {renderCue} from '../src/soundPalette.ts';
-test('all original cues are short, finite, distinct and fade to silence without clipping',()=>{
- const fingerprints=new Set();for(const kind of [...soundGroups.flatMap(g=>g.sounds.map(s=>s[0])),'pop']){
-  const samples=renderCue(kind,48000);assert.ok(samples.length/48000<.5);assert.equal(samples[0],0);assert.ok(Math.abs(samples.at(-1))<.000001);assert.ok(samples.every(v=>Number.isFinite(v)&&Math.abs(v)<=.761));
+import {cueSamples,clips,sampleRate} from '../src/soundPalette.ts';
+test('all local clips are short, finite, credited, distinct and fade to silence without clipping',()=>{
+ const fingerprints=new Set();const previews=soundGroups.flatMap(g=>g.sounds.map(s=>s[0]));
+ assert.deepEqual(previews.sort(),Object.keys(clips).sort());
+ for(const kind of previews){
+  const samples=cueSamples(kind);assert.ok(samples.length/sampleRate<.5);assert.equal(samples[0],0);assert.ok(Math.abs(samples.at(-1))<.000001);assert.ok(samples.every(v=>Number.isFinite(v)&&Math.abs(v)<=.761));
   fingerprints.add(samples.length+':'+Array.from(samples.subarray(100,120)).join(','));
- }assert.equal(fingerprints.size,19);
+ }assert.equal(fingerprints.size,13);
+ const credits=readAudio(new URL('../src/audio/AUDIO_CREDITS.md',import.meta.url),'utf8');
+ assert.equal((credits.match(/\.(?:wav|ogg) \|/g)??[]).length,13);
+ assert.match(credits,/CC0 1.0/);
 });
 test('sound remains opt-in, reuses context/buffers, coalesces bubbled cues and bounds overlap',async()=>{
  let count=0,time=1;const sources=[],buffers=[],fades=[],gains=[];
@@ -20,11 +28,11 @@ test('sound remains opt-in, reuses context/buffers, coalesces bubbled cues and b
  };
  configureSound(false,.2);playSound('click');await Promise.resolve();assert.equal(count,0);
  configureSound(true,.2);playSound('search');await Promise.resolve();assert.equal(count,0);
- unlockSound();playSound('click');playSound('confirmation');playSound('click');await Promise.resolve();assert.equal(count,1);assert.equal(sources.length,1);assert.equal(sources[0].buffer.duration,renderCue('confirmation',48000).length/48000);
+ unlockSound();playSound('click');playSound('confirmation');playSound('click');await Promise.resolve();assert.equal(count,1);assert.equal(sources.length,1);assert.equal(sources[0].buffer.duration,cueSamples('confirmation').length/sampleRate);
  time+=.01;playSound('error');await Promise.resolve();assert.equal(sources.length,1);
  time+=.10;playSound('click');await Promise.resolve();assert.equal(sources.length,1);
  time+=.7;playSound('fuel');await Promise.resolve();assert.equal(sources.length,2);assert.ok(fades.some(f=>f[0]===0));assert.ok(sources.every(s=>s.stops.length));
- time+=.7;playSound('fuel');await Promise.resolve();assert.equal(buffers.length,2,'Same cue reuses its generated buffer');
+ time+=.7;playSound('fuel');await Promise.resolve();assert.equal(buffers.length,2,'Same cue reuses its local buffer');
  configureSound(false,.2);playSound('notification');await Promise.resolve();assert.equal(sources.length,3);
  time+=1;configureSound(true,.2,true);await Promise.resolve();assert.equal(sources.length,3);unlockSound();await Promise.resolve();assert.equal(sources.length,4);
  time+=1;unlockSound();await Promise.resolve();assert.equal(count,1);assert.equal(sources.length,4);configureSound(false,.2);
@@ -40,12 +48,27 @@ test('notification categories are independent of interactions',()=>{
  for(const sound of ['notification','drop','update','recovery'])assert.equal(soundCategory(sound),'notification');
  for(const sound of ['click','station','save','remove','navigation','warning','error'])assert.equal(soundCategory(sound),'interaction');
 });
-test('normalised cues keep useful energy and peak headroom at common phone sample rates',()=>{
- for(const rate of [22050,44100,48000])for(const kind of ['click','save','drop','error','station']){
-  const samples=renderCue(kind,rate),peak=Math.max(...samples.map(Math.abs)),rms=Math.sqrt(samples.reduce((sum,v)=>sum+v*v,0)/samples.length);
-  assert.ok(peak>=.619&&peak<=.761);assert.ok(rms>.1&&rms<.35,`${kind} ${rate}: ${rms}`);
-  assert.ok(peak*.9<.69,'Output retains headroom before compression at full user volume');
+test('recordings have useful energy, headroom and contiguous indexed samples',()=>{
+ let frames=0;
+ for(const clip of new Set(Object.values(clips))){
+  const samples=cueSamples(Object.keys(clips).find(k=>clips[k]===clip));
+  const peak=Math.max(...samples.map(Math.abs)),rms=Math.sqrt(samples.reduce((sum,v)=>sum+v*v,0)/samples.length);
+  assert.ok(peak>.2&&peak<=.731&&rms>.025&&rms<.35,clip);
+  frames+=samples.length;
  }
+ assert.equal(44+frames*2,readAudio(new URL('../src/audio/controls.wav',import.meta.url)).length);
+});
+test('one shared load, safe failure and retry on missing or malformed WAV',async()=>{
+ const palette=await import('../src/soundPalette.ts?retry');
+ let requests=0;
+ const bad=async()=>{requests++;return new ArrayBuffer(44);};
+ const first=palette.loadPalette(bad);
+ assert.equal(first,palette.loadPalette(bad));
+ await assert.rejects(first,/Invalid feedback/);
+ assert.equal(requests,1);
+ assert.equal(palette.paletteReady(),false);
+ await palette.loadPalette(async()=>Uint8Array.from(readAudio(new URL('../src/audio/controls.wav',import.meta.url))).buffer);
+ assert.equal(palette.paletteReady(),true);
 });
 test('a suspended mobile context waits for resume, and muting cancels queued playback',async()=>{
  const audio=await import('../src/sounds.ts?resume-regression');let resolve,ctx,started=0;
@@ -63,6 +86,6 @@ test('a suspended mobile context waits for resume, and muting cancels queued pla
 });
 
 test('everyday cues are shorter and quieter than alerts without reducing all categories equally',()=>{
- for(const kind of ['click','pop','navigation','station','open','close','fuel']){assert.ok(cueLevel(kind)<cueLevel('notification'));assert.ok(renderCue(kind,48000).length/48000<.21);}
+ for(const kind of ['click','pop','navigation','station','open','close','fuel']){assert.ok(cueLevel(kind)<cueLevel('notification'));assert.ok(cueSamples(kind).length/sampleRate<.21);}
  assert.ok(cueLevel('save')>cueLevel('click'));assert.ok(cueLevel('notification')<1);
 });

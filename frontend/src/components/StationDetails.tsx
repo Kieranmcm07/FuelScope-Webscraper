@@ -28,7 +28,7 @@ export default function StationDetails({ station: s, saved, onSave, demo, collec
       </Suspense>}
     </Disclosure>
     {!demo&&<StationShare station={s} collected={collected}/>}
-    <div className="amenities">{s.amenities.map(a => <span key={a}><Check size={12}/>{a.replaceAll('_', ' ')}</span>)}</div>
+    {s.amenities.length>0&&<Disclosure title={`Amenities (${s.amenities.length})`}><div className="amenities">{s.amenities.map(a => <span key={a}><Check size={12}/>{a.replaceAll('_', ' ')}</span>)}</div></Disclosure>}
     <div className="detail-hours"><Clock3 size={15}/><span>{hours ? `Usual ${day}: ${hours.is_24_hours ? '24 hours' : `${hours.open?.slice(0,5)}–${hours.close?.slice(0,5)}`}` : 'Opening hours not supplied'}<small>Bank holiday hours may differ.</small></span></div>
     <dl className="price-timestamps"><div><dt>{demo ? 'Simulated timestamp' : 'Retailer last updated'}</dt><dd>{dateTime(s.updated_at)}</dd></div>{s.effective_at && <div><dt>Price effective from</dt><dd>{dateTime(s.effective_at)}</dd></div>}<div><dt>Retrieved by FuelScope</dt><dd>{dateTime(s.retrieved_at || null)}</dd></div></dl>
     <a className="discrepancy-link" href={discrepancyUrl} target="_blank" rel="noreferrer"><Flag size={16}/> Report a Discrepancy <span>Official Fuel Finder service</span></a>

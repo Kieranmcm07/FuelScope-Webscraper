@@ -46,6 +46,7 @@ test('Settings and milestones render accessible controls; unsupported Touch does
     const {defaults}=await server.ssrLoadModule('/src/settings.ts');
     const html=renderToStaticMarkup(createElement(Settings,{settings:defaults,onChange(){}}));
     assert.doesNotMatch(html,/href="#settings-/);assert.match(html,/type="button" aria-controls="settings-appearance" aria-current="location"/);
+    assert.match(html,/data-destination="garage"/);assert.match(html,/data-destination="notifications"/);
     assert.doesNotMatch(html,/id="settings-haptics"|aria-controls="settings-haptics"/);assert.match(html,/id="settings-audio"/);
     assert.doesNotMatch(html,/Animation diagnostics|Audio diagnostics|Test button movement|Test icon movement/);assert.match(html,/Preview sound/);
     const {default:SmartSavings}=await server.ssrLoadModule('/src/components/SmartSavings.tsx');
@@ -112,16 +113,21 @@ test('Settings and milestones render accessible controls; unsupported Touch does
     const bands=renderToStaticMarkup(createElement(Distribution,{market,average:142,count:2,unusual:1}));
     assert.match(bands,/50\.0%/);
     assert.match(bands,/Below 140p/);
-    const {default:MoreMenu}=await server.ssrLoadModule('/src/components/MoreMenu.tsx');
+    const {default:MoreMenu,SectionLinks}=await server.ssrLoadModule('/src/components/MoreMenu.tsx');
     const garageStorage=globalThis.localStorage;
     try {
       const renderMenu=()=>renderToStaticMarkup(createElement(MoreMenu,{actions:{}}));
       globalThis.localStorage={getItem:()=>null};
       const menu=renderMenu();
       assert.doesNotMatch(menu,/more-vehicle/);
-      assert.equal((menu.match(/<h2>/g)??[]).length,5);
+      assert.equal((menu.match(/<h2>/g)??[]).length,4);
       assert.deepEqual([...menu.matchAll(/data-destination="(\w+)"/g)].map(m=>m[1]),
-        ['journey','driving','calculator','garage','tracker','quiz','welcome','sources','ukprices','history','compare','filters','notifications','settings','about']);
+        ['garage','journey','driving','calculator','ukprices','notifications','settings','about']);
+      const related=['garage','ukprices','about'].map(section=>renderToStaticMarkup(createElement(SectionLinks,{section,open(){}}))).join('');
+      assert.deepEqual([...related.matchAll(/data-destination="(\w+)"/g)].map(m=>m[1]),
+        ['tracker','history','compare','welcome','sources','quiz']);
+      const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
+      assert.match(app,/setModal\('filters'\).*data-destination="filters"/);
       const vehicle={nickname:'Test & Co',makeModel:'',fuel:'E5',mpg:47,tank:52,refill:30};
       globalThis.localStorage={getItem:key=>key==='fuelscope-vehicle-v1'?JSON.stringify(vehicle):null};
       assert.match(renderMenu(),/Test &amp; Co.*Super unleaded · 47 UK MPG/);
@@ -129,10 +135,10 @@ test('Settings and milestones render accessible controls; unsupported Touch does
         {...vehicle,id:'a'},{...vehicle,id:'b',nickname:'Family car',fuel:'B7_STANDARD',mpg:51}]})};
       assert.match(renderMenu(),/Family car.*Diesel · 51 UK MPG/);
       assert.doesNotMatch(renderMenu(),/Test &amp; Co/);
-      const icons=[...renderMenu().matchAll(/<button[^>]*><svg[^>]*class="lucide (lucide-[\w-]+)"[^>]*>(.*?)<\/svg>/g)];
+      const icons=[...(renderMenu()+related).matchAll(/<button[^>]*><svg[^>]*class="lucide (lucide-[\w-]+)"[^>]*>(.*?)<\/svg>/g)];
       const css=readFileSync(new URL('../src/advanced.css',import.meta.url),'utf8');
       const hover=css.slice(css.indexOf('@media(hover:hover) and (pointer:fine)'),css.indexOf('@keyframes icon-route'));
-      assert.equal(icons.length,16); // 15 destinations plus selected vehicle
+      assert.equal(icons.length,14); // 8 primary and 6 related tools, Garage includes the vehicle
       for(const [,name] of icons)assert.ok(hover.includes('.'+name),name);
       const shapes=name=>[...icons.find(m=>m[1]===name)[2].matchAll(/<(path|circle)\b/g)].map(m=>m[1]);
       assert.deepEqual(shapes('lucide-arrow-down-up'),['path','path','path','path']);

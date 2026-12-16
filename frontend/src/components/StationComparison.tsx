@@ -16,7 +16,7 @@ export default function StationComparison({data,fuel,saved,onSave,onSmart}:{data
  const stations=ids.map(id=>options.find(s=>s.id===id)).filter(s=>!!s),reference=stations[0];
  const validLitres=Number.isFinite(Number(litres))&&Number(litres)>0&&Number(litres)<=200;
  return <section className="personal-panel comparison-panel">
- <p>Compare up to three loaded {fuelName[fuel].toLowerCase()} stations. The first station is your comparison baseline. Filters also apply here.</p>
+ <p>Choose up to three {fuelName[fuel].toLowerCase()} stations. Prices are compared with the first. Your filters apply.</p>
  {data?.status.mode==='demo'&&<p className="data-warning">Fictional demo prices. Not for journey planning.</p>}
  {data?.status.stale&&<p className="data-warning">Retained prices may be out of date. Check current pump prices.</p>}
  <label>Add a station<select value="" disabled={stations.length>=3} onChange={e=>{if(e.target.value)setIds([...stations.map(s=>s.id),e.target.value]);}}><option value="">{stations.length>=3?'Three selected':'Choose a station'}</option>{options.filter(s=>!ids.includes(s.id)).map(s=><option key={s.id} value={s.id}>{s.name} · {formatPrice(s.price)}p/l</option>)}</select></label>

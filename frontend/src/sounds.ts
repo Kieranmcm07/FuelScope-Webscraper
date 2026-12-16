@@ -1,10 +1,10 @@
 import {controlHaptic} from './haptics.ts';
-import {renderCue,type Sound} from './soundPalette.ts';
+import {clips,cueSamples,sampleRate,paletteReady,loadPalette,type Sound} from './soundPalette.ts';
 export type {Sound} from './soundPalette.ts';
 export const soundGroups=[
- {name:'Interaction',sounds:[['click','Press','Soft mechanical contact'],['navigation','Navigate','Short movement'],['open','Open panel','Rising texture'],['close','Close panel','Settling texture'],['fuel','Fuel selection','Smooth shift'],['station','Station','Focused contact']]},
- {name:'Confirmation',sounds:[['search','Search','Resolved chord'],['location','Location','Ascending confirmation'],['save','Save','Warm chime'],['remove','Remove','Descending chime'],['confirmation','Success','Soft resolution']]},
- {name:'Updates',sounds:[['drop','Price drop','Rising three-note signature'],['notification','Notification','Two-note signature'],['recovery','Collection recovery','Warm return'],['update','App update','Bright double chime'],['warning','Warning','Gentle attention'],['error','Error','Descending interval'],['startup','Startup','Optional welcome']]},
+ {name:'Controls',sounds:[['click','Button'],['pop','Switch'],['navigation','Navigate'],['open','Open'],['close','Close'],['fuel','Fuel'],['station','Station']]},
+ {name:'Confirmations',sounds:[['search','Search'],['location','Location'],['save','Favourite'],['remove','Remove'],['confirmation','Record saved']]},
+ {name:'Alerts & welcome',sounds:[['drop','Price drop'],['notification','Notification'],['recovery','Reconnected'],['update','App update'],['warning','Warning'],['error','Error'],['startup','Welcome']]},
 ] as const;
 export function soundCategory(kind:Sound){return ['notification','drop','recovery','update'].includes(kind)?'notification':'interaction';}
 export function cueLevel(kind:Sound,touch=typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches){return ['click','pop','navigation','open','close','fuel','station'].includes(kind)?(touch?.45:.36):soundCategory(kind)==='notification'?.8:.65;}
@@ -13,7 +13,7 @@ export const RESUME_TIMEOUT_MS=800,MAX_CUE_AGE_MS=300;
 let context:AudioContext|null=null,master:GainNode|null=null;
 let graph:AudioNode[]=[],stateListener:(()=>void)|null=null,stalled=false;
 let attempt:{context:AudioContext;timer:ReturnType<typeof setTimeout>}|null=null;
-const buffers=new Map<Sound,AudioBuffer>(),cleanup=new Map<ReturnType<typeof setTimeout>,()=>void>();
+const buffers=new Map<typeof clips[Sound],AudioBuffer>(),cleanup=new Map<ReturnType<typeof setTimeout>,()=>void>();
 let enabled=false,interactions=true,notifications=true,volume=.25,unlocked=false,startup=false,welcomed=false,queued=false,last=-1,generation=0;
 type Request={kind:Sound;preview:boolean;level:number;generation:number;created:number};
 let pending:Request|null=null;
@@ -40,6 +40,7 @@ function resetContext(){
 export function configureSound(on:boolean,level:number,welcome=false,interaction=true,notification=true){
  if(enabled===on&&volume===level&&startup===welcome&&interactions===interaction&&notifications===notification)return;
  enabled=on;volume=Number.isFinite(level)?Math.max(0,Math.min(1,level)):.25;startup=welcome;interactions=interaction;notifications=notification;generation++;pending=null;
+ if(on&&volume>0)void loadPalette().catch(()=>{/* Retry on the next gesture. */});
  if(!on||(active&&!active.preview&&!allowed(active.kind)))retire(true);else if(active&&!active.preview&&context)active.bus.gain.setTargetAtTime(volume*cueLevel(active.kind),context.currentTime,.02);
 }
 function recovered(){
@@ -98,9 +99,21 @@ export function activateAudio(event:Event){
 }
 export function unlockSound(welcome=true){if(!foreground)return;unlocked=true;if(!enabled)return;ensureAudio();if(welcome&&startup&&!welcomed){welcomed=true;playSound('startup');}}
 function allowed(kind:Sound){return enabled&&(soundCategory(kind)==='notification'?notifications:interactions);}
+let waitingForClips=false;
 function flush(){
- if(attempt)return;const next=pending;pending=null;
- if(next&&next.generation===generation&&(next.preview||allowed(next.kind))){if(Date.now()-next.created<=MAX_CUE_AGE_MS)synthesise(next);else report('Expired sound discarded',{lastResult:'Expired before playback'});}
+ if(attempt||!pending)return;
+ if(!paletteReady()){
+   if(!waitingForClips){
+     waitingForClips=true;
+     void loadPalette().then(()=>{waitingForClips=false;flush();},()=>{
+       waitingForClips=false;
+       if(pending){pending=null;report('Local sounds unavailable. Tap to retry.',{failures:diagnostics.failures+1});}
+     });
+   }
+   return;
+ }
+ const next=pending;pending=null;
+ if(next&&next.generation===generation&&(next.preview||allowed(next.kind))){if(Date.now()-next.created<=MAX_CUE_AGE_MS)scheduleClip(next);else report('Expired sound discarded',{lastResult:'Expired before playback'});}
 }
 function enqueue(request:Request){
  if(!pending||Date.now()-pending.created>MAX_CUE_AGE_MS||request.preview||!pending.preview&&priority[request.kind]>priority[pending.kind]){
@@ -113,7 +126,7 @@ function enqueue(request:Request){
 export function playSound(kind:Sound){if(!foreground||!allowed(kind)||!unlocked||volume===0)return;enqueue({kind,preview:false,level:volume,generation,created:Date.now()});}
 /** Explicit preview auditions muted/unapplied preferences without changing them. */
 export function previewSound(kind:Sound,level:number){if(!foreground||!Number.isFinite(level)||level<=0)return;unlocked=true;ensureAudio();enqueue({kind,preview:true,level:Math.min(1,level),generation,created:Date.now()});}
-function synthesise({kind,level,preview}:Request){
+function scheduleClip({kind,level,preview}:Request){
  if(!context||!master||context.state!=='running'){report('Playback unavailable; waiting for next interaction',{lastResult:'Context unavailable'});return;}
  const now=context.currentTime;
  if((now-last<.07&&(!preview||active?.preview))||(!preview&&active&&active.rank>priority[kind]&&active.end-now>.12)){
@@ -121,7 +134,14 @@ function synthesise({kind,level,preview}:Request){
  }
  let source:AudioBufferSourceNode|undefined,bus:GainNode|undefined;
  try{
-  let buffer=buffers.get(kind);if(!buffer){const samples=renderCue(kind,context.sampleRate);buffer=context.createBuffer(1,samples.length,context.sampleRate);buffer.getChannelData(0).set(samples);buffers.set(kind,buffer);}
+  const clip=clips[kind];
+  let buffer=buffers.get(clip);
+  if(!buffer){
+    const samples=cueSamples(kind);
+    buffer=context.createBuffer(1,samples.length,sampleRate);
+    buffer.getChannelData(0).set(samples);
+    buffers.set(clip,buffer);
+  }
   retire();last=now;scheduledAt=Date.now();source=context.createBufferSource();bus=context.createGain();source.buffer=buffer;bus.gain.value=level*cueLevel(kind);source.connect(bus);bus.connect(master);source.start(now);source.stop(now+buffer.duration+.01);
   const ownedSource=source,ownedBus=bus;
   // The audio clock can start later than the JS timer on a waking device.
@@ -156,6 +176,7 @@ export function installAudioLifecycle(doc:Document=document,view:Window=window){
 export function interactionCue(control:Element,phase:'click'|'change'='click'):Sound|null {
  if(control.closest('[data-sound="none"],[inert]')||control.matches(':disabled,[aria-disabled="true"]'))return null;
  const semantic=control.getAttribute('data-sound');
+ if(phase==='change'&&semantic==='fuel'&&control.matches('select'))return 'fuel';
  if(phase==='change')return control.matches('select,input[type="checkbox"],input[type="radio"]')?'pop':null;
  if(control.matches('input,select')||control.closest('.fuel-switch')&&control.getAttribute('aria-pressed')==='true')return null;
  if(control.closest('nav')&&(control.classList.contains('active')||control.hasAttribute('aria-current')))return null;

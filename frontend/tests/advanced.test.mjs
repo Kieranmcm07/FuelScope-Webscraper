@@ -1,3 +1,6 @@
+import {loadPalette} from '../src/soundPalette.ts';
+import {readFileSync as readAudio} from 'node:fs';
+await loadPalette(async()=>Uint8Array.from(readAudio(new URL('../src/audio/controls.wav',import.meta.url))).buffer);
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -43,6 +46,8 @@ test('semantic sound coverage includes ordinary buttons, navigation, forms and d
  for(const option of [{},{more:true},{nav:true},{attrs:{'data-sound':'station'}},{tag:'summary'},{attrs:{'aria-expanded':'false'}}])assert.ok(interactionCue(control(option)));
  assert.equal(interactionCue(control({nav:true})),'navigation');assert.equal(interactionCue(control({tag:'summary',open:true})),'close');
  for(const type of ['checkbox','radio']){assert.equal(interactionCue(control({tag:'input',type})),null);assert.equal(interactionCue(control({tag:'input',type}),'change'),'pop');}
+ const fuelSelect=control({tag:'select',attrs:{'data-sound':'fuel'}});
+ assert.equal(interactionCue(fuelSelect),null);assert.equal(interactionCue(fuelSelect,'change'),'fuel');
  assert.equal(interactionCue(control({tag:'select'}),'change'),'pop');
  for(const type of ['range','number','text'])assert.equal(interactionCue(control({tag:'input',type}),'change'),null);
  for(const option of [{muted:true},{disabled:true},{nav:true,active:true},{nav:true,attrs:{'aria-current':'location'}},{fuel:true,attrs:{'aria-pressed':'true'}},{tag:'a'}])assert.equal(interactionCue(control(option)),null);

@@ -75,3 +75,16 @@ keystore.properties
 signing.properties
 release-signing.properties
 .fuelscope/
+signing/
+keystores/
+*.p8
+*.bks
+*.cer
+*.kdbx
+*.pass
+*signing-password*
+*signing_password*
+*keystore-password*
+*keystore_password*
+*.tmp
+*.swp

@@ -1,5 +1,11 @@
 # Stage Ten security and privacy review
 
+## 1.3.0 maintenance checks
+
+The update protocol, Android permissions, local WebView origin and signing tools are unchanged. Keep the release key outside the project. A valid signed manifest is only one check. Verify the package, version, installer flag and signing certificate before public release. Device approval is required. No changes to certificate validation, external navigation, application backups or server access are required for sound playback.
+
+Use `export-review.bat` with reviewed tracked sources. The exporter restricts file types and paths, rejects links and junctions in the path, scans for common secrets and refuses suspected signing stores. It excludes signing files, temporary and build directories, private databases, environment files except the placeholder example, APKs and private backups. Untracked work will be missing. Inspect the archive contents before sharing. Renamed files, free text, personal screenshots and unfamiliar credential formats still need manual review. Never send a complete working-directory ZIP. For any prior exposure, privately review who received it and replace affected credentials with the provider. Do not change a production signing identity as a routine precaution.
+
 ## Scope
 
 Source checks, public package advisories, local fixtures, mocked network responses and a temporary browser profile. This review cannot establish the live state of Oracle, GitHub secrets, reverse proxy logging, Cloudflare response headers, email delivery or historical archives.

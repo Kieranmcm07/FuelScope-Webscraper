@@ -1,6 +1,6 @@
 import {priceWarning} from '../types';
 import { useState } from 'react';
-import { Calculator as CalculatorIcon, Info } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { money, type Fuel, type Results } from '../types';
 
 import SmartSavings from './SmartSavings';
@@ -22,7 +22,7 @@ function QuickCalculator({ data }: { data: Results | null }) {
   const valid = litres !== '' && amount > 0 && amount <= 200 && compare > 0 && compare < 1000 && consumption > 0 && consumption <= 200 && miles !== '' && detour >= 0 && detour <= 500;
   const gross = cheapest ? (compare-cheapest.price)*amount/100 : 0;
   const travel = cheapest ? detour/consumption*4.54609*cheapest.price/100 : 0;
-  return <section className="panel calculator-panel"><div className="panel-heading"><div><h2><CalculatorIcon size={18}/> Make your fill-up count</h2><p>Compare the cheapest result with your usual price.</p></div></div>
+  return <section className="panel calculator-panel"><p className="panel-description">Compare the lowest price with what you usually pay.</p>
     <div className="calculator-fields"><label>Fuel to buy <div className="unit-input"><input type="number" min="1" max="200" step="1" value={litres} onChange={e => setLitres(e.target.value)} /><span>litres</span></div></label>
       <label>Compare price <div className="unit-input"><input type="number" min="0.1" max="999" step="0.1" placeholder={data?.average?.toFixed(1) || 'Local average'} value={baseline} onChange={e => setBaseline(e.target.value)} /><span>p/l</span></div></label>
       <label>Extra round-trip distance <div className="unit-input"><input type="number" min="0" max="500" step="0.1" value={miles} onChange={e => setMiles(e.target.value)} /><span>miles</span></div></label>

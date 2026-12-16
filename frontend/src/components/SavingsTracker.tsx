@@ -1,3 +1,4 @@
+import {playSound} from '../sounds';
 import {haptic} from '../haptics';
 import {android} from '../platform';
 ﻿import {useConfirm} from './useConfirm';
@@ -29,8 +30,8 @@ export default function SavingsTracker({onCalculator,initialVehicleId}:{onCalcul
  const budgetInfo=budgetStatus(records,today,savedBudget);
  const names=new Map(garage.vehicles.map(v=>[v.id,v.nickname]));for(const r of records)if(r.vehicleId&&!names.has(r.vehicleId))names.set(r.vehicleId,(r.vehicleName??'Removed vehicle')+' (retained records)');
  function persist(nextRecords:Refuel[]){if(!writeLocal(personalKeys.refuels,nextRecords)){setMessage('Your browser could not save the changes. Existing records were kept.');return false;}setRecords(nextRecords);setMessage('Changes saved on this device.');return true;}
- function save(record:Refuel){const result=putRefuel(readRefuels(),record);if(result.error){haptic('warning');setMessage(result.error);return false;}const saved=persist(result.records);haptic(saved?'confirmation':'warning');return saved;}
- return <section className="personal-panel insights">{confirmation.dialog}<p>Personal insights use visits you record on this device. Savings are estimates against named alternatives.</p>
+ function save(record:Refuel){const result=putRefuel(readRefuels(),record);if(result.error){haptic('warning');playSound('warning');setMessage(result.error);return false;}const saved=persist(result.records);haptic(saved?'confirmation':'warning');playSound(saved?'confirmation':'error');return saved;}
+ return <section className="personal-panel insights">{confirmation.dialog}<p>Insights use your local records. Savings are estimates against the alternatives you chose.</p>
  <div className="personal-actions"><button className="primary" onClick={()=>{setEdit(null);setEditing(true);setMessage('');}}><Receipt size={17}/>Record refuel</button><button className="secondary" onClick={onCalculator}>Compare & record savings</button></div>
  {editing&&<FuelRecordForm key={edit?.id??'new'} record={edit} initialVehicleId={initialVehicleId} onSave={save} onCancel={()=>{setEditing(false);setEdit(null);}}/>}
  {message&&<p role="status">{message}</p>}
@@ -63,7 +64,7 @@ export default function SavingsTracker({onCalculator,initialVehicleId}:{onCalcul
        <div><dt>Low / high (p/l)</dt><dd>{stats.lowest?.toFixed(2)} / {stats.highest?.toFixed(2)}</dd></div>
        <div><dt>Estimated net savings</dt><dd>{stats.compared?money(stats.savings):'No comparison'}</dd></div>
      </dl>
-     <p className="small">Totals use receipt amounts or litres × price rounded per visit. The weighted price is total spend divided by litres.
+     <p className="small">Receipt totals take priority. Weighted price = total spend ÷ litres.
        {stats.compared>0 && <> Across {stats.compared} compared visits, estimated pump savings were {money(stats.pump)} before {money(stats.travel)} in extra travel costs.</>}
      </p>
      <Suspense fallback={<p role="status">Loading spending chart…</p>}><SpendingChart records={stats.records} economy={economy}/></Suspense>

@@ -4,7 +4,7 @@ import LocationHint from './components/LocationHint';
 import {readStationLink} from './stationInsights';
 import {priceWarning} from './types';
 import {UpdateBadge} from './components/UpdateIndicator';
-import MoreMenu from './components/MoreMenu';
+import MoreMenu,{SectionLinks} from './components/MoreMenu';
 import Disclosure from './components/Disclosure';
 import {usableDeviceFix,changedDeviceFix,type DeviceFix} from './deviceFix';
 import {readDrivingPreferences,saveDrivingPreferences,drivingQuery,sameDrivingArea} from './drivingMode';
@@ -399,7 +399,7 @@ export default function App() {
     resultRows(data.stations,featuredId).map(s => <StationRow key={s.id} station={s} active={s.id === selected} best={s.price === data.cheapest?.price} saved={saved.includes(s.id)} onSelect={rowSelect} onSave={rowSave} onEmail={rowEmail} demo={!!demo}/>):null,
     [data?.stations,data?.cheapest?.price,featuredId,selected,saved,rowSelect,rowSave,rowEmail,demo]);
   const sheetTitle = isSaved ? `Saved stations${data ? ` (${data.count})` : ''}` : data ? `${data.count} ${location?'nearby stations':'stations in map view'}` : location?'Nearby stations':'Explore UK stations';
-  const modalTitle = { welcome:'Welcome to FuelScope', details: 'Station details', history: 'Price history', calculator: 'Fuel calculator', sources: 'Data & sources', more: 'More', settings:'Settings',notifications:'Alerts Centre',about:'About FuelScope',journey:'Journey Planner',ukprices:'Fuel Market Centre',email:'Email price alerts',garage:'My Garage',tracker:'Fuel spending & savings',quiz:'Fuel Price Quiz',filters:'Station filters',compare:'Compare stations',driving:'Driving Mode' };
+  const modalTitle = { welcome:'Welcome to FuelScope', details: 'Station details', history: 'Price history', calculator: 'Fuel calculator', sources: 'Data & sources', more: 'More', settings:'Settings',notifications:'Alerts Centre',about:'Help & About FuelScope',journey:'Journey Planner',ukprices:'Fuel Market Centre',email:'Email price alerts',garage:'My Garage',tracker:'Fuel spending & savings',quiz:'Fuel Price Quiz',filters:'Station filters',compare:'Compare stations',driving:'Driving Mode' };
   // A successful /status probe does not refresh the station prices on screen.
   const shownStatus=data?.status??status;
   const unavailable = !shownStatus?.last_success && shownStatus && !demo;
@@ -424,7 +424,7 @@ export default function App() {
       <StationMap fuel={fuel} viewport={viewport} resultsReady={!!data&&!movingView} demo={!!demo} stations={data?.stations || noStations} location={location} radius={radius} selected={selected} onSelect={selectStation} tileUrl={status?.tile_url || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'} onLocate={mapLocate} locating={locating} clusters={!location&&!isSaved?data?.clusters:undefined} onViewport={setViewport} onResetUK={mapReset} mapStyle={mapStyle} cartoKey={cartoKey}/>
       <BottomSheet searchRequest={searchRequest} warning={!online?(data?'Offline / last loaded prices':'Offline / no prices here'):error&&data?'Refresh failed / last prices':unavailable?'Prices unavailable':staleSnapshot?'Collection delayed':undefined} revealKey={isSaved?'saved':location?`${location.latitude},${location.longitude}`:'search'} title={sheetTitle} lowest={data?.cheapest?.price} demo={!!demo}>
         <div className="results-heading"><div><h1>{isSaved ? 'Saved stations' : location?'Nearby stations':'Explore UK stations'}{data && <span className="result-count">{data.count}</span>}</h1><p>{location ? <><MapPin size={12}/>{location.name}{location.source === 'device' && ` · ±${Math.round(location.accuracy || 0).toLocaleString()} m`}<button className="clear-area" onClick={() => chooseArea(null)} aria-label="Clear saved search area" title="Clear area"><X size={12}/></button></> : 'Browse the map or search a town or postcode'}</p></div><label className="sort-label"><ArrowDownUp size={15}/><select aria-label="Sort stations" value={location?sort:'price'} onChange={e => setSort(e.target.value as Filters['sort'])}><option value="price">Price</option><option value="distance" disabled={!location}>Distance</option></select></label></div>
-        <div className="result-tools"><button className="text-button" onClick={()=>setModal('filters')}>Filters{activeFilters?` (${activeFilters})`:''}</button>{activeFilters>0&&<span>{filtersAvailable?`${data?.count??0} of ${rawData?.count??0} stations match`:'Apply after a location search'}</span>}<button className="text-button" onClick={()=>setModal('compare')}>Compare stations</button></div>
+        <div className="result-tools"><button className="text-button" onClick={()=>setModal('filters')} data-destination="filters">Filters{activeFilters?` (${activeFilters})`:''}</button>{activeFilters>0&&<span>{filtersAvailable?`${data?.count??0} of ${rawData?.count??0} stations match`:'Apply after a location search'}</span>}<button className="text-button" onClick={()=>setModal('compare')}>Compare stations</button></div>
         <div className="list-notices" aria-live="polite">
           {demo && <div className="demo-notice"><strong>Demo · fictional prices</strong><span>Not for journey planning.</span></div>}
           {!online && <div className="data-warning" role="alert">Offline. {data?'Showing previously loaded prices.':'No saved prices for this search.'} Reconnect to refresh.</div>}
@@ -451,7 +451,9 @@ export default function App() {
     {toast&&!modal&&<Toast key={toast.id} notice={toast} onDismiss={()=>setToast(null)} onRetry={()=>{setReload(n=>n+1);searchInput.current?.focus();}}/>}
     {modal && <Overlay panel={modal} title={modalTitle[modal]} onClose={() => setModal(null)} onBack={panels.canBack?panels.back:undefined} direction={panels.direction}>
       {toast&&<Toast key={toast.id} notice={toast} onDismiss={()=>setToast(null)} inline/>}
-      <Suspense fallback={<div className="panel-loading" role="status">Loading panel...</div>}>{modal === 'settings' && <SettingsPanel settings={settings} onChange={updateSettings}/>}
+      {(modal==='garage'||modal==='ukprices'||modal==='about')&&
+        <SectionLinks section={modal} open={key=>{if(key==='tracker')setRefuelVehicle(null);setModal(key);}}/>}
+      <Suspense fallback={<div className="panel-loading" role="status">Loading panel...</div>}>{modal === 'settings' && <SettingsPanel settings={settings} onChange={updateSettings} onGarage={()=>setModal('garage')} onAlerts={()=>setModal('notifications')}/>}
       {modal === 'about' && <About/>}
       {modal === 'driving' && <DrivingMode updating={movingView} preferences={drivingPreferences} onPreferences={updateDrivingPreferences} locating={locating} fallback={!drivingFresh} locationError={searchError} onLocate={()=>void locate()} manualLocation={<Disclosure title="Choose a town or postcode instead"><form className="driving-location-form" onSubmit={search}><label className="personal-label">Town or postcode<input value={query} onChange={e=>editQuery(e.target.value)} minLength={2} maxLength={120} required autoComplete="postal-code"/></label><button className="secondary" disabled={searching}>{searching?'Searching?':'Find location'}</button></form><div className="personal-actions">{places.map((p,i)=><button className="secondary" key={i} onClick={()=>chooseArea({...p,source:'search'})}>{p.name}</button>)}</div></Disclosure>} data={data} fuel={fuel} onFuel={setFuel} area={location?`${location.name}${location.source==='device'?` (approx. ?${Math.round(location.accuracy??0)} m)`:''}`:null} filtered={!!activeFilters&&filtersAvailable} offline={!online} connectionError={!!connectionError||!!error} litres={settings.litres} onExit={()=>{setView('search');setModal(null);}}/>}
       {modal === 'garage' && <MyGarage data={data} fuel={fuel} onRefuel={id=>{setRefuelVehicle(id);setModal('tracker');}} onCalculator={()=>setModal('calculator')} onFuel={setFuel}/>}
@@ -471,9 +473,7 @@ export default function App() {
       {modal === 'more' && <MoreMenu actions={{
         journey:()=>setModal('journey'), driving:()=>{setView('search');setModal('driving');},
         calculator:()=>setModal('calculator'), garage:()=>setModal('garage'),
-        tracker:()=>{setRefuelVehicle(null);setModal('tracker');},
-        ukprices:openMarket, history:()=>setModal('history'), compare:()=>setModal('compare'), filters:()=>setModal('filters'),
-        quiz:()=>setModal('quiz'), welcome:()=>setModal('welcome'), sources:()=>setModal('sources'),
+        ukprices:openMarket,
         notifications:()=>setModal('notifications'), settings:()=>setModal('settings'), about:()=>setModal('about'),
       }}/>}
     </Suspense></Overlay>}

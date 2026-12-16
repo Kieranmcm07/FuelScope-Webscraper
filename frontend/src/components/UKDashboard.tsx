@@ -42,7 +42,7 @@ function Trends({data,fuel}:{data:Stats;fuel:Fuel}){
       </div>;
     })}
   </div>
-  <p>Changes require the same eligible stations throughout, a recent collection and no gap over ten minutes. Comparisons use the same UK local time on earlier dates.</p>
+  <p>We compare the same stations at the same UK time. Gaps over ten minutes or delayed collections prevent verification.</p>
   <div className="market-period">
     <div role="group" aria-label="Chart range">{([7,30] as const).map(n=><button key={n} aria-pressed={days===n} onClick={()=>setDays(n)}>{n} days</button>)}</div>
     <label><input type="checkbox" checked={compare} onChange={e=>setCompare(e.target.checked)}/>Compare fuels</label>
@@ -60,7 +60,7 @@ function Trends({data,fuel}:{data:Stats;fuel:Fuel}){
     {range&&range.observations>0&&<p><strong>{codes[fuel]} · {range.complete?'Continuous':'Partial'} coverage</strong><br/>
       {range.observations.toLocaleString()} collections · {dateTime(range.first)} to {dateTime(range.last)}<br/>
       Recorded UK average low {price(range.low)} · high {price(range.high)}</p>}
-    <p>Chart samples the last available UK average each hour and shows gaps over ten minutes. Station coverage can change. Highs and lows use all available collections in this range.</p>
+    <p>Hourly averages can cover different stations. Gaps over ten minutes are shown. Highs and lows use all collections in this range.</p>
     <Disclosure className="dashboard-observations" open={figures} onOpenChange={setFigures} title={'View recorded figures · '+codes[fuel]}>
       {figures&&<table><caption>Recorded chart samples · UK time</caption><thead><tr><th>Collected</th><th>p/l</th><th>Stations</th></tr></thead>
         <tbody>{observations.slice().reverse().map(p=><tr key={p.time}><td>{dateTime(new Date(p.time).toISOString())}</td><td>{p[fuel]?.toFixed(2)}</td><td>{counts.get(p.time)?.toLocaleString()}</td></tr>)}</tbody></table>}

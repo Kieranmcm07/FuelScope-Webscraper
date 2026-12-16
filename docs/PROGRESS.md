@@ -1,6 +1,32 @@
+# Stage 11.5 · FuelScope 1.3.0 (6) · 16 December 2026
+
+**Maintenance checkpoint.** Local builds only. No production signing, publishing, installation or deployment. [Release notes and menu comparison](RELEASE_1.3.0.md) · [Owner signing and Samsung checks](ANDROID.md#130-handover) · [Maintenance](MAINTENANCE.md).
+
+- More has eight primary destinations in four groups, down from 15 in five. The selected vehicle shares the Garage row. Spending and Personal Insights open from Garage, history and comparison from Market Centre, and the guide, quiz and sources from Help & About. Station filters stay in the main results. Back restores focus to the initiating shortcut.
+- Shorter settings and clearer calculator, Driving Mode, Garage, spending, alert, market and comparison text. Details such as station amenities, GPX guidance and project history use disclosures. Existing safety, privacy and freshness information, update indicators and eight themes remain.
+- Replaced generated effects with 13 edited CC0 recordings and produced effects mapped to 19 previews. [Source register](../frontend/src/audio/AUDIO_CREDITS.md). One on-demand 92,178-byte same-origin WAV, decoded in memory with shared clip buffers. No audio CDN. Source inspection covered silence, envelope, peaks and high-frequency content. The 21–388 ms clips measured about −26.0 to −26.6 LUFS with measurement-only padding to 500 ms. No listening test was possible.
+- Review exports now reject additional signing/password formats, temporary files and directory junctions. No production key, credential, Android permission, collector, server or database change. The update-enabled release retains package `uk.fuelscope.app` and the signed manifest contract. The 5 → 6 test uses a disposable identity, not the owner's signer.
+
+## Measurements and verification
+
+| Local check | Result |
+| --- | --- |
+| Main JS gzip level 6, decimal kB, 1.2.2 → 1.3.0 | Web 170.78 → 170.32, packaged 172.25 → 171.87. Audio is separate. Small differences include build metadata. |
+| More panel height with demo vehicle | 390 px AMOLED 819 → 459 px. 1366 px Pearl 698 → 368 px. |
+| Tests | 216 frontend, 104 backend, 11 Android JVM tests per variant (22 executions). All passed. |
+| Production | TypeScript, web and Android Vite builds, Capacitor sync, offline Gradle debug and update-enabled unsigned release builds passed. 46 compared assets matched in each APK. Debug signature verified. |
+| Android lint | No errors. Eight debug and five release warnings. Review resource, SDK, dependency and monochrome icon notices on tooling updates. Gradle deprecation and Python test-client warnings remain. |
+| Dependencies | npm audit found zero vulnerabilities. OSV returned no matches for the checked 60 Android runtime Maven coordinates and 25 Python versions. Point-in-time checks only. |
+| Browser | Headless Brave with local fixtures and simulated Android bridge or standalone mode. Widths 320, 360, 390, 412, 768, 844 landscape and 1366. Eight themes across the set, normal and enlarged text. Navigation, focus and overflow checks. Android-assets and PWA runs scheduled 19 non-silent Web Audio buffers each from one local request and invoked mocked haptics. |
+| Repeated operations | Mock postcode, fuel, favourite, details, filters, comparison, history, six heatmap switches and offline recovery passed. Seven GPX import/clear and theme cycles ended with zero live route workers and 508 listeners after each forced GC. CSV blob checked. No long-term battery or memory claim. |
+
+Real Samsung installation, sound balance, vibration, lifecycle, cutouts and live update approval remain owner checks. No physical iOS, emulator, production API or live release test. No extra cost. Pages deployment is separate from Android publication. Oracle needs no change.
+
+---
+
 # Stage 11.4 · Android 1.2.2 (5) · 15 December 2026
 
-**Built locally. Production signing, publication and physical acceptance remain with the owner.** The owner confirmed signing and installation of 1.2.1 (4). The external 11.3.2 signing repairs, including `--retry-sign`, are unchanged. See the [release checklist](ANDROID.md#stage-114-samsung-checks).
+**Built locally. Production signing, publication and physical acceptance remain with the owner.** The owner confirmed signing and installation of 1.2.1 (4). The external 11.3.2 signing repairs, including `--retry-sign`, are unchanged. See the [release checklist](ANDROID.md#stage-115-samsung-checks).
 
 - Map, Driving Mode and Journey Planner now share foreground location validation. Android checks fine/coarse permission separately from estimated accuracy, links to this installation's settings, and avoids requesting an upgrade when approximate access is granted. The browser retains its permission and geolocation path. Timeout, services off, denial and poor readings have distinct guidance.
 - The refresh clock stops while hidden, paused or offline. Marker projection waits for visibility. Failed raster tiles can retry on return. The latest successful live station response per fuel stays in memory for the exact search. A status probe cannot promote old station prices to a new collection time. No persistent GPS cache, ongoing location watch or new upstream requests.

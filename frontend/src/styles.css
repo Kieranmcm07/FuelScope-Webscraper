@@ -198,11 +198,15 @@ h3 { font-size:16px; font-weight:650; }
 .more-menu button>svg {flex:none;color:var(--blue)}
 .more-menu button>svg:last-child {margin-left:auto;color:var(--muted)}
 .more-menu button span {min-width:0}
-.more-menu .more-vehicle {width:100%;background:var(--blue-soft);margin-bottom:16px;padding:10px 12px}
-.more-vehicle span+span {margin-left:auto;font-size:.8125rem;color:var(--blue)}
-.more-menu .more-vehicle svg:last-child {margin-left:0}
+.more-menu .more-vehicle {background:var(--blue-soft)}
+.more-menu .garage-context {font-weight:400;font-size:.8125rem}
+.section-links {display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.section-links .secondary {flex:1 1 auto;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;font-size:.875rem}
+.section-links .secondary svg {flex:none;color:var(--blue)}
+.section-links small {display:block;font-weight:400;color:var(--muted);margin-top:2px}
+.section-links button:focus-visible,.more-menu button:focus-visible {outline:2px solid var(--blue);outline-offset:2px}
 .more-menu small,.more-menu p {display:block;font-size:.75rem;line-height:1.4;color:var(--muted);font-weight:400}
-.more-menu p {margin:14px 0 0}
+
 @media (max-width:639px) {
   .more-groups button>svg:last-child {display:none}
   .more-groups,.more-groups>div {gap:12px}

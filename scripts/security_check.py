@@ -5,7 +5,7 @@ import re
 import subprocess
 from export_project import ROOT, safe_path
 
-SECRET = re.compile(rb'''(?im)^[ \t]*(?:export\s+)?["']?(?:FUEL_FINDER_CLIENT_(?:ID|SECRET)|BREVO_API_KEY|EMAIL_TOKEN_SECRET|SMTP_(?:PASSWORD|PASS)|API_KEY|ACCESS_TOKEN|REFRESH_TOKEN|(?:[\w.-]+[_.-])?(?:KEY_?STORE|STORE|KEY)_?PASSWORD)["']?[ \t]*[:=][ \t]*["']?([^\r\n"'#]+)''')
+SECRET = re.compile(rb'''(?im)^[ \t]*(?:export\s+)?["']?(?:FUEL_FINDER_CLIENT_(?:ID|SECRET)|BREVO_API_KEY|EMAIL_TOKEN_SECRET|SMTP_(?:PASSWORD|PASS)|API_KEY|ACCESS_TOKEN|REFRESH_TOKEN|(?:[\w.-]+[_.-])?(?:KEY[_-]?STORE|STORE|KEY|SIGNING|RELEASE)[_-]?(?:PASSWORD|PASS|PWD))["']?[ \t]*[:=][ \t]*["']?([^\r\n"'#]+)''')
 
 def suspicious(data):
     # JKS / JCEKS magic or a PKCS#12 v3 header with the PKCS#7 data OID.

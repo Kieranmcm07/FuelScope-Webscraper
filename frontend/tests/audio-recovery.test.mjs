@@ -1,3 +1,6 @@
+import {loadPalette} from '../src/soundPalette.ts';
+import {readFileSync as readAudio} from 'node:fs';
+await loadPalette(async()=>Uint8Array.from(readAudio(new URL('../src/audio/controls.wav',import.meta.url))).buffer);
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));

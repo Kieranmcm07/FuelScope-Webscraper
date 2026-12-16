@@ -10,7 +10,7 @@ meter is unavailable. No backend, collector, email, hosting or deployment change
   defaults, record a refuel or open the remaining-range calculator. The card shows
   estimated full-tank range/cost, latest valid recorded MPG and this month's
   assigned fuel spending. A colour and local car icon identify each vehicle.
-- **More → Fuel spending & savings:** replaces the old tracker panel while retaining
+- **More → My Garage → Fuel spending & savings:** replaces the old tracker panel while retaining
   its records, estimates, comparisons and milestones. Record a completed purchase
   directly; enter any two of litres, pence/litre and total pounds. If all three are
   entered they must agree within one penny. Edit/delete with confirmation.

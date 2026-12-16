@@ -1,5 +1,7 @@
 # Samsung animation diagnosis
 
+> Historical notes. For the 1.3.0 controls use **More → Settings → Sounds → Advanced · Feedback diagnostics**. The old animation panel has been retired. See [current Android and PWA guidance](ANDROID.md).
+
 This release instruments the existing touch implementation rather than claiming
 another unverified phone fix. No physical phone or Chromium browser was available
 in the development environment. Unit tests validate event handling and diagnostic

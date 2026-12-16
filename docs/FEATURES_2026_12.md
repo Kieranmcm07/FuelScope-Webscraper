@@ -1,5 +1,7 @@
 # Audio, local search and comparisons: December 2026
 
+> Historical notes. For the 1.3.0 controls use **More → Settings → Sounds → Advanced · Feedback diagnostics**. The old animation panel has been retired. See [current Android and PWA guidance](ANDROID.md).
+
 ## Implemented
 
 - Audio recovery now has an 800ms resume deadline. A hung resume no longer holds

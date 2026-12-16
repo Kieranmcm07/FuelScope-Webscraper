@@ -81,7 +81,7 @@ function LocalReport({settings,volume}:{settings:UserSettings;volume:number}){
 
 export default function FeedbackDetails({settings,volume}:{settings:UserSettings;volume:number}){
   const [open,setOpen]=useState(false);
-  return <Disclosure title="Feedback diagnostics" open={open} onOpenChange={setOpen}>
+  return <Disclosure title="Advanced · Feedback diagnostics" open={open} onOpenChange={setOpen}>
     {open&&<LocalReport settings={settings} volume={volume}/>}
   </Disclosure>;
 }

@@ -149,12 +149,16 @@ def test_export_rejects_sensitive_paths_and_populated_examples():
     try:
         from export_project import safe_path
         from security_check import suspicious
-        for path in ('release.jks','android/KeyStore.properties','key.properties','a.keystore.old','signing.properties','android/FuelScope.p12','temp.apk','frontend/dist-android/a.js','auth.json','my-car.gpx','fuelscope-personal-2026-01-01.json','.npmrc','private/key','user.ppk','trip.csv','session.har','tmp/foo.py','../a','C:/x','cache.db3','.env','backend/.env.production','key.pem','data/live.sqlite3-wal','backups/a/deployment.json','frontend/node_modules/x.js','id_ed25519','oauth-response.json'):
+        for path in ('android/signing/release.txt','signing-password.txt','release_pass.txt',
+                     'signing/identity','signingPassword','local/device.cer','auth.p8',
+                     'notes.tmp','android/.cxx/temp.c','frontend/.android/secret','release.jks','android/KeyStore.properties','key.properties','a.keystore.old','signing.properties','android/FuelScope.p12','temp.apk','frontend/dist-android/a.js','auth.json','my-car.gpx','fuelscope-personal-2026-01-01.json','.npmrc','private/key','user.ppk','trip.csv','session.har','tmp/foo.py','../a','C:/x','cache.db3','.env','backend/.env.production','key.pem','data/live.sqlite3-wal','backups/a/deployment.json','frontend/node_modules/x.js','id_ed25519','oauth-response.json'):
             assert not safe_path(path)
         assert safe_path('.env.example') and safe_path('frontend/src/App.tsx')
         assert suspicious(b'\xfe\xed\xfe\xed')
         assert suspicious(b'\x30\x82\x00\x25\x02\x01\x03\x30\x20\x06\x09\x2a\x86\x48\x86\xf7\x0d\x01\x07\x01')
         assert suspicious(b'storePassword=fixture')
+        assert suspicious(b'ANDROID_SIGNING_PASSWORD=fixture')
+        assert suspicious(b'release-pass=fixture')
         assert suspicious(b'RELEASE_KEY_PASSWORD=fixture')
         assert not suspicious(b'FUEL_FINDER_CLIENT_SECRET=\nREFRESH_SECONDS=300')
         assert suspicious(b'FUEL_FINDER_CLIENT_SECRET=sentinel-test-only')

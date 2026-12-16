@@ -15,17 +15,15 @@ export default function Overlay({ panel, title, onClose, onBack, direction='forw
   const heading=useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => { const el = dialog.current; el?.showModal(); return () => el?.close(); }, []);
   const previous = useRef(panel);
-  const fromVehicle = useRef(false);
   useEffect(()=>{
-    const origin = panel==='more' && direction==='back'
-      ? dialog.current?.querySelector<HTMLButtonElement>('[data-destination="'+previous.current+'"]') : null;
-    const shortcut = origin && fromVehicle.current && previous.current==='garage'
-      ? dialog.current?.querySelector<HTMLButtonElement>('.more-vehicle') : null;
-    (shortcut || origin || heading.current)?.focus();
+    const origin=direction==='back'
+      ? Array.from(dialog.current?.querySelectorAll<HTMLButtonElement>('button[data-destination]')??[])
+          .find(button=>button.dataset.destination===previous.current)
+      : undefined;
+    (origin??heading.current)?.focus();
     previous.current=panel;
   },[panel,title,direction]);
   return <dialog data-panel={panel} ref={dialog} className={`overlay ${closing?'overlay-closing':''}`} aria-labelledby={headingId} onCancel={e=>{e.preventDefault();e.stopPropagation();haptic('interaction');requestClose();}} onPointerDown={e=>{backdropPress.current=e.target===e.currentTarget;}} onClick={e => {
-      if (panel==='more') fromVehicle.current=!!(e.target as Element).closest('.more-vehicle');
       if (e.target === e.currentTarget&&backdropPress.current){haptic('interaction');requestClose();}
     }}>
     <div className="overlay-inner" inert={closing}><header className="overlay-heading"><button type="button" className={`icon-button ${onBack?'':'mobile-panel-back'}`} onClick={onBack??requestClose} aria-label={onBack?'Back to previous panel':'Back to map'}><ArrowLeft size={20}/></button><h1 id={headingId} tabIndex={-1} ref={heading}>{title}</h1><button type="button" className="icon-button" onClick={requestClose} aria-label="Close panel"><X size={20}/></button></header>

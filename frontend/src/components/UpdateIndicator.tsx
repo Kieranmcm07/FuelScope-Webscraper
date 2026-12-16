@@ -1,4 +1,5 @@
 import {useEffect,useState,useSyncExternalStore} from 'react';
+import {playSound} from '../sounds';
 import {updateFeed} from '../updateStatus';
 
 function useOffer(){
@@ -15,9 +16,9 @@ export function UpdateNotice(){
   const [version,setVersion]=useState('');
   useEffect(()=>{
     if(!offer)setVersion('');
-    else if(updateFeed.announce())setVersion(offer.version);
+    else if(updateFeed.announce()){setVersion(offer.version);playSound('update');}
   },[offer]);
   return <div role="status" aria-atomic="true">
-    {offer && version===offer.version && <p className="apk-notice">FuelScope {version} is available. Open About FuelScope to review the update.</p>}
+    {offer && version===offer.version && <p className="apk-notice">FuelScope {version} is available. Open Help &amp; About to review the update.</p>}
   </div>;
 }

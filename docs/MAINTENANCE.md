@@ -1,5 +1,16 @@
 # FuelScope maintenance
 
+## Maintaining 1.3.0 and later
+
+FuelScope is in maintenance mode. Prioritise broken functionality, security patches and small fixes that make the existing service easier to use.
+
+- **Occasionally and after an incident** run `maintenance.bat` option 2. Check API and database availability, last successful collection, collector, storage and certificate. A retained snapshot can outlive an upstream failure. Recheck after the next normal collection before declaring recovery. Use option 6 for diagnostics and the recovery instructions below for a stopped container.
+- **Weekly** check HTTPS expiry and renewal evidence, backup age, size and free space (option 7). Preview retention with option 8. Preserve an independent recovery copy. Only restore a database after confirming damage and reviewing the procedure below. Leave Certbot's six-hour schedule and reload hook in place.
+- **Monthly and before a release** review npm, Python and Gradle advisories against shipped versions. Apply compatible fixes individually and rerun the [tests](../README.md#tests), Android unit tests and lint. Review Fuel Finder terms, attribution, discrepancies, map and geocoding conditions when suppliers change. Check [licences](COMPLIANCE.md) and credit any replacement asset before distribution.
+- **For bug reports** request build, platform, short reproduction and a redacted screenshot. Reproduce with disposable records. Route incorrect pump prices to Report a Discrepancy. Handle security concerns privately. Never request passwords, entire project folders, personal backups or precise travel data.
+- **For an Android fix** back up records, increment both version fields, reserve a new code and follow the [owner signing and verification steps](ANDROID.md#preparing-an-update-enabled-release). Keep the existing key offline. Verify the three files before approving a stable GitHub release. Check policy and device limits first. Test an in-place update and keep the PWA available. Browser, debug and release storage are separate.
+- **For website fixes** deploy only the [Pages build](DEPLOYMENT.md) after review. No Oracle update is needed for client-only changes. Confirm offline recovery, local records and attribution after an update. Retain the previous good website deployment for rollback.
+
 ## Windows operator menu
 
 Use `maintenance.bat` from the reviewed checkout with Python 3, Windows OpenSSH, a trusted host already in known_hosts and an existing SSH configuration. Supply your SSH alias (or user@host) and the existing checkout directory on Oracle. The directory can be absolute or relative to the remote home directory, without spaces. Optionally set `FUELSCOPE_SSH_HOST` and `FUELSCOPE_SSH_DIR` locally. Keep keys outside the project. Verify the server fingerprint independently before first use. The menu never provisions a server or pushes code.

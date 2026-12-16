@@ -10,6 +10,13 @@ const offer={code:5,version:'1.2.2'};
 const update={...installed,offer};
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
+test('installed production 1.2.2 can show 1.3.0 once, debug stays isolated',()=>{
+  const candidate={...update,name:'1.2.2',code:5,offer:{version:'1.3.0',code:6}};
+  assert.equal(available(candidate)?.version,'1.3.0');
+  assert.equal(available({...candidate,channel:'debug'}),undefined);
+  assert.equal(available({...candidate,code:6}),undefined);
+});
+
 test('only a higher, enabled release can create badges',()=>{
   assert.equal(available(update),offer);
   for(const state of [undefined,installed,{...update,enabled:false},{...update,channel:'debug'},

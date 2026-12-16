@@ -1,5 +1,11 @@
 ## Current Oracle deployment
 
+### 1.3.0 client release
+
+No Oracle change is required. The production site and PWA use the existing Cloudflare Pages project, project root `frontend`, Node 22+, `npm ci && npm run build`, output `dist`. Include the new tracked audio master and credits in the reviewed source before an approved push. Check that the hashed WAV under `assets/` can be fetched on demand and that the service worker updates normally. Keep the current public API URL and security headers. Never use `dist-android` for Pages.
+
+Android is independent. Follow the [Android handover](ANDROID.md#130-handover). Only the owner can approve signing and publication. Neither channel needs a server restart or a change to CORS.
+
 The live backend is already deployed on Oracle; do not provision a replacement.
 See [safe Oracle update and rollback commands](ORACLE.md) and [email configuration](ALERTS.md).
 Cloudflare Pages remains the frontend host and its GitHub integration is unchanged.

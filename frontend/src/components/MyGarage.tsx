@@ -1,3 +1,4 @@
+import {playSound} from '../sounds';
 import Disclosure from './Disclosure';
 ﻿import {useConfirm} from './useConfirm';
 import {haptic} from '../haptics';
@@ -14,15 +15,15 @@ export default function MyGarage({onCalculator,onFuel,onRefuel,data,fuel}:{onCal
   const [records]=useState(readRefuels),economy=useMemo(()=>recordedEconomy(records),[records]);
   const selected=garage.vehicles.find(v=>v.id===garage.selectedId);
   useEffect(()=>{const sync=(e:StorageEvent)=>{if(e.key===personalKeys.garage)setGarage(readGarage());};window.addEventListener('storage',sync);return()=>window.removeEventListener('storage',sync);},[]);
-  function persist(next:typeof garage){if(!saveGarage(next)){haptic('warning');setMessage('Could not save your garage. Check the details and browser storage permissions.');return false;}setGarage(next);setMessage('Garage saved on this device.');return true;}
+  function persist(next:typeof garage){if(!saveGarage(next)){haptic('warning');playSound('warning');setMessage('Could not save your garage. Check the details and browser storage permissions.');return false;}setGarage(next);setMessage('Garage saved on this device.');return true;}
   function save(){if(!edit)return;const current=readGarage(),vehicle={...edit,nickname:edit.nickname.trim(),makeModel:edit.manufacturer||edit.model?[edit.manufacturer,edit.model].filter(Boolean).join(' '):edit.makeModel};
     const next={...current,vehicles:[...current.vehicles.filter(v=>v.id!==vehicle.id),vehicle],selectedId:current.selectedId??vehicle.id};
-    if(!validGarage(next)){haptic('warning');setMessage('Enter a name, a 1–200 litre tank, 1–200 UK MPG and a refill no larger than the tank. Check optional year and mileage.');return;}
-    if(persist(next)){setEdit(null);haptic();}
+    if(!validGarage(next)){haptic('warning');playSound('warning');setMessage('Enter a name, a 1–200 litre tank, 1–200 UK MPG and a refill no larger than the tank. Check optional year and mileage.');return;}
+    if(persist(next)){setEdit(null);haptic();playSound('confirmation');}
   }
   const price=(v:GarageVehicle)=>data?.status.mode==='live'&&data.status.last_success&&v.fuel===fuel?data.average:null;
-  return <section className="personal-panel">{confirmation.dialog}<p>Your vehicles stay on this device. The selected vehicle supplies calculator defaults. No account or registration lookup.</p>
-    <>{records.some(r=>!r.vehicleId)&&<p className="small">Existing refuels without a vehicle remain unassigned. Edit them in Fuel spending & savings to associate them with a vehicle.</p>}</>
+  return <section className="personal-panel">{confirmation.dialog}<p>Vehicles stay on this device. Your selected vehicle sets the calculator defaults.</p>
+    <>{records.some(r=>!r.vehicleId)&&<p className="small">Assign older refuels to a vehicle in Fuel spending & savings.</p>}</>
     <div className="garage-cards">{garage.vehicles.map(v=>{const estimate=vehicleEstimates(v.tank,v.tank,v.mpg,0,price(v));return <article className={`garage-card ${v.id===garage.selectedId?'selected':''}`} key={v.id}>
       <div className="garage-profile"><CarFront size={48} style={{color:v.colour||'var(--blue)'}} aria-hidden="true"/><div><h2>{v.nickname}</h2><p>{[v.makeModel,v.year].filter(Boolean).join(' · ')||'Vehicle profile'}</p><small>{fuelName[v.fuel]} · {v.id===garage.selectedId?'Selected default':'Saved vehicle'}</small></div></div>
       <dl className="personal-metrics"><div><dt>Tank / typical refill</dt><dd>{v.tank} / {v.refill} litres</dd></div><div><dt>Estimated / recorded economy</dt><dd>{v.mpg} / {economy.filter(p=>p.vehicleId===v.id).at(-1)?.mpg.toFixed(1)??'?'} UK MPG</dd></div><div><dt>Estimated full range</dt><dd>{estimate?.range.toFixed(0)} miles</dd></div><div><dt>Estimated full tank</dt><dd>{estimate?.fullCost==null?'Price unavailable':money(estimate.fullCost)}</dd></div><div><dt>Recorded spending this month</dt><dd>{money(spendingSummary(records,ukDay().slice(0,7)+'-01',ukDay(),v.id).pence/100)}</dd></div></dl>
@@ -40,7 +41,7 @@ export default function MyGarage({onCalculator,onFuel,onRefuel,data,fuel}:{onCal
       {(['tank','mpg','refill'] as const).map(k=><label key={k}>{k==='tank'?'Tank capacity (litres)':k==='mpg'?'Estimated economy (UK MPG)':'Typical refill (litres)'}<input required type="number" min="1" max={k==='refill'?edit.tank:200} step="0.1" value={edit[k]||''} onChange={e=>setEdit({...edit,[k]:Number(e.target.value)})}/></label>)}
       <label>Current odometer (miles, optional)<input type="number" min="0" max="2000000" step="0.1" value={edit.odometer??''} onChange={e=>setEdit({...edit,odometer:e.target.value===''?undefined:Number(e.target.value)})}/></label>
       <label>Vehicle colour<input type="color" value={edit.colour??'#568bbd'} onChange={e=>setEdit({...edit,colour:e.target.value})}/></label>
-    </div><div className="personal-actions"><button className="primary">Save vehicle</button><button type="button" className="secondary" onClick={()=>setEdit(null)}>Cancel</button></div></form>}
+    </div><div className="personal-actions"><button className="primary" data-sound="none">Save vehicle</button><button type="button" className="secondary" onClick={()=>setEdit(null)}>Cancel</button></div></form>}
     {selected&&<><div className="personal-actions"><button className="secondary" onClick={onCalculator}>Open fuel calculator</button><button className="secondary" onClick={()=>{onFuel(selected.fuel);setMessage(`Search fuel set to ${fuelName[selected.fuel]}.`);}}>Search for this vehicle's fuel</button></div><RangeCalculator key={`${selected.id}:${selected.mpg}:${selected.tank}`} vehicle={selected} initialPrice={price(selected)}/></>}
     {message&&<p role="status">{message}</p>}
   </section>;
